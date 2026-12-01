@@ -82,7 +82,6 @@ export const titulo = pgTable(
   "titulo",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    isbn: text("isbn").unique(),
     titulo: text("titulo").notNull(),
     editorial: text("editorial"),
     tipo: tipoMaterial("tipo"),
@@ -109,6 +108,7 @@ export const titulo = pgTable(
     notasTesis: text("notas_tesis"),
     contenido: text("contenido"),
     esTesis: boolean("es_tesis").notNull().default(false),
+    carrera: text("carrera"),
     clasificacionLcc: text("clasificacion_lcc"),
     clasificacionLccOrden: text("clasificacion_lcc_orden"),
     capturadoPor: text("capturado_por").references(() => user.id, {
@@ -144,6 +144,23 @@ export const tituloMateria = pgTable(
   ],
 );
 
+// MARC 020 es repetible y el ISBN se repite legítimamente entre ediciones y colecciones.
+export const tituloIsbn = pgTable(
+  "titulo_isbn",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tituloId: uuid("titulo_id")
+      .notNull()
+      .references(() => titulo.id, { onDelete: "cascade" }),
+    isbn: text("isbn").notNull(),
+    nota: text("nota"),
+  },
+  (t) => [
+    uniqueIndex("titulo_isbn_unico").on(t.tituloId, t.isbn),
+    index("titulo_isbn_isbn_idx").on(t.isbn),
+  ],
+);
+
 export const ejemplar = pgTable(
   "ejemplar",
   {
@@ -154,6 +171,7 @@ export const ejemplar = pgTable(
     numeroUtm: text("numero_utm").notNull(),
     volumen: text("volumen"),
     copia: text("copia"),
+    obtencion: text("obtencion"),
     estado: estadoEjemplar("estado").notNull().default("disponible"),
     capturadoPor: text("capturado_por").references(() => user.id, {
       onDelete: "set null",

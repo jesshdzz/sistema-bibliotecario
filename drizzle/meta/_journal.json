@@ -43,6 +43,34 @@
       "when": 1795315627111,
       "tag": "0005_carreras",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795579917833,
+      "tag": "0006_fair_randall",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795579918865,
+      "tag": "0007_semillas_catalogo",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796089314593,
+      "tag": "0008_rol_admin_bibliotecario",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796089315568,
+      "tag": "0009_maestria",
+      "breakpoints": true
     }
   ]
 }
