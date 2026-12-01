@@ -20,7 +20,7 @@ Impresión de inventario:
 
 ## 2. Configuración: principio de diseño
 
-"Es probable que salgan más cambios": todo lo que pueda cambiar sin tocar código se vuelve un valor editable por los bibliotecarios en la sección de configuración. Hay dos mecanismos:
+"Es probable que salgan más cambios": todo lo que pueda cambiar sin tocar código se vuelve un valor editable por el administrador bibliotecario en la sección de configuración. Hay dos mecanismos:
 
 - **Parámetros** (`parametro`: clave, valor JSON, descripción, quién y cuándo lo cambió). Para valores sueltos y estructuras pequeñas.
 - **Catálogos** (tablas con `nombre/etiqueta`, `activo`, `orden`). Para listas que crecen o se desactivan: categorías, idiomas, países, motivos de baja, tipos de usuario.
@@ -31,7 +31,7 @@ Reglas de implementación:
 3. Cada cambio de configuración va a la bitácora (RF-06): quién, cuándo, valor anterior y nuevo.
 4. Los catálogos no se borran si están en uso: se **desactivan**. Los registros viejos conservan su valor.
 5. Los cambios de parámetros no reescriben datos históricos: un préstamo ya creado conserva su vencimiento calculado.
-6. Ruta y permisos: pantalla "Configuración" solo para bibliotecarios (Q12: ¿los tres o solo un administrador?); autorización en el servidor.
+6. Ruta y permisos: pantalla "Configuración" solo para el administrador bibliotecario y el administrador; el bibliotecario no la edita (2026-11-30). Autorización en el servidor.
 
 ## 3. Parámetros iniciales
 
@@ -48,20 +48,20 @@ Valores por defecto tomados de las respuestas de la universidad. "Por definir" s
 | `sancion.tabla` | por definir (tabla del reglamento por tipo de usuario y modalidad) | P11 |
 | `registro.dominios_alumno` | `["gs.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
-| `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4 } }` | Decisión 2026-11-21 |
+| `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } }` | Decisión 2026-11-21; `MAE` es propuesta (Q37) |
 | `biblioteca.horario` | lunes a viernes 07:00 a 20:00 | P3 |
 | `biblioteca.dias_no_habiles` | calendario por definir (suspensiones, feriados) | P7 |
 | `usuarios.modalidades_por_tipo` | alumno, trabajador: casa, fotocopia, sala; público: sala y fotocopia | P1 |
 | `utm.prefijo`, `utm.longitud`, `utm.reutilizar_libres` | formato por definir; `reutilizar_libres` = verdadero | Q01, Q02 |
 | `formulario.campos_obligatorios` | título, categoría y un ejemplar (propuesta) | Q10 |
-| `informes.encabezado` | nombre de la institución y logotipo; por definir | Q13 |
+| `informes.encabezado` | nombre: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial, 2026-11-30); logotipo por definir | Q13 |
 
 Catálogos iniciales:
 
 | Catálogo | Valores iniciales | Notas |
 |---|---|---|
 | `categoria` | Consulta (no prestable a domicilio), Tesis, Posgrado, INEGI, Libros y revistas | Atributos `permite_domicilio` y `permite_fotocopia`; por ahora solo Consulta no sale a domicilio (Q06); Tesis, Posgrado e INEGI arrancan prestables, por confirmar |
-| `carrera` | IC Ingeniería Civil, IA Ingeniería en Alimentos, ICO Ingeniería en Computación, ID Ingeniería en Diseño, IE Ingeniería en Electrónica, IFA Ingeniería en Física Aplicada, II Ingeniería Industrial, IMA Ingeniería Mecánica Automotriz, IM Ingeniería en Mecatrónica, IQPS Ingeniería Química en Procesos Sostenibles, LCE Licenciatura en Ciencias Empresariales, LMA Licenciatura en Matemáticas Aplicadas, LEM Licenciatura en Estudios Mexicanos modalidad virtual, POS Posgrado | Se guarda el código en `user.carrera`; sembrado por migración |
+| `carrera` | IC Ingeniería Civil, IA Ingeniería en Alimentos, ICO Ingeniería en Computación, ID Ingeniería en Diseño, IE Ingeniería en Electrónica, IFA Ingeniería en Física Aplicada, II Ingeniería Industrial, IMA Ingeniería Mecánica Automotriz, IM Ingeniería en Mecatrónica, IQPS Ingeniería Química en Procesos Sostenibles, LCE Licenciatura en Ciencias Empresariales, LMA Licenciatura en Matemáticas Aplicadas, LEM Licenciatura en Estudios Mexicanos modalidad virtual, POS Posgrado; falta MAE Maestría (Q37, código propuesto) | Se guarda el código en `user.carrera` y en `titulo.carrera` (tesis); sembrado por migración. Las carreras aumentan: el administrador bibliotecario da de alta carreras nuevas desde la configuración (código, nombre y su semestre máximo en `registro.semestre_max`) y desactiva las que cierren (2026-11-30) |
 | Idiomas | Español, inglés y los que use la biblioteca; por definir | Q11 |
 | Países | Lista de países; por definir si con códigos MARC | Q11 |
 | Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial |

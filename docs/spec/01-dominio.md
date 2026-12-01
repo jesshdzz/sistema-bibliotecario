@@ -5,8 +5,9 @@
 | Rol | Quién | Puede |
 |---|---|---|
 | Usuario | Cualquier persona registrada; lo que puede hacer depende de su **tipo de usuario** | Buscar, ver fichas, solicitar préstamo, ver su historial y sanciones |
-| Bibliotecario | 3 personas (P32); su tipo de usuario es trabajador | Capturar y editar catálogo, operar ventanilla, sanciones, informes, configuración |
-| Administrador | Administración de la biblioteca y técnico de la universidad (P30); un solo rol (Q12) | Lo del bibliotecario más la operación del sistema |
+| Bibliotecario | Personal de la biblioteca (P32; activos según Q35: HEVL, RGG, MOJ, SM); su tipo de usuario es trabajador | Leer y consultar: catálogo, búsqueda interna, usuarios e informes; la ventanilla, por defecto también (Q38). No carga, edita ni da de baja libros ni cambia la configuración (2026-11-30) |
+| Administrador bibliotecario | Administración de la biblioteca (P30; propuesta); tipo trabajador | Lo del bibliotecario más las operaciones cruciales: carga, edición y baja de títulos y ejemplares, y configuración (parámetros y catálogos, incluidas las carreras) (2026-11-30) |
+| Administrador | Técnico de la universidad (P30); administrador total | Todo: lo del administrador bibliotecario más la operación del sistema y las cuentas y roles del personal (RF-05) |
 | Consulta | Vicerrectoría | Solo lectura de informes agregados |
 
 El **tipo de usuario** es distinto del rol: `alumno` (alumno activo del padrón), `trabajador` (docente o administrativo con número de trabajador) y `publico` (cualquier otra persona, incluidos externos a la universidad). Alumno y trabajador piden libros en cualquier modalidad (P1); público solo uso en sala o fotocopia, no se lleva libros a casa (P1).
@@ -21,7 +22,7 @@ Ver `CLAUDE.md`. Atención: "clasificación" se usa en dos sentidos en el lengua
 
 El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este modelo es el diseño objetivo; los nombres y columnas se ajustan al implementar. El detalle de los campos del título está en `02-catalogo-busqueda.md`.
 
-### Estado del esquema (2026-11-22)
+### Estado del esquema (2026-11-30)
 
 | Elemento | Estado |
 |---|---|
@@ -29,19 +30,25 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | `categoria`, `catalogo_valor` (con el catálogo `carrera` sembrado), `titulo` con los 22 campos y `numero_ficha` inmutable, `titulo_materia`, `ejemplar` con `numero_utm` y su índice parcial, `prestamo` con `folio` y `limite_recogida`, `prestamo_item` con condición de devolución, `parametro`, `bitacora` | Hecho |
 | Validación de `parametro` por clave con Zod (`src/lib/parametros.ts`) | Hecho para las claves `registro.*`; se agregan claves conforme se usan |
 | `llamado_atencion`, `sancion`, `dia_no_habil` | Pendiente |
-| Semilla de `categoria` y cuenta inicial del personal (administrador) | Pendiente |
+| Semilla de `categoria` (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) | Hecho (2026-11-24) |
+| `titulo_isbn` (varios ISBN por título, sin unicidad global; se quitó `titulo.isbn`), `ejemplar.obtencion` con el catálogo editable `obtencion` (compra, donación, reposición) | Hecho (2026-11-24) |
+| Migración del sistema heredado, fase 1 (solo libros): `pnpm migracion:libros <dump> [--reemplazar]`, repetible, pasa por el esquema `legacy` | Hecho (2026-11-24). Desde 2026-11-30 escribe `<dump>.conflictos.csv` junto al dump (UTM repetidos, ISBN inválidos, fichas duplicadas, folios repetidos, fichas sin título; Q27, Q36), marca el material audiovisual del prefijo `CD` en la descripción física (Q26) y migra la carrera de las tesis (Q37) |
+| Rol `administrador_bibliotecario` (enum `rol_usuario` y `additionalFields`). Permisos en lista blanca (`src/lib/permisos.ts`: `personal`, `gestion`, `informes`); cada página de `/admin` llama a `exigir(permiso)` (`src/lib/sesion.ts`), porque un layout no protege sus páginas. `consulta` solo ve Estadísticas | Hecho (2026-11-30); cada acción de servidor nueva también llama a `exigir` |
+| `titulo.carrera` para tesis y valor `MAE` Maestría en el catálogo `carrera` (Q37) | Hecho (2026-11-30) |
+| Migración fase 2: revistas, artículos, material audiovisual e historial de préstamos anonimizado (Q29, Q32, Q33) | Pendiente |
+| Cuenta inicial del personal (administrador) | Pendiente |
 
 ### Modelo objetivo
 
 | Tabla | Contenido principal | Notas |
 |---|---|---|
-| `titulo` | `numero_ficha` (identidad, único, inmutable), `categoria_id`, `tipo` (opcional), los demás campos de la ficha, `clasificacion_lcc` y `clasificacion_lcc_orden`, `capturado_por`, `creado_en`, `actualizado_en` | El tipo de material (libro, revista, artículo, tesis) asigna la categoría por defecto (Q05, Q07) |
+| `titulo` | `numero_ficha` (identidad, único, inmutable), `categoria_id`, `tipo` (opcional), los demás campos de la ficha, `carrera` (solo tesis, código del catálogo `carrera`; Q37), `clasificacion_lcc` y `clasificacion_lcc_orden`, `capturado_por`, `creado_en`, `actualizado_en` | El tipo de material (libro, revista, artículo, tesis) asigna la categoría por defecto (Q05, Q07) |
 | `titulo_materia` | Encabezamientos de materia (varios por título) | Campo repetible; puede ser un arreglo |
 | `titulo_isbn` | `titulo_id`, `isbn`, `nota` (tomo, editorial, encuadernación) | MARC 020 repetible. Sin unicidad global: el sistema heredado muestra ISBN repetidos legítimos entre ediciones y colecciones (2026-11-24) |
 | `ejemplar` | `titulo_id`, `numero_utm`, `volumen`, `copia`, `estado`, `capturado_por`, baja (`baja_en`, `motivo_baja`) | El UTM es el código de barras. Único entre ejemplares vigentes con índice parcial `WHERE estado <> 'baja'`; reutilizable cuando queda libre (Q02). Las bajas no se borran |
 | `categoria` | `nombre` único, `permite_domicilio`, `permite_fotocopia`, `orden`, `activa` | Configurable; Consulta = solo sala, con fotocopia |
-| `catalogo_valor` | `catalogo`, `codigo`, `etiqueta`, `activo`, `orden` | Idiomas, países, motivos de baja, tipos de usuario; editables |
-| Columnas de dominio en `user` (sin tabla `perfil_usuario`) | `rol` (usuario, bibliotecario, administrador, consulta), `tipo_usuario` (alumno, trabajador, publico), `tipo_solicitado`, `matricula`, `carrera`, `semestre`, `numero_trabajador`, `estatus` | Un solo INSERT atómico al registrarse. Siempre nace con rol usuario y tipo público; lo declarado va en `tipo_solicitado` y los datos. Rol y tipo los asigna el personal. Matrícula única entre alumnos y número de trabajador único entre trabajadores. `carrera` guarda el código del catálogo `carrera` en `catalogo_valor`. El padrón se importa desde CSV (RF-04) |
+| `catalogo_valor` | `catalogo`, `codigo`, `etiqueta`, `activo`, `orden` | Idiomas, países, motivos de baja, tipos de usuario, carreras (alta de carreras nuevas desde la configuración); editables |
+| Columnas de dominio en `user` (sin tabla `perfil_usuario`) | `rol` (usuario, bibliotecario, administrador_bibliotecario, administrador, consulta), `tipo_usuario` (alumno, trabajador, publico), `tipo_solicitado`, `matricula`, `carrera`, `semestre`, `numero_trabajador`, `estatus` | Un solo INSERT atómico al registrarse. Siempre nace con rol usuario y tipo público; lo declarado va en `tipo_solicitado` y los datos. Rol y tipo los asigna el personal. Matrícula única entre alumnos y número de trabajador único entre trabajadores. `carrera` guarda el código del catálogo `carrera` en `catalogo_valor`. El padrón se importa desde CSV (RF-04) |
 | `prestamo` y `prestamo_item` | Folio, usuario, modalidad (casa, sala, fotocopia), estado, fechas de solicitud, límite de recogida, activación, vencimiento y devolución; ejemplares del préstamo y su condición al devolver | Préstamo vivo = `pre_prestamo`, `activo` o `vencido` |
 | `llamado_atencion` y `sancion` | Usuario, motivo, fechas, quién la confirmó | Detrás de `sancion.multas_activas` |
 | `parametro` | `clave`, `valor` (JSON), `actualizado_por`, `actualizado_en` | Validación por clave; ver `04-informes-configuracion.md` |
