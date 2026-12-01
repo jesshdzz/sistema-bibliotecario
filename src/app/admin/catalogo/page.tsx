@@ -8,10 +8,14 @@ import { Encabezado } from "@/components/ui/pagina";
 import { Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import { TIPOS, type Titulo, uno } from "@/lib/biblioteca";
+import { puede } from "@/lib/permisos";
+import { exigir } from "@/lib/sesion";
 
 export default async function Libros({
   searchParams,
 }: PageProps<"/admin/catalogo">) {
+  const usuario = await exigir("personal");
+  const gestiona = puede(usuario.rol, "gestion");
   const sp = await searchParams;
   const q = uno(sp.q);
   const tipo = uno(sp.tipo);
@@ -25,7 +29,9 @@ export default async function Libros({
       <Encabezado
         titulo="Libros"
         descripcion="Títulos y ejemplares del acervo: libros, revistas y artículos."
-        accion={<Boton href="/admin/catalogo/nuevo">Nuevo título</Boton>}
+        accion={
+          gestiona && <Boton href="/admin/catalogo/nuevo">Nuevo título</Boton>
+        }
       />
 
       {(aviso === "guardado" || aviso === "eliminado") && (
@@ -79,7 +85,13 @@ export default async function Libros({
           <Vacio>No se encontraron títulos con esos criterios.</Vacio>
         ) : (
           <Tabla
-            columnas={["Signatura", "Título", "Tipo", "Ejemplares", "Acciones"]}
+            columnas={[
+              "Signatura",
+              "Título",
+              "Tipo",
+              "Ejemplares",
+              ...(gestiona ? ["Acciones"] : []),
+            ]}
           >
             {resultados.map((t) => (
               <tr key={t.id}>
@@ -94,21 +106,23 @@ export default async function Libros({
                 <td className="whitespace-nowrap">
                   <Disponibilidad titulo={t} />
                 </td>
-                <td>
-                  <div className="flex gap-1">
-                    <Boton href={`/admin/catalogo/${t.id}`} tamano="xs">
-                      Editar
-                    </Boton>
-                    <Boton
-                      href={`/admin/catalogo/${t.id}/eliminar`}
-                      variante="texto"
-                      color="error"
-                      tamano="xs"
-                    >
-                      Eliminar
-                    </Boton>
-                  </div>
-                </td>
+                {gestiona && (
+                  <td>
+                    <div className="flex gap-1">
+                      <Boton href={`/admin/catalogo/${t.id}`} tamano="xs">
+                        Editar
+                      </Boton>
+                      <Boton
+                        href={`/admin/catalogo/${t.id}/eliminar`}
+                        variante="texto"
+                        color="error"
+                        tamano="xs"
+                      >
+                        Eliminar
+                      </Boton>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </Tabla>

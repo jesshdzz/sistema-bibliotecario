@@ -12,6 +12,7 @@ import {
   type Prestamo,
   uno,
 } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 import {
   CeldaMaterial,
   CeldaUsuario,
@@ -21,6 +22,7 @@ import {
 export default async function Devoluciones({
   searchParams,
 }: PageProps<"/admin/devoluciones">) {
+  await exigir("personal");
   const q = uno((await searchParams).q);
   const texto = normalizar(q);
   // shortcut: sin datos hasta conectar la base

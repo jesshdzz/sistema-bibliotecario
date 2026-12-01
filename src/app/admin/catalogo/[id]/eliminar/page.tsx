@@ -5,11 +5,13 @@ import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import type { Titulo } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 
 /** Confirmación previa a eliminar un título: una página, sin JavaScript ni estado de modal. */
 export default async function EliminarTitulo({
   params,
 }: PageProps<"/admin/catalogo/[id]/eliminar">) {
+  await exigir("gestion");
   const { id } = await params;
   // shortcut: sin datos hasta conectar la base
   const titulos: Titulo[] = [];

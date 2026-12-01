@@ -1,8 +1,9 @@
-import Form from "next/form";
 import { Boton } from "@/components/ui/boton";
 import { Campo, Entrada } from "@/components/ui/campo";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
+import { exigir } from "@/lib/sesion";
+import Form from "next/form";
 
 // shortcut: sin datos hasta conectar la base; incluye `biblioteca.horario`
 const parametros: { clave: string; descripcion: string; valor: number }[] = [];
@@ -16,7 +17,8 @@ const GRUPOS = [
 
 const REJILLA = "tarjeta grid items-end gap-x-6 p-6 sm:grid-cols-2";
 
-export default function Configuracion() {
+export default async function Configuracion() {
+  await exigir("gestion");
   return (
     <>
       <Encabezado

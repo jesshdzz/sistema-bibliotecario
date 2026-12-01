@@ -1,5 +1,3 @@
-import Form from "next/form";
-import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Boton } from "@/components/ui/boton";
 import { AreaTexto, Campo, Entrada, Selector } from "@/components/ui/campo";
@@ -8,11 +6,15 @@ import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { estadoEjemplar } from "@/db/schema";
 import { TIPOS, type Titulo } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
+import Form from "next/form";
+import { notFound } from "next/navigation";
 
 /** Alta (`/admin/catalogo/nuevo`) y edición de un título con el mismo formulario. */
 export default async function EditarTitulo({
   params,
 }: PageProps<"/admin/catalogo/[id]">) {
+  await exigir("gestion");
   const { id } = await params;
   // shortcut: sin datos hasta conectar la base
   const titulos: Titulo[] = [];

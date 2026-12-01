@@ -10,6 +10,8 @@ import {
   sancion,
   uno,
 } from "@/lib/biblioteca";
+import { puede } from "@/lib/permisos";
+import { exigir } from "@/lib/sesion";
 import { CeldaUsuario, Pestanas, TablaPendientes } from "../prestamos/celdas";
 
 const FILTROS = [
@@ -22,6 +24,7 @@ const FILTROS = [
 export default async function Multas({
   searchParams,
 }: PageProps<"/admin/multas">) {
+  const usuario = await exigir("personal");
   const estado = uno((await searchParams).estado);
   // shortcut: sin datos hasta conectar la base
   const multas: Multa[] = [];
@@ -115,9 +118,12 @@ export default async function Multas({
                       {m.motivo !== "retraso" && (
                         <Boton tamano="xs">Registrar reposición</Boton>
                       )}
-                      <Boton variante="texto" tamano="xs">
-                        Condonar
-                      </Boton>
+                      {/* Spec Q38, RF-35: solo la gestión condona. */}
+                      {puede(usuario.rol, "gestion") && (
+                        <Boton variante="texto" tamano="xs">
+                          Condonar
+                        </Boton>
+                      )}
                     </div>
                   )}
                 </td>
