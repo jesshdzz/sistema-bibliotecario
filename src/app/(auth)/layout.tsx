@@ -1,7 +1,7 @@
-import Image from "next/image";
-import Link from "next/link";
 import { BotonTema } from "@/components/boton-tema";
 import { Tarjeta } from "@/components/ui/tarjeta";
+import Image from "next/image";
+import Link from "next/link";
 
 export default function AuthLayout({
   children,
