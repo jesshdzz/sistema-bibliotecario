@@ -1,15 +1,15 @@
+import { db, schema } from "@/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { db, schema } from "@/db";
 import { getCarreras } from "./carreras";
 import { getParametro } from "./parametros";
 import { datosRegistro } from "./registro";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
-  // Sin verificación de correo: no hay SMTP (spec Q23).
+  // Sin verificación de correo: no hay SMTP
   emailAndPassword: { enabled: true },
   rateLimit: {
     // shortcut: rate limit en memoria, por instancia; pasar a storage "database" si se escala a varias réplicas
@@ -19,10 +19,15 @@ export const auth = betterAuth({
     },
   },
   user: {
-    // Rol y tipo los asigna el personal (spec RF-57); lo declarado queda en tipoSolicitado.
     additionalFields: {
       rol: {
-        type: ["usuario", "bibliotecario", "administrador", "consulta"],
+        type: [
+          "usuario",
+          "bibliotecario",
+          "administrador_bibliotecario",
+          "administrador",
+          "consulta",
+        ],
         input: false,
       },
       tipoUsuario: { type: ["alumno", "trabajador", "publico"], input: false },
