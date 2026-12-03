@@ -1,6 +1,6 @@
 # Especificación funcional
 
-Versión: 2026-11-22. Fuente: informe técnico y funcional de Fase 1 (respuestas de la universidad P1 a P33 y definición del catálogo de la biblioteca). El informe vive en el Project "Sistema Bibliotecario" de claude.ai; este directorio es la versión operativa para desarrollar.
+Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial; el nombre del sitio no cambia). Fuente: informe técnico y funcional de Fase 1 (respuestas de la universidad P1 a P33 y definición del catálogo de la biblioteca). El informe vive en el Project "Sistema Bibliotecario" de claude.ai; este directorio es la versión operativa para desarrollar.
 
 ## Índice
 

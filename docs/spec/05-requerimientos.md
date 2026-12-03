@@ -7,7 +7,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
 | RF-01 | Registro e inicio de sesión con correo y contraseña, como un sitio web normal; se permiten usuarios externos a la universidad (el acceso solo con Google no está confirmado). Google puede añadirse como método adicional (Q24) | M | hecho |
-| RF-03 | Roles: usuario, bibliotecario, administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | en curso (en la base y en el registro; `/admin` solo distingue personal de usuario) |
+| RF-03 | Roles: usuario, bibliotecario (lee y consulta), administrador bibliotecario (carga, edición y baja de libros; configuración), administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | en curso (en la base y en el registro; `/admin` solo distingue personal de usuario) |
 | RF-04 | Importar el padrón de alumnos desde CSV (activo o baja) y actualizarlo cada semestre; lo entrega servicios escolares | M | pendiente |
 | RF-05 | Alta, baja y restablecimiento de cuentas del personal por el administrador | M | pendiente |
 | RF-56 | Restablecer la contraseña de un usuario: por correo si hay SMTP (Q23); si no, lo hace un bibliotecario en ventanilla | M | pendiente |
@@ -22,7 +22,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | RF-10 | Alta con autocompletado por ISBN desde una fuente externa; solo rellena lo que encuentre y permite corregir | M | pendiente |
 | RF-11 | Alta totalmente manual (sin ISBN o no encontrado); obligatoria (P28) | M | pendiente |
 | RF-12 | Captura rápida e importación masiva desde CSV con los campos de la ficha, para migrar el acervo | M | pendiente |
-| RF-13 | Validación de ISBN (dígito verificador) y detección de UTM duplicados | M | pendiente |
+| RF-13 | Validaciones al cargar y modificar libros (`02-catalogo-busqueda.md`, sección 1): ISBN con dígito verificador, UTM duplicados, obligatorios, valores de catálogo, rellenos y títulos duplicados | M | pendiente |
 | RF-14 | Estados del ejemplar: disponible, apartado, prestado, en sala, no disponible, baja | M | pendiente |
 | RF-15 | Historial de cambios de cada título y ejemplar | S | pendiente |
 | RF-16 | Toma de inventario físico: escanear estantes y conciliar, con reporte de faltantes | S | pendiente |
@@ -88,7 +88,7 @@ Todo el bloque depende de `sancion.multas_activas` (Q20).
 | RF-41 | Historial de préstamos de cada alumno, visible para él y para el bibliotecario | M | pendiente |
 | RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | pendiente |
 | RF-53 | Impresión del inventario con filtros, selección de columnas y orden | M (propuesta) | pendiente |
-| RF-54 | Sección de configuración para bibliotecarios: parámetros y catálogos editables, con validación y bitácora | M | pendiente |
+| RF-54 | Sección de configuración para el administrador bibliotecario: parámetros y catálogos editables (incluida el alta de carreras nuevas), con validación y bitácora | M | pendiente |
 
 ## Continuidad
 

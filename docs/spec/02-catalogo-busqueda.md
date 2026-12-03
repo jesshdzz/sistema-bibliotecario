@@ -4,6 +4,8 @@ Fuente: definición de la biblioteca (19-nov-2026). Formato de los registros: MA
 
 ## 1. Captura de un título nuevo
 
+Cargar, editar y dar de baja títulos y ejemplares es exclusivo del administrador bibliotecario y del administrador; el rol bibliotecario solo consulta (2026-11-30). En la tabla, «Bibliotecario» significa el personal que captura.
+
 El formulario debe contener estos campos. Columnas propuestas; los nombres exactos pueden ajustarse al implementar. La columna MARC es referencia para exportar/importar y se marca **verificado** si la etiqueta se comprobó en la documentación oficial de la Library of Congress, o **por verificar**.
 
 | # | Campo del cliente | Columna propuesta | Quién lo escribe | MARC 21 |
@@ -42,6 +44,24 @@ Reglas:
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
 - Eliminar un título solo corrige un alta por error y solo sin historial; retirarlo del acervo es **baja** de sus ejemplares, con motivo.
 
+### Validaciones de captura y edición
+
+Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sistema heredado. Aplican al alta, a la edición y a la importación por CSV (RF-12). Se validan en el servidor, dentro de la transacción; el formulario las repite para avisar antes de enviar. Un **bloqueo** impide guardar; un **aviso** pide confirmación explícita. Qué bloquea y qué avisa es propuesta.
+
+| Campo | Validación | Tipo | Error heredado que evita |
+|---|---|---|---|
+| Obligatorios (`formulario.campos_obligatorios`) | Título, categoría y al menos un ejemplar (Q10) | Bloqueo | Fichas sin título; 64 títulos sin ejemplares (Q28) |
+| ISBN | ISBN-10 o ISBN-13 con dígito verificador; se guarda sin guiones. Un ISBN impreso inválido va a notas generales | Bloqueo | 525 fichas con ISBN inválido o ilegible (Q36) |
+| ISBN | Ya existe en otro título | Aviso (se repite legítimamente entre ediciones y colecciones) | — |
+| Título | Otro título con el mismo título, edición e ISBN | Aviso, con enlace al existente | 5 grupos de fichas duplicadas (Q36) |
+| UTM | Único entre ejemplares vigentes (índice parcial) y con el formato de `utm.*` | Bloqueo | 73 UTM repetidos en 146 ejemplares (Q27) |
+| UTM | Perteneció a un ejemplar dado de baja | Aviso (sección 3) | — |
+| Categoría, obtención, idioma, país, carrera | Solo valores activos de su catálogo, nunca texto libre | Bloqueo | Variantes con errores como `COMRA`, `DOMACION` o `NONADO` |
+| Clasificación LCC | Validación laxa: letras de clase y número (Q09); la categoría va en su propio campo, nunca como prefijo | Aviso si no parsea | Prefijos de categoría (`T`, `I`, `C`, `P`, `CD`) mezclados en la clasificación |
+| Fecha de publicación | Un año de 4 dígitos no posterior al siguiente (admite «c1991») o «s.f.» | Bloqueo | — |
+| Textos | Se recortan espacios; vacío se guarda como nulo; se rechazan rellenos (`0`, `.`, `NINGUNO`); no se fuerzan mayúsculas | Bloqueo | Rellenos en `volumen`, `copia` y `adicional`; texto todo en mayúsculas |
+| Baja de ejemplar | Motivo obligatorio; el ejemplar no se borra | Bloqueo | Bajas sin registrar: 671 préstamos apuntan a UTM que ya no existen (Q28) |
+
 ## 2. Clasificación LCC
 
 La biblioteca usa Library of Congress Classification, asignada a mano con las tablas de clasificación. Ejemplos del cliente: `PQ2226`, `C65`, `D8` (clase y cutters; probablemente se lee `PQ2226 .C65 D8`, ver Q09).
@@ -67,6 +87,7 @@ La biblioteca usa Library of Congress Classification, asignada a mano con las ta
 ### Categoría, tipo de material y tesis
 
 - Al marcar «es tesis», el título pasa a la categoría Tesis; lo mismo con revistas, artículos y las demás categorías: el tipo de material (`titulo.tipo`, opcional; Q07) asigna la categoría por defecto (Q05, resuelta). Propuesta: el bibliotecario puede corregirla.
+- Las tesis llevan la carrera, elegida del catálogo `carrera` (Q37).
 - Las categorías son configurables y cada una tiene `permite_domicilio` y `permite_fotocopia`. Por ahora solo Consulta no sale a domicilio; Tesis, Posgrado e INEGI arrancan como prestables, por confirmar.
 
 ## 4. Búsqueda

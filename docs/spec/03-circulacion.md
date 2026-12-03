@@ -5,7 +5,7 @@ Reglas confirmadas y parámetros en `01-dominio.md`. Todo valor numérico sale d
 ## Estados
 
 - Préstamo: `pre_prestamo` → `activo` → `vencido` → `devuelto`; `cancelado` desde `pre_prestamo`. "Vivo" = `pre_prestamo`, `activo` o `vencido`.
-- Ejemplar: `disponible`, `apartado`, `prestado`, `en_sala`, `no_disponible`, `baja`. El sistema asigna `apartado`, `prestado` y `en_sala`; el bibliotecario marca `no_disponible` (reparación o revisión) o `baja` (con motivo).
+- Ejemplar: `disponible`, `apartado`, `prestado`, `en_sala`, `no_disponible`, `baja`. El sistema asigna `apartado`, `prestado` y `en_sala`; el administrador bibliotecario marca `no_disponible` (reparación o revisión) o `baja` (con motivo) (2026-11-30).
 
 ## Flujo
 
