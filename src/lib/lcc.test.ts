@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ordenLcc } from "./lcc";
+import { lccParsea, ordenLcc } from "./lcc";
 
 describe("ordenLcc", () => {
   it("ordena por letras de clase", () => {
@@ -24,5 +24,18 @@ describe("ordenLcc", () => {
 
   it("devuelve el texto en mayúsculas si no parsea", () => {
     expect(ordenLcc(" sin clase ")).toBe("SIN CLASE");
+  });
+});
+
+describe("lccParsea", () => {
+  it("acepta clase y número con cutters", () => {
+    expect(lccParsea("PQ2226 .C65 D8")).toBe(true);
+    expect(lccParsea(" qa76.73 .T44")).toBe(true);
+  });
+
+  it("rechaza texto sin clase o con prefijo de categoría", () => {
+    expect(lccParsea("sin clase")).toBe(false);
+    expect(lccParsea("T PQ2226")).toBe(false);
+    expect(lccParsea("")).toBe(false);
   });
 });
