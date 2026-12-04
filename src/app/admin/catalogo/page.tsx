@@ -5,9 +5,10 @@ import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Selector } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
-import { Tabla } from "@/components/ui/tabla";
+import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import { TIPOS, type Titulo, uno } from "@/lib/biblioteca";
+import { uno } from "@/lib/biblioteca";
+import { buscarTitulos, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 
@@ -18,11 +19,22 @@ export default async function Libros({
   const gestiona = puede(usuario.rol, "gestion");
   const sp = await searchParams;
   const q = uno(sp.q);
-  const tipo = uno(sp.tipo);
+  const categoria = uno(sp.categoria);
   const aviso = uno(sp.aviso);
-  // shortcut: sin datos hasta conectar la base
-  const titulos: Titulo[] = [];
-  const resultados = titulos;
+  const pagina = Math.max(1, Number.parseInt(uno(sp.pagina), 10) || 1);
+  const [{ filas, total }, { categorias }] = await Promise.all([
+    buscarTitulos({ q, categoriaId: categoria, pagina }),
+    opcionesCatalogo(),
+  ]);
+  const porPagina = 50;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const enlace = (n: number) => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (categoria) p.set("categoria", categoria);
+    p.set("pagina", String(n));
+    return `/admin/catalogo?${p}`;
+  };
 
   return (
     <>
@@ -36,15 +48,13 @@ export default async function Libros({
 
       {(aviso === "guardado" || aviso === "eliminado") && (
         <Alerta tono="success">
-          {aviso === "guardado" ? "Título guardado." : "Título eliminado."} Este
-          es un prototipo: los cambios no se almacenan, por eso la lista sigue
-          igual.
+          {aviso === "guardado" ? "Título guardado." : "Título eliminado."}
         </Alerta>
       )}
 
       {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
       <Form
-        key={`${q}|${tipo}`}
+        key={`${q}|${categoria}`}
         action="/admin/catalogo"
         className="tarjeta flex flex-wrap gap-3 p-4"
       >
@@ -57,20 +67,20 @@ export default async function Libros({
           className="min-w-0 grow basis-64"
         />
         <Selector
-          name="tipo"
-          defaultValue={tipo}
-          aria-label="Tipo de material"
+          name="categoria"
+          defaultValue={categoria}
+          aria-label="Categoría"
           className="w-auto grow sm:grow-0"
         >
-          <option value="">Todos los tipos</option>
-          {Object.entries(TIPOS).map(([valor, etiqueta]) => (
-            <option key={valor} value={valor}>
-              {etiqueta}
+          <option value="">Todas las categorías</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nombre}
             </option>
           ))}
         </Selector>
         <Boton type="submit">Buscar</Boton>
-        {(q || tipo) && (
+        {(q || categoria) && (
           <Boton href="/admin/catalogo" variante="texto">
             Limpiar
           </Boton>
@@ -79,32 +89,41 @@ export default async function Libros({
 
       <div>
         <p className="mb-3 text-sm text-base-content/70">
-          {resultados.length} de {titulos.length} títulos
+          {filas.length} de {total} títulos
         </p>
-        {resultados.length === 0 ? (
+        {filas.length === 0 ? (
           <Vacio>No se encontraron títulos con esos criterios.</Vacio>
         ) : (
           <Tabla
             columnas={[
               "Signatura",
               "Título",
-              "Tipo",
+              "Categoría",
               "Ejemplares",
               ...(gestiona ? ["Acciones"] : []),
             ]}
           >
-            {resultados.map((t) => (
+            {filas.map((t) => (
               <tr key={t.id}>
                 <td>
-                  <EtiquetaLomo signatura={t.clasificacion} />
+                  {t.clasificacionLcc ? (
+                    <EtiquetaLomo signatura={t.clasificacionLcc} />
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td className="min-w-56">
                   <p className="font-medium">{t.titulo}</p>
-                  <p className="text-sm text-base-content/70">{t.autores}</p>
+                  <p className="text-sm text-base-content/70">
+                    {t.autorPrincipal}
+                  </p>
+                  <p className="text-sm text-base-content/70">
+                    Ficha <Mono>{t.numeroFicha}</Mono>
+                  </p>
                 </td>
-                <td>{TIPOS[t.tipo]}</td>
+                <td>{t.categoria}</td>
                 <td className="whitespace-nowrap">
-                  <Disponibilidad titulo={t} />
+                  <Disponibilidad libres={t.disponibles} total={t.ejemplares} />
                 </td>
                 {gestiona && (
                   <td>
@@ -112,20 +131,64 @@ export default async function Libros({
                       <Boton href={`/admin/catalogo/${t.id}`} tamano="xs">
                         Editar
                       </Boton>
-                      <Boton
-                        href={`/admin/catalogo/${t.id}/eliminar`}
-                        variante="texto"
-                        color="error"
-                        tamano="xs"
-                      >
-                        Eliminar
-                      </Boton>
+                      {t.migrado ? (
+                        <span
+                          className="tooltip tooltip-left"
+                          data-tip="Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
+                        >
+                          <Boton
+                            disabled
+                            variante="texto"
+                            color="error"
+                            tamano="xs"
+                          >
+                            Eliminar
+                          </Boton>
+                        </span>
+                      ) : (
+                        <Boton
+                          href={`/admin/catalogo/${t.id}/eliminar`}
+                          variante="texto"
+                          color="error"
+                          tamano="xs"
+                        >
+                          Eliminar
+                        </Boton>
+                      )}
                     </div>
                   </td>
                 )}
               </tr>
             ))}
           </Tabla>
+        )}
+        {paginas > 1 && (
+          <nav
+            aria-label="Paginación"
+            className="mt-4 flex items-center justify-between gap-3"
+          >
+            {pagina > 1 ? (
+              <Boton href={enlace(pagina - 1)} variante="contorno">
+                Anterior
+              </Boton>
+            ) : (
+              <Boton disabled variante="contorno">
+                Anterior
+              </Boton>
+            )}
+            <Mono>
+              Página {pagina} de {paginas}
+            </Mono>
+            {pagina < paginas ? (
+              <Boton href={enlace(pagina + 1)} variante="contorno">
+                Siguiente
+              </Boton>
+            ) : (
+              <Boton disabled variante="contorno">
+                Siguiente
+              </Boton>
+            )}
+          </nav>
         )}
       </div>
     </>

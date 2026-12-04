@@ -50,7 +50,8 @@ export function clasesBoton({
       : variante === "contorno"
         ? CONTORNO[color]
         : color === "error"
-          ? "btn-ghost text-error"
+          ? // text-error le gana al color de :disabled de DaisyUI; se restituye aquí
+            "btn-ghost text-error disabled:text-base-content/20"
           : "btn-ghost";
   return `btn ${aspecto} ${TAMANOS[tamano]} ${anchoCompleto ? "w-full" : ""} ${className}`
     .replace(/\s+/g, " ")

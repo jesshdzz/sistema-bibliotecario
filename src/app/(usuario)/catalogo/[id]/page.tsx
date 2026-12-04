@@ -39,7 +39,9 @@ export default async function DetalleTitulo({
               <Encabezado
                 titulo={t.titulo}
                 descripcion={`${t.autores}. ${t.editorial}, ${t.anio}.`}
-                accion={<Disponibilidad titulo={t} />}
+                accion={
+                  <Disponibilidad libres={libres} total={t.ejemplares.length} />
+                }
               />
             </div>
           </div>

@@ -1,148 +1,123 @@
-import { EtiquetaLomo } from "@/components/etiqueta-lomo";
+import { notFound } from "next/navigation";
+import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { AreaTexto, Campo, Entrada, Selector } from "@/components/ui/campo";
-import { etiquetaEstado } from "@/components/ui/insignia-estado";
+import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
-import { estadoEjemplar } from "@/db/schema";
-import { TIPOS, type Titulo } from "@/lib/biblioteca";
+import { fecha, uno } from "@/lib/biblioteca";
+import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { exigir } from "@/lib/sesion";
-import Form from "next/form";
-import { notFound } from "next/navigation";
+import { FormularioTitulo } from "./formulario-titulo";
+import { AltaEjemplar } from "./formularios-ejemplar";
+
+const AVISOS: Record<string, string> = {
+  ejemplar_actualizado: "Ejemplar actualizado.",
+  ejemplar_baja: "Ejemplar dado de baja.",
+};
 
 /** Alta (`/admin/catalogo/nuevo`) y edición de un título con el mismo formulario. */
 export default async function EditarTitulo({
   params,
+  searchParams,
 }: PageProps<"/admin/catalogo/[id]">) {
   await exigir("gestion");
   const { id } = await params;
-  // shortcut: sin datos hasta conectar la base
-  const titulos: Titulo[] = [];
-  const t = titulos.find((t) => t.id === id);
-  if (!t && id !== "nuevo") notFound();
+  const aviso = AVISOS[uno((await searchParams).aviso)];
+  const nuevo = id === "nuevo";
+  const [titulo, opciones] = await Promise.all([
+    nuevo ? undefined : obtenerTitulo(id),
+    opcionesCatalogo(),
+  ]);
+  if (!nuevo && !titulo) notFound();
 
   return (
     <>
       <Encabezado
-        titulo={t ? "Editar título" : "Nuevo título"}
+        titulo={titulo ? "Editar título" : "Nuevo título"}
         descripcion={
-          t
+          titulo
             ? "Ficha bibliográfica y ejemplares del título."
-            : "Registra la ficha bibliográfica. Los ejemplares se agregan después de guardarla."
+            : "Registra la ficha bibliográfica y sus ejemplares."
         }
         accion={
-          t && (
+          titulo &&
+          (titulo.migrado ? (
+            <span
+              className="tooltip tooltip-left"
+              data-tip="Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
+            >
+              <Boton disabled variante="contorno" color="error">
+                Eliminar título
+              </Boton>
+            </span>
+          ) : (
             <Boton
-              href={`/admin/catalogo/${t.id}/eliminar`}
+              href={`/admin/catalogo/${titulo.id}/eliminar`}
               variante="contorno"
               color="error"
             >
               Eliminar título
             </Boton>
-          )
+          ))
         }
       />
 
-      {/* shortcut: no guarda nada; los campos no llevan `name` y el formulario sólo regresa a la lista con el aviso. Sustituir por una server action con validación. */}
-      <Form
-        action="/admin/catalogo"
-        className="tarjeta flex flex-col gap-x-6 gap-y-4 p-6 sm:flex-row"
-      >
-        <input type="hidden" name="aviso" value="guardado" />
-        {t && <EtiquetaLomo signatura={t.clasificacion} />}
-        <div className="min-w-0 flex-1">
-          <div className="grid gap-x-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Campo etiqueta="Título">
-                <Entrada required defaultValue={t?.titulo} />
-              </Campo>
-            </div>
-            <Campo etiqueta="Autores">
-              <Entrada defaultValue={t?.autores} />
-            </Campo>
-            <Campo etiqueta="Editorial">
-              <Entrada defaultValue={t?.editorial} />
-            </Campo>
-            <Campo etiqueta="Año">
-              <Entrada inputMode="numeric" defaultValue={t?.anio} />
-            </Campo>
-            <Campo etiqueta="Tipo de material">
-              <Selector defaultValue={t?.tipo}>
-                {Object.entries(TIPOS).map(([valor, etiqueta]) => (
-                  <option key={valor} value={valor}>
-                    {etiqueta}
-                  </option>
-                ))}
-              </Selector>
-            </Campo>
-            <Campo etiqueta="ISBN o ISSN">
-              <Entrada mono defaultValue={t?.isbn} />
-            </Campo>
-            <Campo etiqueta="Signatura topográfica">
-              <Entrada mono required defaultValue={t?.clasificacion} />
-            </Campo>
-            <div className="sm:col-span-2">
-              <Campo etiqueta="Resumen">
-                <AreaTexto rows={4} defaultValue={t?.resumen} />
-              </Campo>
-            </div>
-          </div>
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <Boton href="/admin/catalogo" variante="texto">
-              Cancelar
-            </Boton>
-            <Boton type="submit">
-              {t ? "Guardar cambios" : "Registrar título"}
-            </Boton>
-          </div>
-        </div>
-      </Form>
+      {aviso && <Alerta tono="success">{aviso}</Alerta>}
 
-      {t && (
+      <FormularioTitulo inicial={titulo} opciones={opciones} nuevo={nuevo} />
+
+      {titulo && (
         <Seccion titulo="Ejemplares">
-          {/* shortcut: los controles de ejemplares no hacen nada en el prototipo; cada uno será una server action (cambiar estado, dar de baja, agregar). */}
-          <Tabla columnas={["Código de barras", "Estado", "Acciones"]}>
-            {t.ejemplares.map((e) => (
-              <tr key={e.codigoBarras}>
+          <Tabla
+            columnas={["Número UTM", "Volumen / copia", "Estado", "Acciones"]}
+          >
+            {titulo.ejemplares.map((e) => (
+              <tr key={e.id}>
                 <td>
-                  <Mono>{e.codigoBarras}</Mono>
+                  <Mono>{e.numeroUtm}</Mono>
                 </td>
                 <td>
-                  <Selector
-                    tamano="sm"
-                    defaultValue={e.estado}
-                    aria-label={`Estado del ejemplar ${e.codigoBarras}`}
-                    className="w-44"
-                  >
-                    {estadoEjemplar.enumValues.map((estado) => (
-                      <option key={estado} value={estado}>
-                        {etiquetaEstado(estado)}
-                      </option>
-                    ))}
-                  </Selector>
+                  {[
+                    e.volumen && `Vol. ${e.volumen}`,
+                    e.copia && `Copia ${e.copia}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
                 </td>
                 <td>
-                  <Boton
-                    variante="texto"
-                    color="error"
-                    tamano="xs"
-                    disabled={e.estado === "baja"}
-                  >
-                    Dar de baja
-                  </Boton>
+                  <InsigniaEstado estado={e.estado} />
+                </td>
+                <td>
+                  {e.estado === "baja" ? (
+                    <span className="text-sm text-base-content/70">
+                      {e.motivoBaja} ({fecha(e.bajaEn?.toISOString())})
+                    </span>
+                  ) : (
+                    <div className="flex gap-1">
+                      <Boton
+                        href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}`}
+                        tamano="xs"
+                      >
+                        Editar
+                      </Boton>
+                      <Boton
+                        href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}#baja`}
+                        variante="texto"
+                        color="error"
+                        tamano="xs"
+                      >
+                        Dar de baja
+                      </Boton>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
           </Tabla>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Entrada
-              mono
-              aria-label="Código de barras del nuevo ejemplar"
-              placeholder="UTM-000000"
-              className="w-48"
-            />
-            <Boton variante="contorno">Agregar ejemplar</Boton>
-          </div>
+          <AltaEjemplar
+            tituloId={titulo.id}
+            obtenciones={opciones.obtenciones}
+          />
         </Seccion>
       )}
     </>
