@@ -7,6 +7,7 @@ import {
   materialAudiovisual,
   obtencionDe,
   quitarPrefijo,
+  separarAnPub,
   separarIsbn,
   separarMaterias,
 } from "./texto.ts";
@@ -157,5 +158,62 @@ describe("carreraDe", () => {
   it("0, 1, desconocidos y null → null", () => {
     for (const c of ["0", "1", "16", "99", "", null])
       expect(carreraDe(c)).toBeNull();
+  });
+});
+
+describe("separarAnPub", () => {
+  it.each([
+    [
+      "ESCUELA NACIONAL DE ESTUDIOS PROFESIONALES ARAGON, 1988.",
+      "ESCUELA NACIONAL DE ESTUDIOS PROFESIONALES ARAGON",
+      "1988",
+    ],
+    ["GEOGRAFIA E INFORMATICA, 1983.", "GEOGRAFIA E INFORMATICA", "1983"],
+    [
+      "ESCUELA TECNICA SUPERIOR DE INGENIEROS INDUSTRIALES, 1971, 1991.",
+      "ESCUELA TECNICA SUPERIOR DE INGENIEROS INDUSTRIALES",
+      "1971, 1991",
+    ],
+    [
+      "TAB., MEXICO : LA UNIVERSIDAD, 1989.",
+      "TAB., MEXICO : LA UNIVERSIDAD",
+      "1989",
+    ],
+    ["INC., 1991-2000", "INC.", "1991-2000"],
+    ["RENTICE-HALL,1980.", "RENTICE-HALL", "1980"],
+    ["FACULTAD DE INGENIERIA, [S. A.].", "FACULTAD DE INGENIERIA", "s.f."],
+    ["ENEP ARAGON, S.A.", "ENEP ARAGON", "s.f."],
+    ["GEOGRAFIA E INFORMATICA, S.A.", "GEOGRAFIA E INFORMATICA", "s.f."],
+    ["1988.", null, "1988"],
+    ["C1991.", null, "c1991"],
+    ["2002, 2005.", null, "2002, 2005"],
+    ["[2016].", null, "[2016]"],
+    ["1998-1999.", null, "1998-1999"],
+    ["[1993?].", null, "[1993?]"],
+    ["1997. 1988", null, "1997. 1988"],
+    ["IT PRESS", null, "it press"],
+    [
+      "OAXACA, MEXICO, UNIVERSIDAD DE LA CAÑADA. 2013.",
+      null,
+      "oaxaca, mexico, universidad de la cañada. 2013",
+    ],
+  ])("%s", (entrada, institucion, fecha) => {
+    expect(separarAnPub(entrada)).toEqual({ institucion, fecha });
+  });
+
+  it.each([
+    "[S. A.].",
+    "[S.A.].",
+    "S.A.",
+    "S. A.",
+    "[S. A].",
+    "[S.A].",
+    "[S. A.]",
+    "[S. A.).",
+    "[S. F.].",
+    "[S.F.].",
+    "[S. .A.].",
+  ])("sin año: %s", (entrada) => {
+    expect(separarAnPub(entrada)).toEqual({ institucion: null, fecha: "s.f." });
   });
 });

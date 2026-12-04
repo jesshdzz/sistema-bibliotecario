@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import pg from "pg";
+import { fechaPublicacionValida } from "../../src/lib/fecha-publicacion.ts";
 import { isbnValido } from "../../src/lib/isbn.ts";
 import { ordenLcc } from "../../src/lib/lcc.ts";
 import { leerFila, type Valor } from "./dump.ts";
@@ -15,6 +16,7 @@ import {
   materialAudiovisual,
   obtencionDe,
   quitarPrefijo,
+  separarAnPub,
   separarIsbn,
   separarMaterias,
 } from "./texto.ts";
@@ -185,10 +187,12 @@ function mapear(f: Ficha) {
   const categoria = categoriaDe(f.clasificacion, f.es_tesis);
   const lcc = quitarPrefijo(f.clasificacion);
   const carrera = categoria === "Tesis" ? carreraDe(f.cve_car) : null;
+  const anPub = f.an_pub ? separarAnPub(f.an_pub) : null;
 
   return {
     categoria,
     carrera,
+    editorialDeAnPub: !f.editorial && !!anPub?.institucion,
     materias: f.temas ? separarMaterias(f.temas) : [],
     isbns: f.isbn ? separarIsbn(f.isbn) : [],
     fila: [
@@ -197,9 +201,12 @@ function mapear(f: Ficha) {
       titulo,
       mencion,
       con(f.autor, aNombre),
-      con(f.editorial, aNombre),
+      unir(
+        [con(f.editorial, aNombre), con(anPub?.institucion ?? null, aNombre)],
+        ", ",
+      ),
       con(f.pais, aNombre),
-      con(f.an_pub, (s) => s.replace(/\.$/, "").toLowerCase()),
+      anPub?.fecha ?? null,
       con(f.edicion, aOracion),
       con(f.serie_coleccion, aOracion),
       // `ilustraciones` trae códigos (A, X, AL…), no texto; `paginas` ya incluye «il.».
@@ -232,6 +239,7 @@ function mapear(f: Ficha) {
       lcc ? ordenLcc(lcc) : null,
       f.fecha,
       f.fecha,
+      true,
     ],
   };
 }
@@ -260,6 +268,7 @@ const COLUMNAS_TITULO: Columna[] = [
   "clasificacion_lcc_orden",
   ["creado_en", FECHA],
   ["actualizado_en", FECHA],
+  "migrado",
 ];
 
 async function transformar(
@@ -321,7 +330,29 @@ async function transformar(
         continue;
       }
       if (!f.fecha) reporte.titulosSinFechaCaptura++;
-      if (m.categoria === "Tesis" && !m.carrera) reporte.tesisSinCarrera++;
+      const titulo = m.fila[2] as string;
+      const conflicto = (tipo: string, detalle: string) =>
+        conflictos.push([tipo, String(f.folio), "", "", titulo, detalle]);
+      if (m.categoria === "Tesis" && !m.carrera) {
+        reporte.tesisSinCarrera++;
+        conflicto(
+          "tesis_sin_carrera",
+          f.cve_car
+            ? `clave de carrera heredada «${f.cve_car}» sin equivalente`
+            : "sin clave de carrera",
+        );
+      }
+      const fecha = m.fila[7] as string | null;
+      if (fecha && !fechaPublicacionValida(fecha))
+        conflicto(
+          "fecha_invalida",
+          `fecha heredada «${f.an_pub}»; se espera un año de 4 dígitos, «c1991» o «s.f.»`,
+        );
+      if (m.editorialDeAnPub)
+        conflicto(
+          "editorial_incompleta",
+          `la editorial se tomó del campo de año heredado («${f.an_pub}»); puede estar incompleta`,
+        );
       tituloDe.set(f.folio, m.fila[2] as string);
       const id = m.fila[0];
       const idCategoria = categoriaId.get(m.categoria);
@@ -495,6 +526,27 @@ async function transformar(
       ],
       filasEjemplar,
     );
+
+    const { rows: sinEjemplares } = await db.query<{
+      folio: number;
+      titulo: string;
+      heredado: boolean;
+    }>(`
+      SELECT t.numero_ficha AS folio, t.titulo,
+        EXISTS (SELECT 1 FROM legacy.ejemplares e WHERE e.folio::int = t.numero_ficha) AS heredado
+      FROM titulo t WHERE NOT EXISTS (SELECT 1 FROM ejemplar j WHERE j.titulo_id = t.id)
+      ORDER BY t.numero_ficha`);
+    for (const { folio, titulo, heredado } of sinEjemplares)
+      conflictos.push([
+        "titulo_sin_ejemplares",
+        String(folio),
+        "",
+        "",
+        titulo,
+        heredado
+          ? "sus ejemplares no se migraron (ver utm_repetido / ejemplar_sin_ficha)"
+          : "no tiene ejemplares en el sistema anterior",
+      ]);
 
     await db.query(
       "SELECT setval(pg_get_serial_sequence('titulo', 'numero_ficha'), max(numero_ficha)) FROM titulo",

@@ -203,3 +203,28 @@ export function obtencionDe(texto: string | null): string | null {
   if (/^REPOSICI[OÓ]N$/.test(t)) return "reposicion";
   return null;
 }
+
+const SIN_ANIO = /^[[(]?\s*S\s*\.?\s*\.?\s*[AF]\s*\.?\s*[\])]?\s*\.?$/i;
+const FECHA = /^[[(]?c?\d[\d\s?,.[\]-]*$/i;
+const esFecha = (s: string) => SIN_ANIO.test(s) || FECHA.test(s);
+const normalizarFecha = (s: string) =>
+  SIN_ANIO.test(s) ? "s.f." : s.replace(/\.$/, "").toLowerCase();
+
+/** `an_pub` heredado mezcla la continuación de la editorial con el año: separa la institución de la fecha. */
+export function separarAnPub(anPub: string): {
+  institucion: string | null;
+  fecha: string;
+} {
+  const t = anPub.trim();
+  if (!esFecha(t)) {
+    for (const m of t.matchAll(/,\s*/g)) {
+      const resto = t.slice(m.index + m[0].length);
+      if (esFecha(resto))
+        return {
+          institucion: t.slice(0, m.index).trim() || null,
+          fecha: normalizarFecha(resto),
+        };
+    }
+  }
+  return { institucion: null, fecha: normalizarFecha(t) };
+}

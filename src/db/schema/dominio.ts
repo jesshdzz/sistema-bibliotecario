@@ -85,6 +85,7 @@ export const titulo = pgTable(
     titulo: text("titulo").notNull(),
     editorial: text("editorial"),
     tipo: tipoMaterial("tipo"),
+    migrado: boolean("migrado").notNull().default(false),
     numeroFicha: integer("numero_ficha")
       .notNull()
       .generatedAlwaysAsIdentity()
