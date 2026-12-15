@@ -1,22 +1,13 @@
 import Form from "next/form";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
-import { Entrada, Selector } from "@/components/ui/campo";
-import { Insignia } from "@/components/ui/insignia";
-import { InsigniaEstado } from "@/components/ui/insignia-estado";
+import { Entrada, Opcion, Selector } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import {
-  ESTADOS_VIVOS,
-  type Multa,
-  normalizar,
-  type Prestamo,
-  sancion,
-  type Usuario,
-  uno,
-} from "@/lib/biblioteca";
+import { ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
+import { buscarUsuarios } from "@/lib/usuarios";
 
 export default async function Usuarios({
   searchParams,
@@ -25,36 +16,39 @@ export default async function Usuarios({
   const sp = await searchParams;
   const q = uno(sp.q);
   const rol = uno(sp.rol);
-  // shortcut: sin datos hasta conectar la base
-  const usuarios: Usuario[] = [];
-  const prestamos: Prestamo[] = [];
-  const multas: Multa[] = [];
-  const ROLES = [...new Set(usuarios.map((u) => u.rol))];
-  const resultados = usuarios.filter(
-    (u) =>
-      normalizar(`${u.nombre} ${u.matricula}`).includes(normalizar(q)) &&
-      (!rol || u.rol === rol),
-  );
+  const pendientes = uno(sp.pendientes) === "1";
+  const pagina = Math.max(1, Number.parseInt(uno(sp.pagina), 10) || 1);
+  const { filas, total } = await buscarUsuarios({ q, rol, pendientes, pagina });
+  const porPagina = 50;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const enlace = (n: number) => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (rol) p.set("rol", rol);
+    if (pendientes) p.set("pendientes", "1");
+    p.set("pagina", String(n));
+    return `/admin/usuarios?${p}`;
+  };
 
   return (
     <>
       <Encabezado
         titulo="Usuarios"
-        descripcion="Cuentas registradas, su préstamo vigente y sus multas pendientes."
+        descripcion="Cuentas registradas: tipo validado, rol y préstamo vigente."
       />
 
       {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
       <Form
-        key={`${q}|${rol}`}
+        key={`${q}|${rol}|${pendientes}`}
         action="/admin/usuarios"
-        className="tarjeta flex flex-wrap gap-3 p-4"
+        className="tarjeta flex flex-wrap items-center gap-3 p-4"
       >
         <Entrada
           type="search"
           name="q"
           defaultValue={q}
           aria-label="Buscar usuario"
-          placeholder="Nombre o matrícula"
+          placeholder="Nombre, correo, matrícula o nº de trabajador"
           className="min-w-0 grow basis-64"
         />
         <Selector
@@ -64,12 +58,21 @@ export default async function Usuarios({
           className="w-auto grow sm:grow-0"
         >
           <option value="">Todos los roles</option>
-          {ROLES.map((r) => (
-            <option key={r}>{r}</option>
+          {Object.entries(ROLES).map(([valor, etiqueta]) => (
+            <option key={valor} value={valor}>
+              {etiqueta}
+            </option>
           ))}
         </Selector>
+        <Opcion
+          tipo="checkbox"
+          name="pendientes"
+          value="1"
+          defaultChecked={pendientes}
+          etiqueta="Solo pendientes de validar"
+        />
         <Boton type="submit">Buscar</Boton>
-        {(q || rol) && (
+        {(q || rol || pendientes) && (
           <Boton href="/admin/usuarios" variante="texto">
             Limpiar
           </Boton>
@@ -78,71 +81,83 @@ export default async function Usuarios({
 
       <div>
         <p className="mb-3 text-sm text-base-content/70">
-          {resultados.length} de {usuarios.length} usuarios
+          {total} {total === 1 ? "usuario" : "usuarios"}
         </p>
-        {resultados.length === 0 ? (
+        {filas.length === 0 ? (
           <Vacio>No se encontraron usuarios con esos criterios.</Vacio>
         ) : (
           <Tabla
             columnas={[
               "Nombre",
-              "Matrícula",
-              "Adscripción",
+              "Matrícula / nº trab.",
+              "Tipo",
               "Rol",
               "Préstamo vigente",
-              "Multas",
             ]}
           >
-            {resultados.map((u) => {
-              // El esquema permite un solo préstamo vivo por usuario.
-              const vigente = prestamos.find(
-                (p) =>
-                  p.usuario.id === u.id && ESTADOS_VIVOS.includes(p.estado),
-              );
-              const pendientes = multas.filter(
-                (m) => m.usuario.id === u.id && m.estado === "pendiente",
-              );
-              return (
-                <tr key={u.id}>
-                  <td className="min-w-48">
-                    <Link
-                      href={`/admin/usuarios/${u.id}`}
-                      className="link link-hover font-medium"
-                    >
-                      {u.nombre}
-                    </Link>
-                    <p className="text-sm text-base-content/70">{u.correo}</p>
-                  </td>
-                  <td>
-                    <Mono>{u.matricula}</Mono>
-                  </td>
-                  <td className="min-w-40">{u.carrera}</td>
-                  <td>{u.rol}</td>
-                  <td>
-                    {vigente ? (
-                      <span className="flex items-center gap-2">
-                        <Mono>{vigente.folio}</Mono>
-                        <InsigniaEstado estado={vigente.estado} />
-                      </span>
-                    ) : (
-                      <span className="text-base-content/70">Ninguno</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {pendientes.length > 0 ? (
-                      pendientes.map((m) => (
-                        <Insignia key={m.folio} color="warning">
-                          {sancion(m)}
-                        </Insignia>
-                      ))
-                    ) : (
-                      <span className="text-base-content/70">Ninguna</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {filas.map((u) => (
+              <tr key={u.id}>
+                <td className="min-w-48">
+                  <Link
+                    href={`/admin/usuarios/${u.id}`}
+                    className="link link-hover font-medium"
+                  >
+                    {u.nombre}
+                  </Link>
+                  <p className="text-sm text-base-content/70">{u.correo}</p>
+                </td>
+                <td>
+                  {u.matricula || u.numeroTrabajador ? (
+                    <Mono>{u.matricula ?? u.numeroTrabajador}</Mono>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="whitespace-nowrap">
+                  {TIPOS_USUARIO[u.tipoUsuario]}
+                  {u.tipoSolicitado !== u.tipoUsuario && (
+                    <span className="text-base-content/70">
+                      {" "}
+                      · pide {TIPOS_USUARIO[u.tipoSolicitado]}
+                    </span>
+                  )}
+                </td>
+                <td>{ROLES[u.rol]}</td>
+                <td>
+                  {/* shortcut: sin préstamos hasta circulación (RF-18) */}
+                  <span className="text-base-content/70">Ninguno</span>
+                </td>
+              </tr>
+            ))}
           </Tabla>
+        )}
+        {paginas > 1 && (
+          <nav
+            aria-label="Paginación"
+            className="mt-4 flex items-center justify-between gap-3"
+          >
+            {pagina > 1 ? (
+              <Boton href={enlace(pagina - 1)} variante="contorno">
+                Anterior
+              </Boton>
+            ) : (
+              <Boton disabled variante="contorno">
+                Anterior
+              </Boton>
+            )}
+            <Mono>
+              Página {pagina} de {paginas}
+            </Mono>
+            {pagina < paginas ? (
+              <Boton href={enlace(pagina + 1)} variante="contorno">
+                Siguiente
+              </Boton>
+            ) : (
+              <Boton disabled variante="contorno">
+                Siguiente
+              </Boton>
+            )}
+          </nav>
         )}
       </div>
     </>

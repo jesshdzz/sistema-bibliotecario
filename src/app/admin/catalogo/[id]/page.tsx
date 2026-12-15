@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Alerta } from "@/components/ui/alerta";
+import { AvisoGuardado } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -8,6 +8,7 @@ import { fecha, uno } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
+import { FichaTitulo } from "./ficha-titulo";
 import { FormularioTitulo } from "./formulario-titulo";
 import { AltaEjemplar } from "./formularios-ejemplar";
 
@@ -64,14 +65,13 @@ export default async function EditarTitulo({
         }
       />
 
-      {aviso && <Alerta tono="success">{aviso}</Alerta>}
+      {aviso && <AvisoGuardado>{aviso}</AvisoGuardado>}
 
-      <FormularioTitulo
-        inicial={titulo}
-        opciones={opciones}
-        nuevo={nuevo}
-        soloLectura={!nuevo && !edita}
-      />
+      {titulo && !edita ? (
+        <FichaTitulo titulo={titulo} opciones={opciones} />
+      ) : (
+        <FormularioTitulo inicial={titulo} opciones={opciones} nuevo={nuevo} />
+      )}
 
       {titulo && (
         <Seccion titulo="Ejemplares">
