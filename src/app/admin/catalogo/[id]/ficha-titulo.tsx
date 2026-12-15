@@ -14,7 +14,6 @@ export function FichaTitulo({
   titulo: NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>;
   opciones: Awaited<ReturnType<typeof opcionesCatalogo>>;
 }) {
-  // Un valor ya inactivo no viene en las opciones: se muestra su código.
   const etiqueta = (
     lista: { codigo: string; etiqueta: string }[],
     codigo: string | null,
@@ -30,8 +29,7 @@ export function FichaTitulo({
         ["Tipo de autor", t.tipoAutor && TIPOS_AUTOR[t.tipoAutor]],
         [
           "Categoría",
-          opciones.categorias.find((c) => c.id === t.categoriaId)?.nombre ??
-            "Categoría inactiva",
+          opciones.categorias.find((c) => c.id === t.categoriaId)?.nombre,
         ],
         ["Tipo de material", t.tipo && TIPOS[t.tipo]],
         [

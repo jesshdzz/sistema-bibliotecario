@@ -16,10 +16,10 @@ import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Cifra, Tarjeta, Vacio } from "@/components/ui/tarjeta";
-import type { Titulo } from "@/lib/biblioteca";
+import type { FilaTitulo } from "@/lib/busqueda";
 
 // shortcut: sin datos hasta conectar la base (paso 4 de docs/spec/README.md)
-const titulos: Titulo[] = [];
+const titulos: FilaTitulo[] = [];
 
 export default function Estilos() {
   return (

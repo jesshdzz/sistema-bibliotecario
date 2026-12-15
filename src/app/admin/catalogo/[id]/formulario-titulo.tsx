@@ -5,9 +5,10 @@ import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import {
   BotonEnviar,
   CampoAccion,
+  ErrorCampo,
   FormularioAccion,
-  useEstadoFormulario,
 } from "@/components/formulario-accion";
+import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { Boton } from "@/components/ui/boton";
 import { AreaTexto, Entrada, Opcion, Selector } from "@/components/ui/campo";
 import { TIPOS, TIPOS_AUTOR } from "@/lib/biblioteca";
@@ -18,32 +19,7 @@ type Inicial = Omit<
   NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>,
   "ejemplares"
 >;
-type OpcionesCatalogo = Awaited<ReturnType<typeof opcionesCatalogo>>;
-type Valor = { codigo: string; etiqueta: string };
-
-/** Opción vacía + valores activos; si el valor actual ya no está activo se conserva como «(inactivo)». */
-function Opciones({
-  lista,
-  actual,
-}: {
-  lista: Valor[];
-  actual?: string | null;
-}) {
-  return (
-    <>
-      <option value="">—</option>
-      {actual && !lista.some((v) => v.codigo === actual) && (
-        <option value={actual}>{actual} (inactivo)</option>
-      )}
-      {lista.map((v) => (
-        <option key={v.codigo} value={v.codigo}>
-          {v.etiqueta}
-        </option>
-      ))}
-    </>
-  );
-}
-
+type Listas = Awaited<ReturnType<typeof opcionesCatalogo>>;
 /** Filas repetibles con clave estable: quitar una no altera los campos de las demás. */
 function useFilas<T>(inicial: T[]) {
   const siguiente = useRef(inicial.length);
@@ -56,11 +32,6 @@ function useFilas<T>(inicial: T[]) {
       setFilas((f) => [...f, { key: siguiente.current++, valor }]),
     quitar: (key: number) => setFilas((f) => f.filter((x) => x.key !== key)),
   };
-}
-
-function ErrorEjemplares() {
-  const { ejemplares } = useEstadoFormulario().errores;
-  return ejemplares && <p className="text-sm text-error">{ejemplares}</p>;
 }
 
 const Quitar = ({ onClick }: { onClick: () => void }) => (
@@ -81,7 +52,7 @@ export function FormularioTitulo({
   nuevo,
 }: {
   inicial?: Inicial;
-  opciones: OpcionesCatalogo;
+  opciones: Listas;
   nuevo: boolean;
 }) {
   const t = inicial;
@@ -95,7 +66,9 @@ export function FormularioTitulo({
 
   const alMarcarTesis = (marcada: boolean) => {
     setEsTesis(marcada);
-    const tesis = opciones.categorias.find((c) => c.nombre === "Tesis");
+    const tesis = opciones.categorias.find(
+      (c) => c.activa && c.nombre === "Tesis",
+    );
     if (marcada && tesis) setCategoriaId(tesis.id);
   };
 
@@ -150,12 +123,14 @@ export function FormularioTitulo({
                 value={categoriaId}
                 onChange={(e) => setCategoriaId(e.target.value)}
               >
-                <option value="">—</option>
-                {opciones.categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
+                <OpcionesCatalogo
+                  actual={t?.categoriaId}
+                  lista={opciones.categorias.map((c) => ({
+                    codigo: c.id,
+                    etiqueta: c.nombre,
+                    activo: c.activa,
+                  }))}
+                />
               </Selector>
             </CampoAccion>
             <CampoAccion nombre="tipo" etiqueta="Tipo de material">
@@ -199,12 +174,15 @@ export function FormularioTitulo({
                 name="paisPublicacion"
                 defaultValue={t?.paisPublicacion ?? ""}
               >
-                <Opciones lista={opciones.paises} actual={t?.paisPublicacion} />
+                <OpcionesCatalogo
+                  lista={opciones.paises}
+                  actual={t?.paisPublicacion}
+                />
               </Selector>
             </CampoAccion>
             <CampoAccion nombre="idioma" etiqueta="Idioma">
               <Selector name="idioma" defaultValue={t?.idioma ?? ""}>
-                <Opciones lista={opciones.idiomas} actual={t?.idioma} />
+                <OpcionesCatalogo lista={opciones.idiomas} actual={t?.idioma} />
               </Selector>
             </CampoAccion>
             <CampoAccion
@@ -287,7 +265,10 @@ export function FormularioTitulo({
               <>
                 <CampoAccion nombre="carrera" etiqueta="Carrera">
                   <Selector name="carrera" defaultValue={t?.carrera ?? ""}>
-                    <Opciones lista={opciones.carreras} actual={t?.carrera} />
+                    <OpcionesCatalogo
+                      lista={opciones.carreras}
+                      actual={t?.carrera}
+                    />
                   </Selector>
                 </CampoAccion>
                 <div className="sm:col-span-2">
@@ -304,6 +285,7 @@ export function FormularioTitulo({
           </div>
 
           <h3 className="mt-6 text-lg font-semibold">ISBN y materias</h3>
+          <ErrorCampo nombre="isbns" />
           {isbns.filas.map(({ key, valor }, i) => (
             <div key={key} className="flex flex-wrap items-start gap-x-4">
               <div className="min-w-48 flex-1">
@@ -328,6 +310,7 @@ export function FormularioTitulo({
               Agregar ISBN
             </Boton>
           </div>
+          <ErrorCampo nombre="materias" />
           {materias.filas.map(({ key, valor }, i) => (
             <div key={key} className="flex flex-wrap items-start gap-x-4">
               <div className="min-w-48 flex-1">
@@ -349,7 +332,7 @@ export function FormularioTitulo({
           {nuevo && (
             <>
               <h3 className="mt-6 text-lg font-semibold">Ejemplares</h3>
-              <ErrorEjemplares />
+              <ErrorCampo nombre="ejemplares" />
               {ejemplares.filas.map(({ key, valor }, i) => (
                 <div key={key} className="flex flex-wrap items-start gap-x-4">
                   <div className="min-w-40 flex-1">
@@ -387,7 +370,7 @@ export function FormularioTitulo({
                       etiqueta="Obtención"
                     >
                       <Selector name="obtencion" defaultValue={valor.obtencion}>
-                        <Opciones lista={opciones.obtenciones} />
+                        <OpcionesCatalogo lista={opciones.obtenciones} />
                       </Selector>
                     </CampoAccion>
                   </div>

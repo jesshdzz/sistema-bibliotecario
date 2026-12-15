@@ -37,8 +37,9 @@ export default async function DetalleUsuario({
   const usuario = await exigir("personal");
   const { id } = await params;
   const aviso = AVISOS[uno((await searchParams).aviso)];
-  const [u, carreras] = await Promise.all([obtenerUsuario(id), getCarreras()]);
+  const u = await obtenerUsuario(id);
   if (!u) notFound();
+  const carreras = await getCarreras(u.carrera);
   const pendiente = u.tipoSolicitado !== u.tipoUsuario;
   // shortcut: sin préstamos hasta circulación (RF-18); conectar a la tabla `prestamo` entonces.
   const vigente: Prestamo[] = [];

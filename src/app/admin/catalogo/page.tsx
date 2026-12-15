@@ -1,16 +1,30 @@
 import Form from "next/form";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
+import {
+  BusquedaAvanzada,
+  FiltroCategoria,
+  FiltroOrden,
+} from "@/components/filtros-catalogo";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { Entrada, Selector } from "@/components/ui/campo";
+import { Campo, Entrada, Opcion } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
+import { Paginacion } from "@/components/ui/paginacion";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import { uno } from "@/lib/biblioteca";
-import { buscarTitulos, opcionesCatalogo } from "@/lib/catalogo";
+import {
+  buscarTitulos,
+  hayFiltros,
+  leerBusqueda,
+  opcionesFiltro,
+  rutaBusqueda,
+} from "@/lib/busqueda";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
+
+const POR_PAGINA = 50;
 
 export default async function Libros({
   searchParams,
@@ -19,23 +33,12 @@ export default async function Libros({
   const escribe = puede(usuario.rol, "catalogo");
   const edita = puede(usuario.rol, "gestion");
   const sp = await searchParams;
-  const q = uno(sp.q);
-  const categoria = uno(sp.categoria);
+  const b = leerBusqueda(sp, true);
   const aviso = uno(sp.aviso);
-  const pagina = Math.max(1, Number.parseInt(uno(sp.pagina), 10) || 1);
-  const [{ filas, total }, { categorias }] = await Promise.all([
-    buscarTitulos({ q, categoriaId: categoria, pagina }),
-    opcionesCatalogo(),
+  const [{ filas, total, aproximada }, opciones] = await Promise.all([
+    buscarTitulos(b, POR_PAGINA),
+    opcionesFiltro(true),
   ]);
-  const porPagina = 50;
-  const paginas = Math.max(1, Math.ceil(total / porPagina));
-  const enlace = (n: number) => {
-    const p = new URLSearchParams();
-    if (q) p.set("q", q);
-    if (categoria) p.set("categoria", categoria);
-    p.set("pagina", String(n));
-    return `/admin/catalogo?${p}`;
-  };
 
   return (
     <>
@@ -55,42 +58,58 @@ export default async function Libros({
 
       {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
       <Form
-        key={`${q}|${categoria}`}
+        key={JSON.stringify(b)}
         action="/admin/catalogo"
-        className="tarjeta flex flex-wrap gap-3 p-4"
+        className="tarjeta space-y-2 p-4"
       >
-        <Entrada
-          type="search"
-          name="q"
-          defaultValue={q}
-          aria-label="Buscar en el acervo"
-          placeholder="Título, autor, ISBN o signatura"
-          className="min-w-0 grow basis-64"
+        <div className="grid items-end gap-x-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="sm:col-span-2">
+            <Campo etiqueta="Buscar en el acervo">
+              <Entrada
+                type="search"
+                name="q"
+                defaultValue={b.q}
+                placeholder="Título, autor, ISBN, signatura, ficha o UTM"
+              />
+            </Campo>
+          </div>
+          <FiltroCategoria b={b} opciones={opciones} />
+          <FiltroOrden b={b} />
+        </div>
+        <BusquedaAvanzada
+          b={b}
+          opciones={opciones}
+          className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-4"
         />
-        <Selector
-          name="categoria"
-          defaultValue={categoria}
-          aria-label="Categoría"
-          className="w-auto grow sm:grow-0"
-        >
-          <option value="">Todas las categorías</option>
-          {categorias.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </Selector>
-        <Boton type="submit">Buscar</Boton>
-        {(q || categoria) && (
-          <Boton href="/admin/catalogo" variante="texto">
-            Limpiar
-          </Boton>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="mr-auto">
+            <Opcion
+              tipo="checkbox"
+              etiqueta="Solo disponibles"
+              name="disponibles"
+              value="1"
+              defaultChecked={!!b.disponibles}
+            />
+          </div>
+          {hayFiltros(b) && (
+            <Boton href="/admin/catalogo" variante="texto">
+              Limpiar
+            </Boton>
+          )}
+          <Boton type="submit">Buscar</Boton>
+        </div>
       </Form>
+
+      {aproximada && total > 0 && (
+        <Alerta tono="info">
+          No hay coincidencias exactas. Estos títulos se parecen a lo que
+          buscaste.
+        </Alerta>
+      )}
 
       <div>
         <p className="mb-3 text-sm text-base-content/70">
-          {filas.length} de {total} títulos
+          {total.toLocaleString("es-MX")} {total === 1 ? "título" : "títulos"}
         </p>
         {filas.length === 0 ? (
           <Vacio>No se encontraron títulos con esos criterios.</Vacio>
@@ -163,34 +182,12 @@ export default async function Libros({
             ))}
           </Tabla>
         )}
-        {paginas > 1 && (
-          <nav
-            aria-label="Paginación"
-            className="mt-4 flex items-center justify-between gap-3"
-          >
-            {pagina > 1 ? (
-              <Boton href={enlace(pagina - 1)} variante="contorno">
-                Anterior
-              </Boton>
-            ) : (
-              <Boton disabled variante="contorno">
-                Anterior
-              </Boton>
-            )}
-            <Mono>
-              Página {pagina} de {paginas}
-            </Mono>
-            {pagina < paginas ? (
-              <Boton href={enlace(pagina + 1)} variante="contorno">
-                Siguiente
-              </Boton>
-            ) : (
-              <Boton disabled variante="contorno">
-                Siguiente
-              </Boton>
-            )}
-          </nav>
-        )}
+        <Paginacion
+          pagina={b.pagina}
+          total={total}
+          porPagina={POR_PAGINA}
+          enlace={(n) => rutaBusqueda("/admin/catalogo", b, n)}
+        />
       </div>
     </>
   );

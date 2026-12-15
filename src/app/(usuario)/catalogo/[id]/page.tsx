@@ -3,22 +3,61 @@ import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
-import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { disponibles, TIPOS, type Titulo } from "@/lib/biblioteca";
+import { cita, pieDeImprenta } from "@/lib/biblioteca";
+import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { puede } from "@/lib/permisos";
+import { usuarioSesion } from "@/lib/sesion";
 
+/** Ficha bibliográfica (RF-51): los 13 elementos en el orden de la biblioteca, solo los que tienen dato. */
 export default async function DetalleTitulo({
   params,
 }: PageProps<"/catalogo/[id]">) {
   const { id } = await params;
-  // shortcut: sin datos hasta conectar la base
-  const titulos: Titulo[] = [];
-  const t = titulos.find((t) => t.id === id);
+  const [t, opciones, usuario] = await Promise.all([
+    obtenerTitulo(id),
+    opcionesCatalogo(),
+    usuarioSesion(),
+  ]);
   if (!t) notFound();
-  const libres = disponibles(t);
+  const categoria = opciones.categorias.find((c) => c.id === t.categoriaId);
+  const vigentes = t.ejemplares.filter((e) => e.estado !== "baja");
+  const libres = vigentes.filter((e) => e.estado === "disponible").length;
+
+  const ficha: [string, React.ReactNode][] = [
+    ["Número de ficha", <Mono key="ficha">{t.numeroFicha}</Mono>],
+    [
+      "Clasificación",
+      t.clasificacionLcc && <Mono key="lcc">{t.clasificacionLcc}</Mono>,
+    ],
+    ["Autor principal", t.autorPrincipal],
+    [
+      "Título y mención de responsabilidad",
+      [t.titulo, t.mencionResponsabilidad].filter(Boolean).join(" / "),
+    ],
+    ["Edición", t.edicion],
+    ["Lugar, editorial y año", pieDeImprenta(t)],
+    ["Descripción física", t.descripcionFisica],
+    ["Colección o serie", t.coleccionSerie],
+    ["Notas", [t.notasGenerales, t.notasContenido].filter(Boolean).join("\n")],
+    ["Notas de tesis", t.esTesis && t.notasTesis],
+    [
+      "ISBN",
+      t.isbns.length > 0 &&
+        t.isbns.map(({ isbn, nota }) => (
+          <span key={isbn} className="block">
+            <Mono>{isbn}</Mono>
+            {nota && ` (${nota})`}
+          </span>
+        )),
+    ],
+    ["Temas", t.materias.join("\n")],
+    ["Ejemplares disponibles", `${libres} de ${vigentes.length}`],
+    ["Tabla de contenido", t.contenido],
+  ];
 
   return (
     <main className="contenedor flex-1 py-8 space-y-6">
@@ -27,61 +66,78 @@ export default async function DetalleTitulo({
           <li>
             <Link href="/catalogo">Catálogo</Link>
           </li>
-          <li>{t.titulo}</li>
+          <li>
+            <span className="truncate">{t.titulo}</span>
+          </li>
         </ul>
       </nav>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px] items-start">
         <div className="space-y-8 min-w-0">
           <div className="flex items-start gap-5">
-            <EtiquetaLomo signatura={t.clasificacion} />
-            <div className="min-w-0 flex-1">
-              <Encabezado
-                titulo={t.titulo}
-                descripcion={`${t.autores}. ${t.editorial}, ${t.anio}.`}
-                accion={
-                  <Disponibilidad libres={libres} total={t.ejemplares.length} />
-                }
-              />
+            {t.clasificacionLcc && (
+              <EtiquetaLomo signatura={t.clasificacionLcc} />
+            )}
+            <div className="min-w-0 flex-1 wrap-anywhere">
+              <Encabezado titulo={t.titulo} descripcion={cita(t)} />
             </div>
           </div>
-          <p className="max-w-[68ch] leading-relaxed">{t.resumen}</p>
 
-          <Seccion titulo="Ejemplares">
-            <Tabla columnas={["Código de barras", "Estado"]}>
-              {t.ejemplares.map((e) => (
-                <tr key={e.codigoBarras}>
-                  <td>
-                    <Mono>{e.codigoBarras}</Mono>
-                  </td>
-                  <td>
-                    <InsigniaEstado estado={e.estado} />
-                  </td>
-                </tr>
-              ))}
-            </Tabla>
+          <Seccion titulo="Ficha bibliográfica">
+            <Tarjeta
+              elemento="dl"
+              className="space-y-3 p-6 wrap-anywhere whitespace-pre-line"
+            >
+              {ficha
+                .filter(([, valor]) => valor)
+                .map(([etiqueta, valor]) => (
+                  <Dato key={etiqueta} etiqueta={etiqueta}>
+                    {valor}
+                  </Dato>
+                ))}
+            </Tarjeta>
           </Seccion>
+
+          {/* El UTM de cada ejemplar solo lo ve el personal (Q16). */}
+          {puede(usuario?.rol, "personal") && (
+            <Seccion titulo="Ejemplares">
+              <Tabla columnas={["Número UTM", "Volumen / copia", "Estado"]}>
+                {vigentes.map((e) => (
+                  <tr key={e.id}>
+                    <td>
+                      <Mono>{e.numeroUtm}</Mono>
+                    </td>
+                    <td>
+                      {[
+                        e.volumen && `Vol. ${e.volumen}`,
+                        e.copia && `Copia ${e.copia}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </td>
+                    <td>
+                      <InsigniaEstado estado={e.estado} />
+                    </td>
+                  </tr>
+                ))}
+              </Tabla>
+            </Seccion>
+          )}
         </div>
 
-        <Tarjeta elemento="aside" className="p-6 space-y-6">
-          <dl className="space-y-3">
-            <Dato etiqueta="Tipo de material">{TIPOS[t.tipo]}</Dato>
-            <Dato etiqueta="Editorial">{t.editorial}</Dato>
-            <Dato etiqueta="Año">{t.anio}</Dato>
-            <Dato etiqueta="ISBN/ISSN" mono>
-              {t.isbn}
-            </Dato>
-            <Dato etiqueta="Signatura topográfica" mono>
-              {t.clasificacion}
-            </Dato>
+        <Tarjeta elemento="aside" className="p-6 space-y-4">
+          <p className="font-semibold">
+            <Disponibilidad libres={libres} total={vigentes.length} />
+          </p>
+          <dl>
+            <Dato etiqueta="Categoría">{categoria?.nombre}</Dato>
           </dl>
-          {libres > 0 ? (
-            <Boton href={`/catalogo/${t.id}/solicitar`} anchoCompleto>
-              Solicitar préstamo
-            </Boton>
-          ) : (
-            <Alerta tono="error">Sin ejemplares disponibles por ahora.</Alerta>
+          {categoria && !categoria.permiteDomicilio && (
+            <Alerta tono="info">
+              Solo uso en la biblioteca: este material no se presta a domicilio.
+            </Alerta>
           )}
+          {/* shortcut: sin botón «Solicitar préstamo»; agregarlo cuando la solicitud se guarde (RF-18). */}
         </Tarjeta>
       </div>
     </main>

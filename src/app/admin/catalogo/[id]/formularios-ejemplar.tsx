@@ -5,6 +5,7 @@ import {
   CampoAccion,
   FormularioAccion,
 } from "@/components/formulario-accion";
+import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Selector } from "@/components/ui/campo";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
@@ -15,7 +16,7 @@ import {
   darDeBajaEjemplar,
 } from "../acciones";
 
-type Obtenciones = { codigo: string; etiqueta: string }[];
+type Obtenciones = { codigo: string; etiqueta: string; activo: boolean }[];
 
 type Datos = {
   id: string;
@@ -36,15 +37,7 @@ function Obtencion({
   return (
     <CampoAccion nombre="obtencion" etiqueta="Obtención">
       <Selector name="obtencion" defaultValue={actual ?? ""} className="w-44">
-        <option value="">—</option>
-        {actual && !obtenciones.some((o) => o.codigo === actual) && (
-          <option value={actual}>{actual} (inactivo)</option>
-        )}
-        {obtenciones.map((o) => (
-          <option key={o.codigo} value={o.codigo}>
-            {o.etiqueta}
-          </option>
-        ))}
+        <OpcionesCatalogo lista={obtenciones} actual={actual} />
       </Selector>
     </CampoAccion>
   );
