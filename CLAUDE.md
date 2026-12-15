@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 University library loan system, built as a social-service project at the vice-rectorate (2 developers, 3 librarians). The client's official name is "Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería" (the site name stays as is). Students request books from their own devices and pick them up at the desk within 30 minutes; librarians manage the catalogue (MARC 21 structure, LCC classification), the desk, sanctions and reports. Users register and sign in with email and password, like on any website; people outside the university can register too (Google-only access is not confirmed and is not a requirement). A new account is `publico`; librarians promote it to student or staff after validating the credential.
 
-**Current state:** mostly a UI prototype (views built to show the design to the client). Wired to real data: authentication, the admin catalogue (`src/lib/catalogo.ts` + `src/app/admin/catalogo/`: create, edit and delete titles; add, edit and retire copies; in transactions, logged to `bitacora`) and the legacy migration phase 1 (books). Loans, desk, sanctions and reports are not wired yet.
+**Current state:** mostly a UI prototype (views built to show the design to the client). Wired to real data: authentication, the admin catalogue (`src/lib/catalogo.ts` + `src/app/admin/catalogo/`: create, edit and delete titles; add, edit and retire copies; in transactions, logged to `bitacora`), the users screen (`src/lib/usuarios.ts` + `src/app/admin/usuarios/`: staff validate and correct the declared user type; only `administrador` changes roles) and the legacy migration phase 1 (books). Loans, desk, sanctions and reports are not wired yet.
 
 ## Commands
 
@@ -23,7 +23,7 @@ pnpm migracion:libros <dump> [--reemplazar] [--excluir=<file>]  # legacy library
 pnpm cuenta:administrador <email>  # promote a registered account to administrador (initial staff account; logs to bitacora)
 ```
 
-Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue and sign-up validation, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`). No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
+Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue and sign-up validation, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`), plus `acciones.test.ts` next to the server actions in `src/app/admin/*/`, which mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
 
 Drizzle: after changing `src/db/schema/`, run `pnpm db:generate` and commit the SQL in `drizzle/`. Never edit an applied migration. CI fails if schema and migrations differ.
 
@@ -88,4 +88,4 @@ Whenever you create, edit, or refactor any UI component, page, or layout, you MU
 
 1. **Zero Hardcoded Colors:** NEVER use Tailwind palette utilities like `bg-red-500`, `text-gray-800`, `border-slate-200`, or raw hex codes in JSX/TSX. Always use DaisyUI v5 semantic tokens (`bg-base-100`, `text-base-content`, `btn-primary`, `border-base-300`, etc.).
 2. **Typography Discipline:** `Playfair Display` (`font-serif`) is strictly forbidden for body copy, tables, inputs, buttons, and catalog metadata (ISBN, call numbers). Use `Source Serif 4` (`font-sans`) for UI/reading and `JetBrains Mono` (`font-mono`) for library classification codes.
-3. **Theme Parity:** Every component must work seamlessly in both `biblioteca-light` and `biblioteca-dark` themes without manual `dark:` overrides.
+3. **Single Theme:** `biblioteca-light` is the only theme. There is no dark theme (removed on 2026-12-14): do not add one, nor a theme switch, nor `dark:` classes.

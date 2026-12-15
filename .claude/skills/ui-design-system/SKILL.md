@@ -11,16 +11,16 @@ model: sonnet
 Never use raw Tailwind colors (`gray-*`, `red-*`, `amber-*`). Map every visual element to its semantic role:
 
 - **Surfaces:**
-  - `bg-base-200`: Main page canvas (`#F4F4F4` light / `#0B0D12` dark).
-  - `bg-base-100`: Elevated cards, modals, search bars, inputs (`#FFFFFF` light / `#12151C` dark).
-  - `bg-base-300`: Subtle hover states, table headers, skeleton loaders, dividers (`#E4E4E7` light / `#1E232F` dark).
+  - `bg-base-200`: Main page canvas (`#F4F4F4`).
+  - `bg-base-100`: Elevated cards, modals, search bars, inputs (`#FFFFFF`).
+  - `bg-base-300`: Subtle hover states, table headers, skeleton loaders, dividers (`#E4E4E7`).
   - `text-base-content`: Primary readable text. Use `text-base-content/70` for secondary metadata (authors, publication year).
 
 - **Brand & Actions:**
-  - `primary` (`#6F060A` light / `#B8292F` dark): Primary CTAs ("Buscar", "Solicitar Préstamo"), active navigation indicators, checked checkboxes/radios, and the main Navbar and auth side panel surfaces. Pair with `text-primary-content`; use `btn-secondary` for CTAs placed on a `primary` surface.
-  - `secondary` (`#C3934F` light / `#D4A359` dark): Institutional accents, special collection badges, top/bottom structural borders (`border-secondary`). **CRITICAL:** Because contrast against white is low, NEVER use `text-secondary` for small body text. Always pair `bg-secondary` with `text-secondary-content` (dark ink).
-  - `accent` (`#1E6F50` light / `#2A9D70` dark): Digital access actions ("Leer en línea", "Descargar PDF") and physical availability status ("Disponible en sala"). Pair with `text-accent-content`.
-  - `neutral` (`#0A1426` light / `#1E293B` dark): Footer, home hero and high-contrast classification headers. Pair with `text-neutral-content`.
+  - `primary` (`#6F060A`): Primary CTAs ("Buscar", "Solicitar Préstamo"), active navigation indicators, checked checkboxes/radios, and the main Navbar and auth side panel surfaces. Pair with `text-primary-content`; use `btn-secondary` for CTAs placed on a `primary` surface.
+  - `secondary` (`#C3934F`): Institutional accents, special collection badges, top/bottom structural borders (`border-secondary`). **CRITICAL:** Because contrast against white is low, NEVER use `text-secondary` for small body text. Always pair `bg-secondary` with `text-secondary-content` (dark ink).
+  - `accent` (`#1E6F50`): Digital access actions ("Leer en línea", "Descargar PDF") and physical availability status ("Disponible en sala"). Pair with `text-accent-content`.
+  - `neutral` (`#0A1426`): Footer, home hero and high-contrast classification headers. Pair with `text-neutral-content`.
 
 - **Semantic States (System Feedback):**
   - `info`: Library hours, reservation rules, search tips.
@@ -49,9 +49,9 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
   - Buttons, Inputs, Selects: `rounded-field` (`6px`).
   - Checkboxes, Radios, Tag Badges: `rounded-selector` (`4px`).
   - Status Pills (e.g., "Disponible" dot badge): `rounded-full` is permitted ONLY for small status indicators.
-- **Borders & Dark Mode Parity:**
-  - Always add `border border-base-300` to `bg-base-100` cards. In `biblioteca-dark`, `--depth: 0` disables drop shadows, so `border-base-300` is essential to separate cards from the `bg-base-200` canvas.
-  - Never use `dark:` prefixes in Tailwind classes. Rely 100% on CSS variables switching via `data-theme="biblioteca-light"` and `data-theme="biblioteca-dark"`.
+- **Borders & Theme:**
+  - Always add `border border-base-300` to `bg-base-100` cards, to separate them from the `bg-base-200` canvas.
+  - `biblioteca-light` is the only theme. Never add a dark theme, a theme switch or `dark:` prefixes.
 
 ## 4. Layout & Component Blueprints
 

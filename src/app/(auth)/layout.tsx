@@ -1,7 +1,6 @@
-import { BotonTema } from "@/components/boton-tema";
-import { Tarjeta } from "@/components/ui/tarjeta";
 import Image from "next/image";
 import Link from "next/link";
+import { Tarjeta } from "@/components/ui/tarjeta";
 
 export default function AuthLayout({
   children,
@@ -19,15 +18,12 @@ export default function AuthLayout({
           className="-z-10 object-cover"
         />
         <span className="absolute inset-0 -z-10 bg-primary/85" />
-        <div className="flex items-center justify-between gap-4">
-          <Link href="/" className="leading-tight">
-            <span className="block text-lg font-semibold">Biblioteca</span>
-            <span className="block text-xs text-primary-content/80">
-              Universidad Tecnológica de la Mixteca
-            </span>
-          </Link>
-          <BotonTema />
-        </div>
+        <Link href="/" className="self-start leading-tight">
+          <span className="block text-lg font-semibold">Biblioteca</span>
+          <span className="block text-xs text-primary-content/80">
+            Universidad Tecnológica de la Mixteca
+          </span>
+        </Link>
         <p className="hidden max-w-[16ch] text-4xl font-bold leading-tight lg:block">
           Consulta el acervo y gestiona tus préstamos
         </p>

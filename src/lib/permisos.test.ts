@@ -5,11 +5,17 @@ const MATRIZ: Record<string, Permiso[]> = {
   usuario: [],
   bibliotecario: ["personal", "catalogo", "informes"],
   administrador_bibliotecario: ["personal", "catalogo", "gestion", "informes"],
-  administrador: ["personal", "catalogo", "gestion", "informes"],
+  administrador: ["personal", "catalogo", "gestion", "roles", "informes"],
   consulta: ["informes"],
   otro: [],
 };
-const PERMISOS: Permiso[] = ["personal", "catalogo", "gestion", "informes"];
+const PERMISOS: Permiso[] = [
+  "personal",
+  "catalogo",
+  "gestion",
+  "roles",
+  "informes",
+];
 
 describe("puede", () => {
   for (const [rol, permitidos] of Object.entries(MATRIZ)) {

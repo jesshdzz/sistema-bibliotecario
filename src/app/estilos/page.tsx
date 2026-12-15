@@ -9,7 +9,6 @@ import {
   Entrada,
   Grupo,
   Opcion,
-  Segmentado,
   Selector,
 } from "@/components/ui/campo";
 import { Insignia } from "@/components/ui/insignia";
@@ -313,24 +312,6 @@ export default function Estilos() {
               </tr>
             ))}
           </Tabla>
-        </Seccion>
-
-        <Seccion titulo="Cambiar tema">
-          <p className="mb-4 text-sm text-base-content/70">
-            Verifica que todos los componentes anteriores funcionen en ambos
-            temas sin clases <code className="font-mono">dark:</code>.
-          </p>
-          {/* theme-controller de DaisyUI: cambia el tema con CSS, sin JS */}
-          <div className="max-w-xs">
-            <Segmentado
-              name="tema"
-              tema
-              opciones={[
-                ["biblioteca-light", "Claro"],
-                ["biblioteca-dark", "Oscuro"],
-              ]}
-            />
-          </div>
         </Seccion>
       </main>
 

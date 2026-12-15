@@ -16,6 +16,8 @@ const PERMISOS = {
   catalogo: PERSONAL,
   // Editar títulos y ejemplares, configuración y condonar sanciones
   gestion: ["administrador_bibliotecario", "administrador"],
+  // Cambiar el rol de una cuenta (RF-05)
+  roles: ["administrador"],
   // Informes agregados; el rol consulta solo ve estos
   informes: [...PERSONAL, "consulta"],
 } satisfies Record<string, Rol[]>;

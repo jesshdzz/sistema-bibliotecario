@@ -47,10 +47,14 @@ test("semestre 0 falla", () => {
 test("carrera y semestre contra el catálogo", () => {
   const con = (carrera: string, semestre: number) =>
     datosRegistro({ ...alumno, carrera, semestre }, ctx);
-  expect(con("XXX", 1)).toEqual({ error: "Elige una carrera válida." });
+  expect(con("XXX", 1)).toEqual({
+    error: "Elige una carrera válida.",
+    campo: "carrera",
+  });
   expect(con("toString", 1)).toHaveProperty("error");
   expect(con("POS", 5)).toEqual({
     error: "El semestre debe estar entre 1 y 4.",
+    campo: "semestre",
   });
   expect(con("POS", 4)).toHaveProperty("datos");
   expect(con("ICO", 10)).toHaveProperty("datos");
@@ -109,4 +113,22 @@ test("correo institucional según tipo", () => {
   expect(ok("publico", "a@gmail.com")).toHaveProperty("datos");
   expect(ok("alumno", "x@evilgs.utm.mx")).toHaveProperty("error");
   expect(ok("alumno", "X@GS.UTM.MX")).toHaveProperty("datos");
+});
+
+test("sin dominios no exige correo institucional", () => {
+  const externo = { ...alumno, email: "a@gmail.com" };
+  expect(datosRegistro(externo, ctx)).toHaveProperty("error");
+  expect(datosRegistro(externo, { dominios: null, carreras })).toHaveProperty(
+    "datos",
+  );
+});
+
+test("el error dice en qué campo está", () => {
+  expect(datosRegistro({ ...alumno, matricula: "123" }, ctx)).toEqual({
+    error: "Matrícula inválida.",
+    campo: "matricula",
+  });
+  expect(
+    datosRegistro({ ...alumno, email: "a@gmail.com" }, ctx),
+  ).toHaveProperty("campo", "email");
 });

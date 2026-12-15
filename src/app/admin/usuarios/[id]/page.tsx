@@ -1,109 +1,95 @@
 import { notFound } from "next/navigation";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
-import { Boton } from "@/components/ui/boton";
-import { Insignia } from "@/components/ui/insignia";
-import { InsigniaMulta } from "@/components/ui/insignia-estado";
+import { Alerta, AvisoGuardado } from "@/components/ui/alerta";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
-import { Mono, Tabla } from "@/components/ui/tabla";
-import { Vacio } from "@/components/ui/tarjeta";
-import {
-  ESTADOS_VIVOS,
-  MOTIVOS,
-  type Multa,
-  type Prestamo,
-  sancion,
-  type Usuario,
-} from "@/lib/biblioteca";
+import { Tarjeta } from "@/components/ui/tarjeta";
+import { type Prestamo, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
+import { getCarreras } from "@/lib/carreras";
+import { puede } from "@/lib/permisos";
+import type { Carreras } from "@/lib/registro";
 import { exigir } from "@/lib/sesion";
+import { type DetalleUsuario as Detalle, obtenerUsuario } from "@/lib/usuarios";
+import { CambiarRol, ValidarTipo } from "./formularios-usuario";
+
+const AVISOS: Record<string, string> = {
+  tipo_validado: "Tipo validado.",
+  rol_actualizado: "Rol actualizado.",
+};
+
+/** Lo declarado (o ya validado) en una línea: «Alumno · 2021020304 · ICO · 5.º semestre». */
+function resumen(u: Detalle, carreras: Carreras) {
+  const partes: (string | number | null)[] = [TIPOS_USUARIO[u.tipoSolicitado]];
+  if (u.tipoSolicitado === "alumno")
+    partes.push(
+      u.matricula,
+      u.carrera && (carreras[u.carrera]?.etiqueta ?? u.carrera),
+      u.semestre && `${u.semestre}.º semestre`,
+    );
+  if (u.tipoSolicitado === "trabajador")
+    partes.push(u.numeroTrabajador && `Nº ${u.numeroTrabajador}`);
+  return partes.filter(Boolean).join(" · ");
+}
 
 export default async function DetalleUsuario({
   params,
+  searchParams,
 }: PageProps<"/admin/usuarios/[id]">) {
-  await exigir("personal");
+  const usuario = await exigir("personal");
   const { id } = await params;
-  // shortcut: sin datos hasta conectar la base
-  const usuarios: Usuario[] = [];
-  const prestamos: Prestamo[] = [];
-  const multas: Multa[] = [];
-  const u = usuarios.find((u) => u.id === id);
+  const aviso = AVISOS[uno((await searchParams).aviso)];
+  const [u, carreras] = await Promise.all([obtenerUsuario(id), getCarreras()]);
   if (!u) notFound();
-  const mios = prestamos.filter((p) => p.usuario.id === u.id);
-  // El esquema permite un solo préstamo vivo por usuario.
-  const vigente = mios.find((p) => ESTADOS_VIVOS.includes(p.estado));
-  const historial = mios.filter((p) => p !== vigente);
-  const susMultas = multas.filter((m) => m.usuario.id === u.id);
-  const pendientes = susMultas.filter((m) => m.estado === "pendiente");
-  // shortcut: el bloqueo se deduce de las multas pendientes y el botón no hace nada; guardar el bloqueo en la cuenta y cambiarlo con una server action.
-  const bloqueado = pendientes.length > 0;
+  const pendiente = u.tipoSolicitado !== u.tipoUsuario;
+  // shortcut: sin préstamos hasta circulación (RF-18); conectar a la tabla `prestamo` entonces.
+  const vigente: Prestamo[] = [];
+  const historial: Prestamo[] = [];
 
   return (
     <>
-      <Encabezado
-        titulo={u.nombre}
-        accion={
-          <Boton
-            variante={bloqueado ? "solido" : "contorno"}
-            color={bloqueado ? "primary" : "error"}
-          >
-            {bloqueado ? "Desbloquear préstamos" : "Bloquear préstamos"}
-          </Boton>
-        }
-      />
+      <Encabezado titulo={u.nombre} />
+
+      {aviso && <AvisoGuardado>{aviso}</AvisoGuardado>}
 
       <dl className="tarjeta grid gap-x-6 gap-y-4 p-6 sm:grid-cols-2 xl:grid-cols-3">
-        <Dato etiqueta="Matrícula" mono>
-          {u.matricula}
-        </Dato>
         <Dato etiqueta="Correo">
           <span className="break-all">{u.correo}</span>
         </Dato>
-        <Dato etiqueta="Rol">{u.rol}</Dato>
-        <Dato etiqueta="Adscripción">{u.carrera}</Dato>
-        <Dato etiqueta="Préstamos">
-          <Insignia color={bloqueado ? "error" : "success"}>
-            {bloqueado ? "Bloqueados por multa" : "Habilitados"}
-          </Insignia>
+        <Dato etiqueta="Rol">{ROLES[u.rol]}</Dato>
+        <Dato etiqueta="Tipo">
+          {TIPOS_USUARIO[u.tipoUsuario]}
+          {pendiente && ` · pide ${TIPOS_USUARIO[u.tipoSolicitado]}`}
         </Dato>
-        <Dato etiqueta="Multas pendientes">
-          {pendientes.length > 0
-            ? pendientes.map(sancion).join(", ")
-            : "Ninguna"}
+        <Dato etiqueta={pendiente ? "Declaró" : "Datos"}>
+          {resumen(u, carreras)}
         </Dato>
       </dl>
 
+      <Seccion titulo="Tipo de usuario">
+        {u.id === usuario.id ? (
+          <Alerta tono="info">
+            Otra persona del personal debe validar tu cuenta.
+          </Alerta>
+        ) : (
+          <Tarjeta className="p-6">
+            <ValidarTipo usuario={u} carreras={carreras} />
+          </Tarjeta>
+        )}
+      </Seccion>
+
+      {puede(usuario.rol, "roles") && (
+        <Seccion titulo="Rol">
+          <Tarjeta className="p-6">
+            <CambiarRol id={u.id} rol={u.rol} />
+          </Tarjeta>
+        </Seccion>
+      )}
+
       <Seccion titulo="Préstamo vigente">
-        <TablaPrestamos
-          admin
-          conUsuario={false}
-          prestamos={vigente ? [vigente] : []}
-        />
+        <TablaPrestamos admin conUsuario={false} prestamos={vigente} />
       </Seccion>
 
       <Seccion titulo="Historial de préstamos">
         <TablaPrestamos admin conUsuario={false} prestamos={historial} />
-      </Seccion>
-
-      <Seccion titulo="Multas">
-        {susMultas.length === 0 ? (
-          <Vacio>No tiene multas registradas.</Vacio>
-        ) : (
-          <Tabla
-            columnas={["Folio del préstamo", "Motivo", "Sanción", "Estado"]}
-          >
-            {susMultas.map((m) => (
-              <tr key={m.folio}>
-                <td>
-                  <Mono>{m.folio}</Mono>
-                </td>
-                <td>{MOTIVOS[m.motivo]}</td>
-                <td>{sancion(m)}</td>
-                <td>
-                  <InsigniaMulta estado={m.estado} />
-                </td>
-              </tr>
-            ))}
-          </Tabla>
-        )}
       </Seccion>
     </>
   );

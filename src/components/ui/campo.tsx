@@ -105,19 +105,17 @@ export function Opcion({
   );
 }
 
-/** Radios con aspecto de botones unidos. `valor` lo vuelve controlado; `tema` los hace cambiar el tema (DaisyUI). */
+/** Radios con aspecto de botones unidos. `valor` lo vuelve controlado. */
 export function Segmentado({
   name,
   opciones,
   valor,
   onChange,
-  tema = false,
 }: {
   name: string;
   opciones: readonly (readonly [string, string])[];
   valor?: string;
   onChange?: (valor: string) => void;
-  tema?: boolean;
 }) {
   return (
     <div className="join w-full">
@@ -130,7 +128,7 @@ export function Segmentado({
           aria-label={etiqueta}
           checked={valor === undefined ? undefined : valor === v}
           onChange={onChange && (() => onChange(v))}
-          className={`join-item btn flex-1 ${tema ? "theme-controller" : ""}`.trim()}
+          className="join-item btn flex-1"
         />
       ))}
     </div>
