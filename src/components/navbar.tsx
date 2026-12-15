@@ -5,7 +5,6 @@ import { Desplegable } from "@/components/ui/desplegable";
 import { puede } from "@/lib/permisos";
 import { usuarioSesion } from "@/lib/sesion";
 import { BotonCerrarSesion } from "./boton-cerrar-sesion";
-import { BotonTema } from "./boton-tema";
 import { EnlaceNav } from "./enlace-nav";
 
 export const ACTIVO_MENU =
@@ -76,7 +75,6 @@ export async function Navbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 md:ml-2">
-          <BotonTema />
           {usuario ? (
             <div className="hidden md:block">
               <BotonCerrarSesion className="h-10 cursor-pointer rounded-field border border-primary-content/40 px-3 text-sm font-medium hover:bg-primary-content/15" />
