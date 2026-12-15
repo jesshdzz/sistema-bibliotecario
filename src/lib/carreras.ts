@@ -1,9 +1,10 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getParametro } from "./parametros";
 import type { Carreras } from "./registro";
 
-export async function getCarreras(): Promise<Carreras> {
+/** Carreras activas, y `actual` aunque se haya desactivado: quien ya la tiene la conserva. */
+export async function getCarreras(actual?: string | null): Promise<Carreras> {
   const { por_defecto, por_carrera } = await getParametro(
     "registro.semestre_max",
   );
@@ -16,7 +17,10 @@ export async function getCarreras(): Promise<Carreras> {
     .where(
       and(
         eq(schema.catalogoValor.catalogo, "carrera"),
-        eq(schema.catalogoValor.activo, true),
+        or(
+          eq(schema.catalogoValor.activo, true),
+          actual ? eq(schema.catalogoValor.codigo, actual) : undefined,
+        ),
       ),
     )
     .orderBy(

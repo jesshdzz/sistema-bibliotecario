@@ -127,6 +127,15 @@ export const titulo = pgTable(
     index("titulo_titulo_idx").on(t.titulo),
     index("titulo_categoria_idx").on(t.categoriaId),
     index("titulo_lcc_orden_idx").on(t.clasificacionLccOrden),
+    // Búsqueda (src/lib/busqueda.ts); las funciones se crean en drizzle/0011_busqueda.sql.
+    index("titulo_busqueda_trgm_idx").using(
+      "gin",
+      sql`busqueda_titulo(${t.titulo}, ${t.autorPrincipal}, ${t.mencionResponsabilidad}) gin_trgm_ops`,
+    ),
+    index("titulo_busqueda_fts_idx").using(
+      "gin",
+      sql`to_tsvector('spanish', busqueda_titulo(${t.titulo}, ${t.autorPrincipal}, ${t.mencionResponsabilidad}))`,
+    ),
   ],
 );
 
