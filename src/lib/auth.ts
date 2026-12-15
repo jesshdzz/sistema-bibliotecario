@@ -1,8 +1,8 @@
-import { db, schema } from "@/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { db, schema } from "@/db";
 import { getCarreras } from "./carreras";
 import { getParametro } from "./parametros";
 import { datosRegistro } from "./registro";
