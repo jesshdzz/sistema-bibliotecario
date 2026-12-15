@@ -4,6 +4,7 @@ import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { normalizar, type Prestamo, uno } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 import { Pestanas } from "./celdas";
 
 const FILTROS = [
@@ -18,6 +19,7 @@ const FILTROS = [
 export default async function Prestamos({
   searchParams,
 }: PageProps<"/admin/prestamos">) {
+  await exigir("personal");
   const sp = await searchParams;
   const estado = uno(sp.estado);
   const q = uno(sp.q);

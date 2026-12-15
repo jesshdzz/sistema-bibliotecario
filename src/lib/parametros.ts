@@ -2,17 +2,22 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 
-const dominios = (defecto: string[]) => ({
+const lista = (defecto: string[]) => ({
   defecto,
   esquema: z.array(z.string()),
 });
 
-// Registro único de parámetros (spec 04 §2). Solo las claves ya usadas.
 const PARAMETROS = {
-  "registro.dominios_alumno": dominios(["gs.utm.mx"]),
-  "registro.dominios_trabajador": dominios(["gs.utm.mx", "mixteco.utm.mx"]),
+  "registro.dominios_alumno": lista(["gs.utm.mx"]),
+  "registro.dominios_trabajador": lista(["gs.utm.mx", "mixteco.utm.mx"]),
+  // Nombres del formulario; título y categoría se exigen siempre.
+  "formulario.campos_obligatorios": lista([
+    "titulo",
+    "categoriaId",
+    "ejemplares",
+  ]),
   "registro.semestre_max": {
-    defecto: { por_defecto: 10, por_carrera: { POS: 4 } },
+    defecto: { por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } },
     esquema: z.object({
       por_defecto: z.number().int().min(1),
       por_carrera: z.record(z.string(), z.number().int().min(1)),

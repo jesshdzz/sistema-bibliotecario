@@ -1,6 +1,6 @@
 # Especificación funcional
 
-Versión: 2026-11-22. Fuente: informe técnico y funcional de Fase 1 (respuestas de la universidad P1 a P33 y definición del catálogo de la biblioteca). El informe vive en el Project "Sistema Bibliotecario" de claude.ai; este directorio es la versión operativa para desarrollar.
+Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial; el nombre del sitio no cambia). Fuente: informe técnico y funcional de Fase 1 (respuestas de la universidad P1 a P33 y definición del catálogo de la biblioteca). El informe vive en el Project "Sistema Bibliotecario" de claude.ai; este directorio es la versión operativa para desarrollar.
 
 ## Índice
 
@@ -27,7 +27,7 @@ El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el di
 
 ## Orden de implementación sugerido
 
-1. **Datos y acceso** (en curso; falta RF-03 completo, RF-04, RF-05, RF-56 y la validación de RF-57): adaptar el esquema inicial, registro e inicio de sesión con correo y contraseña, roles, tipo de usuario y padrón de alumnos (RF-01, RF-03, RF-04, RF-56, RF-57).
+1. **Datos y acceso** (en curso; faltan RF-04, RF-05, RF-56 y la validación de RF-57): adaptar el esquema inicial, registro e inicio de sesión con correo y contraseña, roles, tipo de usuario y padrón de alumnos (RF-01, RF-03, RF-04, RF-56, RF-57).
 2. **Configuración base:** tabla `parametro` con validación por clave, catálogos y pantalla mínima (RF-26, RF-54). Todo lo siguiente la consume.
 3. **Catálogo:** captura con ficha y UTM, ejemplares y categorías (RF-44 a RF-48).
 4. **Búsqueda y ficha bibliográfica** (RF-49 a RF-51), reemplazando los datos de ejemplo de las vistas del prototipo.

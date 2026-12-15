@@ -42,3 +42,6 @@ next-env.d.ts
 
 !.env.example
 !.env.prod.example
+
+biblioteca_20261119.sql
+*.conflictos.csv

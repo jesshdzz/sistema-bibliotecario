@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { auth } from "./auth";
 import type { Usuario } from "./biblioteca";
+import { type Permiso, puede } from "./permisos";
 
 export const usuarioSesion = cache(async (): Promise<Usuario | undefined> => {
   const sesion = await auth.api.getSession({ headers: await headers() });
@@ -18,5 +20,9 @@ export const usuarioSesion = cache(async (): Promise<Usuario | undefined> => {
   };
 });
 
-export const esPersonal = (usuario?: Usuario) =>
-  !!usuario && usuario.rol !== "usuario";
+export async function exigir(permiso: Permiso): Promise<Usuario> {
+  const usuario = await usuarioSesion();
+  if (!usuario) redirect("/iniciar-sesion");
+  if (!puede(usuario.rol, permiso)) notFound();
+  return usuario;
+}

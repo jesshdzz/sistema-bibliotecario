@@ -2,8 +2,10 @@ import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Cifra } from "@/components/ui/tarjeta";
 import { fecha, type Multa, type Prestamo } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 
-export default function Resumen() {
+export default async function Resumen() {
+  await exigir("personal");
   // shortcut: sin datos hasta conectar la base
   const prestamos: Prestamo[] = [];
   const multas: Multa[] = [];

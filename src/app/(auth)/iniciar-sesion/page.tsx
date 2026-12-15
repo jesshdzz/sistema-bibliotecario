@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
+import Link from "next/link";
 
 export default function IniciarSesion() {
   return (

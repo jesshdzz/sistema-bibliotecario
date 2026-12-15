@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { validarEjemplares, validarFicha } from "./catalogo";
+
+const CAT = "3f2b8c1e-5d4a-4b6e-9a7c-1d2e3f4a5b6c";
+const base = { titulo: "  Cien años  ", categoriaId: CAT };
+const ficha = (extra: Record<string, unknown> = {}, obl: string[] = []) =>
+  validarFicha({ ...base, ...extra }, obl, new Date("2026-12-02"));
+
+describe("validarFicha", () => {
+  it("recorta, anula vacíos y no cambia mayúsculas", () => {
+    const { datos, errores } = ficha({ editorial: "  ", edicion: " 2a ED. " });
+    expect(errores).toEqual({});
+    expect(datos.titulo).toBe("Cien años");
+    expect(datos.editorial).toBeNull();
+    expect(datos.edicion).toBe("2a ED.");
+  });
+
+  it("rechaza rellenos", () => {
+    for (const v of ["0", ".", "ninguno", "Ninguno"])
+      expect(ficha({ editorial: v }).errores.editorial).toBe(
+        "Valor de relleno no válido.",
+      );
+  });
+
+  it("exige título y categoría y los campos del parámetro", () => {
+    const { errores } = validarFicha({}, ["editorial", "ejemplares"]);
+    expect(Object.keys(errores).sort()).toEqual([
+      "categoriaId",
+      "editorial",
+      "titulo",
+    ]);
+  });
+
+  it("valida la fecha de publicación", () => {
+    for (const ok of ["1991", "c1991", "s.f.", "2027"])
+      expect(ficha({ fechaPublicacion: ok }).errores).toEqual({});
+    for (const mal of ["2028", "91", "c19910", "S.F.", "mil"])
+      expect(
+        ficha({ fechaPublicacion: mal }).errores.fechaPublicacion,
+      ).toBeTruthy();
+  });
+
+  it("normaliza y valida ISBN, y detecta repetidos", () => {
+    const { datos, errores } = ficha({
+      isbns: [
+        { isbn: "0-306-40615-2", nota: " tomo 1 " },
+        { isbn: "", nota: "" },
+        { isbn: "9780306406157" },
+        { isbn: "0306406152" },
+        { isbn: "123" },
+      ],
+    });
+    expect(datos.isbns[0]).toEqual({ isbn: "0306406152", nota: "tomo 1" });
+    expect(errores["isbns.3.isbn"]).toBe("ISBN repetido.");
+    expect(errores["isbns.4.isbn"]).toMatch(/no válido/);
+    expect(errores["isbns.2.isbn"]).toBeUndefined();
+  });
+
+  it("pasa la X del ISBN-10 a mayúscula", () => {
+    expect(
+      ficha({ isbns: [{ isbn: "0-8044-2957-x" }] }).datos.isbns[0].isbn,
+    ).toBe("080442957X");
+  });
+
+  it("normaliza y deduplica materias", () => {
+    expect(
+      ficha({ materias: [" Física ", "", "Física", "Química"] }).datos.materias,
+    ).toEqual(["Física", "Química"]);
+  });
+
+  it("valida los enums", () => {
+    expect(ficha({ tipo: "libro", tipoAutor: "personal" }).errores).toEqual({});
+    const { errores } = ficha({ tipo: "dvd", tipoAutor: "otro" });
+    expect(errores.tipo).toBeTruthy();
+    expect(errores.tipoAutor).toBeTruthy();
+  });
+
+  it("anula carrera y notas de tesis si no es tesis", () => {
+    const e = { carrera: "ISC", notasTesis: "Tesis de licenciatura" };
+    const no = ficha(e).datos;
+    expect([no.carrera, no.notasTesis]).toEqual([null, null]);
+    const si = ficha({ ...e, esTesis: true }).datos;
+    expect([si.carrera, si.notasTesis]).toEqual([
+      "ISC",
+      "Tesis de licenciatura",
+    ]);
+  });
+
+  it("calcula la clave de orden LCC", () => {
+    expect(
+      ficha({ clasificacionLcc: "PQ2226 .C65" }).datos.clasificacionLccOrden,
+    ).toMatch(/^PQ /);
+    expect(ficha().datos.clasificacionLccOrden).toBeNull();
+  });
+
+  it("rechaza categoría que no es uuid", () => {
+    expect(ficha({ categoriaId: "x" }).errores.categoriaId).toBeTruthy();
+  });
+});
+
+describe("validarEjemplares", () => {
+  it("exige UTM y normaliza los demás campos", () => {
+    const { datos, errores } = validarEjemplares([
+      { numeroUtm: " 123 ", volumen: " ", copia: "2" },
+      { numeroUtm: "" },
+    ]);
+    expect(datos[0]).toEqual({
+      numeroUtm: "123",
+      volumen: null,
+      copia: "2",
+      obtencion: null,
+    });
+    expect(errores["ejemplares.1.numeroUtm"]).toBeTruthy();
+  });
+
+  it("detecta UTM repetido y rellenos", () => {
+    const { errores } = validarEjemplares([
+      { numeroUtm: "5" },
+      { numeroUtm: "5", volumen: "0" },
+    ]);
+    expect(errores["ejemplares.1.numeroUtm"]).toMatch(/repetido/);
+    expect(errores["ejemplares.1.volumen"]).toBe("Valor de relleno no válido.");
+  });
+
+  it("usa rutas sin prefijo para un solo ejemplar", () => {
+    expect(validarEjemplares([{}], () => "").errores).toHaveProperty(
+      "numeroUtm",
+    );
+  });
+});

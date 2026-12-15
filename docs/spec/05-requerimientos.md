@@ -1,44 +1,44 @@
 # Requerimientos
 
-Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente, en curso o hecho (al 2026-11-22; las vistas del prototipo no cuentan como hecho mientras usen datos de ejemplo). Los ID se conservan de la versión del informe: hay saltos en la numeración y no se reutilizan (RF-56 y RF-57 son nuevos). Las prioridades de RF-51 a RF-53 son propuesta.
+Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente, en curso o hecho (al 2026-12-14; las vistas del prototipo no cuentan como hecho mientras usen datos de ejemplo). Los ID se conservan de la versión del informe: hay saltos en la numeración y no se reutilizan (RF-56 y RF-57 son nuevos). Las prioridades de RF-51 a RF-53 son propuesta.
 
 ## Cuentas y seguridad
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
 | RF-01 | Registro e inicio de sesión con correo y contraseña, como un sitio web normal; se permiten usuarios externos a la universidad (el acceso solo con Google no está confirmado). Google puede añadirse como método adicional (Q24) | M | hecho |
-| RF-03 | Roles: usuario, bibliotecario, administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | en curso (en la base y en el registro; `/admin` solo distingue personal de usuario) |
+| RF-03 | Roles: usuario, bibliotecario (lee y consulta), administrador bibliotecario (carga, edición y baja de libros; configuración), administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | hecho (2026-11-30): lista blanca en `src/lib/permisos.ts` y `exigir` en cada página y acción de `/admin`; asignar el rol a una cuenta depende de RF-05 y RF-57 |
 | RF-04 | Importar el padrón de alumnos desde CSV (activo o baja) y actualizarlo cada semestre; lo entrega servicios escolares | M | pendiente |
 | RF-05 | Alta, baja y restablecimiento de cuentas del personal por el administrador | M | pendiente |
 | RF-56 | Restablecer la contraseña de un usuario: por correo si hay SMTP (Q23); si no, lo hace un bibliotecario en ventanilla | M | pendiente |
 | RF-57 | En el registro la persona elige Alumno, Trabajador o Externo y declara sus datos (matrícula, carrera y semestre; o número de trabajador); la cuenta queda como público con lo declarado pendiente, y el bibliotecario la cambia a alumno o trabajador al validar su credencial o contra el padrón (Q25) | M | en curso (registro hecho; falta la validación del bibliotecario) |
-| RF-06 | Bitácora de auditoría: préstamos, devoluciones, sanciones, ediciones, bajas y cambios de configuración | M | pendiente |
+| RF-06 | Bitácora de auditoría: préstamos, devoluciones, sanciones, ediciones, bajas y cambios de configuración | M | en curso: el catálogo (alta, edición, baja y eliminación) y la migración se registran en `bitacora`; faltan préstamos, devoluciones, sanciones y configuración |
 
 ## Catálogo y ejemplares
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-09 | Modelo de título y ejemplar: varios ejemplares por título, cada uno con UTM único (el UTM es el código de barras) | M | pendiente |
+| RF-09 | Modelo de título y ejemplar: varios ejemplares por título, cada uno con UTM único (el UTM es el código de barras) | M | hecho: `titulo` y `ejemplar`; UTM único entre ejemplares vigentes (índice parcial `ejemplar_utm_vigente`) |
 | RF-10 | Alta con autocompletado por ISBN desde una fuente externa; solo rellena lo que encuentre y permite corregir | M | pendiente |
-| RF-11 | Alta totalmente manual (sin ISBN o no encontrado); obligatoria (P28) | M | pendiente |
-| RF-12 | Captura rápida e importación masiva desde CSV con los campos de la ficha, para migrar el acervo | M | pendiente |
-| RF-13 | Validación de ISBN (dígito verificador) y detección de UTM duplicados | M | pendiente |
-| RF-14 | Estados del ejemplar: disponible, apartado, prestado, en sala, no disponible, baja | M | pendiente |
-| RF-15 | Historial de cambios de cada título y ejemplar | S | pendiente |
+| RF-11 | Alta totalmente manual (sin ISBN o no encontrado); obligatoria (P28) | M | hecho: alta manual en `/admin/catalogo` |
+| RF-12 | Captura rápida e importación masiva desde CSV con los campos de la ficha, para migrar el acervo | M | en curso: la fase 1 de la migración del sistema heredado está hecha (`pnpm migracion:libros`); faltan la captura rápida y la importación por CSV |
+| RF-13 | Validaciones al cargar y modificar libros (`02-catalogo-busqueda.md`, sección 1): ISBN con dígito verificador, UTM duplicados, obligatorios, valores de catálogo, rellenos y títulos duplicados | M | en curso: hechos los bloqueos (ISBN, obligatorios, valores de catálogo, fecha, rellenos, UTM único) y los avisos (ISBN repetido, título duplicado, LCC, UTM de una baja); falta el formato del UTM (`utm.*`) |
+| RF-14 | Estados del ejemplar: disponible, apartado, prestado, en sala, no disponible, baja | M | en curso: los seis estados están en la base y la baja funciona; los demás cambios de estado llegan con circulación |
+| RF-15 | Historial de cambios de cada título y ejemplar | S | en curso: cada cambio queda en `bitacora` con antes y después; falta mostrarlo en la ficha |
 | RF-16 | Toma de inventario físico: escanear estantes y conciliar, con reporte de faltantes | S | pendiente |
 | RF-17 | Generar e imprimir etiquetas con el UTM como código de barras | C | pendiente |
-| RF-44 | Formulario de captura con los 22 campos de la ficha (`02-catalogo-busqueda.md`), con bibliotecario y fecha automáticos | M | pendiente |
-| RF-45 | Número de ficha generado por el sistema, único por título e inmutable | M | pendiente |
-| RF-46 | Número UTM por ejemplar: manual, único entre vigentes y editable; sugerencia, lista de libres y reutilización de los libres; informe de huecos y retirados | M | pendiente |
-| RF-47 | Categorías configurables (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) con indicadores de préstamo a domicilio y de fotocopia; Consulta solo se usa en sala (se puede fotocopiar) | M | pendiente |
-| RF-48 | Clasificación LCC guardada con clave de orden y búsqueda por prefijo | M | pendiente |
+| RF-44 | Formulario de captura con los 22 campos de la ficha (`02-catalogo-busqueda.md`), con bibliotecario y fecha automáticos | M | hecho: formulario de `/admin/catalogo`, con `capturado_por` y fechas automáticos |
+| RF-45 | Número de ficha generado por el sistema, único por título e inmutable | M | hecho: identidad generada por la base y trigger que impide cambiarla (`drizzle/0003_numero_ficha_inmutable.sql`) |
+| RF-46 | Número UTM por ejemplar: manual, único entre vigentes y editable; sugerencia, lista de libres y reutilización de los libres; informe de huecos y retirados | M | en curso: manual, único entre vigentes, editable y reutilizable (avisa si fue de una baja); faltan la sugerencia, la lista de libres y el informe de huecos y retirados |
+| RF-47 | Categorías configurables (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) con indicadores de préstamo a domicilio y de fotocopia; Consulta solo se usa en sala (se puede fotocopiar) | M | en curso: tabla `categoria` con sus indicadores y semilla; falta editarla desde la configuración |
+| RF-48 | Clasificación LCC guardada con clave de orden y búsqueda por prefijo | M | hecho: `clasificacion_lcc_orden` y búsqueda por prefijo en el catálogo del administrador |
 
 ## Búsqueda y ficha
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | pendiente |
-| RF-50 | Filtros y ordenamientos sobre los resultados | M | pendiente |
+| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | en curso: el catálogo del administrador busca por título, autor, número de ficha, ISBN, UTM y prefijo de clasificación; faltan la búsqueda pública (`/catalogo` no tiene datos), la fecha de captura y la tolerancia a acentos y errores |
+| RF-50 | Filtros y ordenamientos sobre los resultados | M | en curso: filtro por categoría y paginación en el servidor en el catálogo del administrador; faltan los demás filtros y los ordenamientos |
 | RF-51 | Ficha bibliográfica en el orden definido por la biblioteca (13 elementos) | M (propuesta) | pendiente |
 
 ## Circulación
@@ -53,7 +53,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | RF-23 | Préstamo directo en mostrador, sin solicitud previa | S | pendiente |
 | RF-24 | Devolución por escaneo con revisión de estado (bueno o dañado, con nota) | M | pendiente |
 | RF-25 | Fecha de vencimiento automática según reglas y calendario institucional configurable | M | pendiente |
-| RF-26 | Parámetros editables sin tocar código (ver RF-54) | M | pendiente |
+| RF-26 | Parámetros editables sin tocar código (ver RF-54) | M | en curso: tabla `parametro` con validación por clave (`registro.*` y `formulario.campos_obligatorios`); la pantalla de configuración todavía no guarda (RF-54) |
 | RF-27 | Impresión y reimpresión del ticket; la copia por correo depende de contar con SMTP (Q23) | M | pendiente |
 | RF-28 | Renovación de préstamos (sin respuesta de la universidad) | C | pendiente |
 | RF-29 | Lista de espera para libros prestados (la universidad dijo que sí se puede apartar un libro prestado) | C (confirmar, Q21) | pendiente |
@@ -88,7 +88,7 @@ Todo el bloque depende de `sancion.multas_activas` (Q20).
 | RF-41 | Historial de préstamos de cada alumno, visible para él y para el bibliotecario | M | pendiente |
 | RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | pendiente |
 | RF-53 | Impresión del inventario con filtros, selección de columnas y orden | M (propuesta) | pendiente |
-| RF-54 | Sección de configuración para bibliotecarios: parámetros y catálogos editables, con validación y bitácora | M | pendiente |
+| RF-54 | Sección de configuración para el administrador bibliotecario: parámetros y catálogos editables (incluida el alta de carreras nuevas), con validación y bitácora | M | pendiente |
 
 ## Continuidad
 

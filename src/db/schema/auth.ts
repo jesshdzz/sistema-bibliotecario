@@ -13,6 +13,7 @@ import {
 export const rolUsuario = pgEnum("rol_usuario", [
   "usuario",
   "bibliotecario",
+  "administrador_bibliotecario",
   "administrador",
   "consulta",
 ]);

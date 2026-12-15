@@ -14,10 +14,12 @@ import {
   sancion,
   type Usuario,
 } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 
 export default async function DetalleUsuario({
   params,
 }: PageProps<"/admin/usuarios/[id]">) {
+  await exigir("personal");
   const { id } = await params;
   // shortcut: sin datos hasta conectar la base
   const usuarios: Usuario[] = [];

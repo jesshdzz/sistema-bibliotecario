@@ -16,10 +16,12 @@ import {
   type Usuario,
   uno,
 } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 
 export default async function Usuarios({
   searchParams,
 }: PageProps<"/admin/usuarios">) {
+  await exigir("personal");
   const sp = await searchParams;
   const q = uno(sp.q);
   const rol = uno(sp.rol);

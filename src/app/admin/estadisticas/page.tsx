@@ -3,6 +3,7 @@ import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
 import { estadoEjemplar, modalidadPrestamo } from "@/db/schema";
 import { MODALIDADES, type Modalidad, type Titulo } from "@/lib/biblioteca";
+import { exigir } from "@/lib/sesion";
 
 const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 
@@ -59,7 +60,8 @@ function Barra({
   );
 }
 
-export default function Estadisticas() {
+export default async function Estadisticas() {
+  await exigir("informes");
   // shortcut: sin datos hasta conectar la base
   const prestamosPorMes: { mes: string; total: number }[] = [];
   const prestamosPorModalidad: Record<Modalidad, number> = {

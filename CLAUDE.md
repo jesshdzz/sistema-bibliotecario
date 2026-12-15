@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-University library loan system, built as a social-service project at the vice-rectorate (2 developers, 3 librarians). Students request books from their own devices and pick them up at the desk within 30 minutes; librarians manage the catalogue (MARC 21 structure, LCC classification), the desk, sanctions and reports. Users register and sign in with email and password, like on any website; people outside the university can register too (Google-only access is not confirmed and is not a requirement). A new account is `publico`; librarians promote it to student or staff after validating the credential.
+University library loan system, built as a social-service project at the vice-rectorate (2 developers, 3 librarians). The client's official name is "Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería" (the site name stays as is). Students request books from their own devices and pick them up at the desk within 30 minutes; librarians manage the catalogue (MARC 21 structure, LCC classification), the desk, sanctions and reports. Users register and sign in with email and password, like on any website; people outside the university can register too (Google-only access is not confirmed and is not a requirement). A new account is `publico`; librarians promote it to student or staff after validating the credential.
 
-**Current state:** the app is a UI prototype: components and views built to show the design to the client, with a minimal initial schema in `src/db/schema/`. Domain logic is not wired yet; authentication is.
+**Current state:** mostly a UI prototype (views built to show the design to the client). Wired to real data: authentication, the admin catalogue (`src/lib/catalogo.ts` + `src/app/admin/catalogo/`: create, edit and delete titles; add, edit and retire copies; in transactions, logged to `bitacora`) and the legacy migration phase 1 (books). Loans, desk, sanctions and reports are not wired yet.
 
 ## Commands
 
@@ -16,12 +16,13 @@ pnpm build      # production build
 pnpm lint       # biome check
 pnpm format     # biome format --write
 pnpm typecheck  # next typegen && tsc --noEmit
-pnpm test       # vitest run (src/**/*.test.ts)
+pnpm test       # vitest run (src/**/*.test.ts, scripts/**/*.test.ts); pass a path to filter, e.g. pnpm test scripts/migracion
 pnpm db:generate  # create a migration in drizzle/ after editing src/db/schema
 pnpm db:migrate   # apply migrations
+pnpm migracion:libros <dump> [--reemplazar] [--excluir=<file>]  # legacy library migration, phase 1 (books); loads the dump into schema `legacy`, then fills titulo/ejemplar and writes <dump>.conflictos.csv next to the dump. --excluir: one ficha number per line to leave out (Q36)
 ```
 
-Tests: vitest is configured (`vitest.config.mts`) but there are no tests yet. @playwright/test is installed but unconfigured.
+Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue and sign-up validation, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`). No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
 
 Drizzle: after changing `src/db/schema/`, run `pnpm db:generate` and commit the SQL in `drizzle/`. Never edit an applied migration. CI fails if schema and migrations differ.
 
@@ -62,7 +63,7 @@ The functional specification lives in `docs/spec/` (written in Spanish). Start w
 - Use pnpm, never npm. Pin exact versions (`pnpm add <package>`) and do not upgrade dependencies on your own.
 - Nothing from the library regulation is hardcoded. Business values (pickup window, max books per loan, hours, sanction table, categories, languages, UTM format…) live in the `parametro` table and editable catalogue tables, managed from a configuration screen by the librarians. See `docs/spec/04-informes-configuracion.md`.
 - Enforce critical invariants in the database (unique and partial indexes, constraints) and the rest in the service layer inside a transaction.
-- Authorize on the server by role (`usuario`, `bibliotecario`, `administrador`, `consulta` = read-only viewer) and by user type (`alumno`, `trabajador`, `publico`: public users never take books home). Role and user type are assigned by staff, never by the user at sign-up (the user only declares the requested type in `tipo_solicitado`; the account stays `publico` until validated). Never rely on hidden UI.
+- Authorize on the server by role (`usuario`, `bibliotecario` = reads and consults, `administrador_bibliotecario` = catalogue writes and configuration, `administrador` = everything, `consulta` = read-only viewer; see spec Q38). Permissions are a whitelist in `src/lib/permisos.ts`; call `exigir(permiso)` from `src/lib/sesion.ts` at the top of every admin page and every server action, never only in a layout (layouts do not protect their pages) and by user type (`alumno`, `trabajador`, `publico`: public users never take books home). Role and user type are assigned by staff, never by the user at sign-up (the user only declares the requested type in `tipo_solicitado`; the account stays `publico` until validated). Never rely on hidden UI.
 - There is no SMTP yet (spec Q23): do not make sign-up, email verification or password reset depend on sending email. Passwords are handled only by better-auth; never store or log them. Rate-limit sign-in and sign-up.
 - Store timestamps in UTC and display them in `America/Mexico_City`.
 - UI copy is in Mexican Spanish. Domain tables and columns use Spanish `snake_case` names (`numero_ficha`), as in the spec.

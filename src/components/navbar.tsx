@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
 import { Desplegable } from "@/components/ui/desplegable";
-import { esPersonal, usuarioSesion } from "@/lib/sesion";
+import { puede } from "@/lib/permisos";
+import { usuarioSesion } from "@/lib/sesion";
 import { BotonCerrarSesion } from "./boton-cerrar-sesion";
 import { BotonTema } from "./boton-tema";
 import { EnlaceNav } from "./enlace-nav";
@@ -15,7 +16,14 @@ export async function Navbar() {
   const enlaces = [
     ["/catalogo", "Catálogo"],
     ...(usuario ? [["/perfil", "Mis préstamos"]] : []),
-    ...(esPersonal(usuario) ? [["/admin", "Administración"]] : []),
+    ...(puede(usuario?.rol, "informes")
+      ? [
+          [
+            puede(usuario?.rol, "personal") ? "/admin" : "/admin/estadisticas",
+            "Administración",
+          ],
+        ]
+      : []),
   ];
 
   return (
