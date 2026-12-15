@@ -38,18 +38,8 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      suppressHydrationWarning
       className={`${playfair.variable} ${sourceSerif.variable} ${jetbrainsMono.variable}`}
     >
-      <head>
-        <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: script estático propio
-          dangerouslySetInnerHTML={{
-            __html:
-              'try{var t=localStorage.getItem("tema");if(t)document.documentElement.dataset.theme=t}catch(e){}',
-          }}
-        />
-      </head>
       <body className="min-h-screen flex flex-col bg-base-200 text-base-content font-sans antialiased">
         {children}
       </body>

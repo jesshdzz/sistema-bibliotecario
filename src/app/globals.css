@@ -1,5 +1,7 @@
 @import "tailwindcss";
-@plugin "daisyui";
+@plugin "daisyui" {
+  themes: false;
+}
 
 @layer base {
   h1,
@@ -27,7 +29,7 @@
 }
 
 /* ==========================================================================
-   TEMA CLARO (DEFAULT)
+   TEMA (ÚNICO)
    ========================================================================== */
 @plugin "daisyui/theme" {
   name: "biblioteca-light";
@@ -75,57 +77,5 @@
   --size-field: 0.25rem;
   --border: 1px;
   --depth: 1;
-  --noise: 0;
-}
-
-/* ==========================================================================
-   TEMA OSCURO
-   ========================================================================== */
-@plugin "daisyui/theme" {
-  name: "biblioteca-dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-
-  /* Superficies con bajo deslumbramiento */
-  --color-base-100: #12151c;
-  --color-base-200: #0b0d12;
-  --color-base-300: #1e232f;
-  --color-base-content: #f4f4f5;
-
-  /* Identidad adaptada a contraste oscuro */
-  --color-primary: #b8292f;
-  --color-primary-content: #ffffff;
-
-  --color-secondary: #d4a359;
-  --color-secondary-content: #140f05;
-
-  --color-accent: #2a9d70;
-  --color-accent-content: #051a11;
-
-  --color-neutral: #1e293b;
-  --color-neutral-content: #f1f5f9;
-
-  /* Estados Semánticos */
-  --color-info: #38bdf8;
-  --color-info-content: #082f49;
-
-  --color-success: #4ade80;
-  --color-success-content: #052e16;
-
-  --color-warning: #fbbf24;
-  --color-warning-content: #271703;
-
-  --color-error: #f87171;
-  --color-error-content: #2b0806;
-
-  /* Geometría y Bordes */
-  --radius-selector: 0.25rem;
-  --radius-field: 0.375rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
   --noise: 0;
 }
