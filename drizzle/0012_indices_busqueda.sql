@@ -1,0 +1,2 @@
+CREATE INDEX "titulo_busqueda_trgm_idx" ON "titulo" USING gin (busqueda_titulo("titulo", "autor_principal", "mencion_responsabilidad") gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "titulo_busqueda_fts_idx" ON "titulo" USING gin (to_tsvector('spanish', busqueda_titulo("titulo", "autor_principal", "mencion_responsabilidad")));
