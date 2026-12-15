@@ -6,6 +6,7 @@ import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { fecha, uno } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { FormularioTitulo } from "./formulario-titulo";
 import { AltaEjemplar } from "./formularios-ejemplar";
@@ -15,12 +16,13 @@ const AVISOS: Record<string, string> = {
   ejemplar_baja: "Ejemplar dado de baja.",
 };
 
-/** Alta (`/admin/catalogo/nuevo`) y edición de un título con el mismo formulario. */
+/** Alta (`/admin/catalogo/nuevo`) y edición de un título con el mismo formulario; sin `gestion`, la ficha es de solo lectura. */
 export default async function EditarTitulo({
   params,
   searchParams,
 }: PageProps<"/admin/catalogo/[id]">) {
-  await exigir("gestion");
+  const usuario = await exigir("catalogo");
+  const edita = puede(usuario.rol, "gestion");
   const { id } = await params;
   const aviso = AVISOS[uno((await searchParams).aviso)];
   const nuevo = id === "nuevo";
@@ -33,7 +35,7 @@ export default async function EditarTitulo({
   return (
     <>
       <Encabezado
-        titulo={titulo ? "Editar título" : "Nuevo título"}
+        titulo={titulo ? (edita ? "Editar título" : "Título") : "Nuevo título"}
         descripcion={
           titulo
             ? "Ficha bibliográfica y ejemplares del título."
@@ -64,7 +66,12 @@ export default async function EditarTitulo({
 
       {aviso && <Alerta tono="success">{aviso}</Alerta>}
 
-      <FormularioTitulo inicial={titulo} opciones={opciones} nuevo={nuevo} />
+      <FormularioTitulo
+        inicial={titulo}
+        opciones={opciones}
+        nuevo={nuevo}
+        soloLectura={!nuevo && !edita}
+      />
 
       {titulo && (
         <Seccion titulo="Ejemplares">
@@ -94,12 +101,14 @@ export default async function EditarTitulo({
                     </span>
                   ) : (
                     <div className="flex gap-1">
-                      <Boton
-                        href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}`}
-                        tamano="xs"
-                      >
-                        Editar
-                      </Boton>
+                      {edita && (
+                        <Boton
+                          href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}`}
+                          tamano="xs"
+                        >
+                          Editar
+                        </Boton>
+                      )}
                       <Boton
                         href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}#baja`}
                         variante="texto"

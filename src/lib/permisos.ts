@@ -12,7 +12,9 @@ const PERSONAL: Rol[] = [
 const PERMISOS = {
   // Ventanilla, usuarios y consulta del catálogo
   personal: PERSONAL,
-  // Alta, edición y baja de libros, configuración y condonar sancione
+  // Alta de títulos y ejemplares, eliminar títulos y baja de ejemplares
+  catalogo: PERSONAL,
+  // Editar títulos y ejemplares, configuración y condonar sanciones
   gestion: ["administrador_bibliotecario", "administrador"],
   // Informes agregados; el rol consulta solo ve estos
   informes: [...PERSONAL, "consulta"],

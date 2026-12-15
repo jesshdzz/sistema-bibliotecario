@@ -16,7 +16,8 @@ export default async function Libros({
   searchParams,
 }: PageProps<"/admin/catalogo">) {
   const usuario = await exigir("personal");
-  const gestiona = puede(usuario.rol, "gestion");
+  const escribe = puede(usuario.rol, "catalogo");
+  const edita = puede(usuario.rol, "gestion");
   const sp = await searchParams;
   const q = uno(sp.q);
   const categoria = uno(sp.categoria);
@@ -42,7 +43,7 @@ export default async function Libros({
         titulo="Libros"
         descripcion="Títulos y ejemplares del acervo: libros, revistas y artículos."
         accion={
-          gestiona && <Boton href="/admin/catalogo/nuevo">Nuevo título</Boton>
+          escribe && <Boton href="/admin/catalogo/nuevo">Nuevo título</Boton>
         }
       />
 
@@ -100,7 +101,7 @@ export default async function Libros({
               "Título",
               "Categoría",
               "Ejemplares",
-              ...(gestiona ? ["Acciones"] : []),
+              ...(escribe ? ["Acciones"] : []),
             ]}
           >
             {filas.map((t) => (
@@ -125,11 +126,11 @@ export default async function Libros({
                 <td className="whitespace-nowrap">
                   <Disponibilidad libres={t.disponibles} total={t.ejemplares} />
                 </td>
-                {gestiona && (
+                {escribe && (
                   <td>
                     <div className="flex gap-1">
                       <Boton href={`/admin/catalogo/${t.id}`} tamano="xs">
-                        Editar
+                        {edita ? "Editar" : "Ver"}
                       </Boton>
                       {t.migrado ? (
                         <span

@@ -13,7 +13,7 @@ import { eliminarTitulo } from "../../acciones";
 export default async function EliminarTitulo({
   params,
 }: PageProps<"/admin/catalogo/[id]/eliminar">) {
-  await exigir("gestion");
+  await exigir("catalogo");
   const { id } = await params;
   const t = await obtenerTitulo(id);
   if (!t) notFound();
