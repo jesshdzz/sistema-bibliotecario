@@ -37,6 +37,8 @@ Reglas de implementación:
 
 Valores por defecto tomados de las respuestas de la universidad. "Por definir" significa que no hay dato: crea la clave, no un valor inventado.
 
+Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `biblioteca.dias_no_habiles` y `usuarios.modalidades_por_tipo` (circulación), `sancion.tabla` (cuando se tenga el reglamento), `utm.*` (RF-46) e `informes.encabezado` (informes).
+
 | Clave | Valor inicial | Origen |
 |---|---|---|
 | `prestamo.ventana_recogida_min` | 30 | P6 |
@@ -49,7 +51,7 @@ Valores por defecto tomados de las respuestas de la universidad. "Por definir" s
 | `registro.dominios_alumno` | `["gs.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } }` | Decisión 2026-11-21; `MAE` es propuesta (Q37) |
-| `biblioteca.horario` | lunes a viernes 07:00 a 20:00 | P3 |
+| `biblioteca.horario` | `{ dias: [1, 2, 3, 4, 5], abre: "07:00", cierra: "20:00" }` (1 es lunes); un mismo horario para todos los días abiertos; se muestra en el inicio | P3 |
 | `biblioteca.dias_no_habiles` | calendario por definir (suspensiones, feriados) | P7 |
 | `usuarios.modalidades_por_tipo` | alumno, trabajador: casa, fotocopia, sala; público: sala y fotocopia | P1 |
 | `utm.prefijo`, `utm.longitud`, `utm.reutilizar_libres` | formato por definir; `reutilizar_libres` = verdadero | Q01, Q02 |
@@ -62,9 +64,9 @@ Catálogos iniciales:
 |---|---|---|
 | `categoria` | Consulta (no prestable a domicilio), Tesis, Posgrado, INEGI, Libros y revistas | Atributos `permite_domicilio` y `permite_fotocopia`; por ahora solo Consulta no sale a domicilio (Q06); Tesis, Posgrado e INEGI arrancan prestables, por confirmar |
 | `carrera` | IC Ingeniería Civil, IA Ingeniería en Alimentos, ICO Ingeniería en Computación, ID Ingeniería en Diseño, IE Ingeniería en Electrónica, IFA Ingeniería en Física Aplicada, II Ingeniería Industrial, IMA Ingeniería Mecánica Automotriz, IM Ingeniería en Mecatrónica, IQPS Ingeniería Química en Procesos Sostenibles, LCE Licenciatura en Ciencias Empresariales, LMA Licenciatura en Matemáticas Aplicadas, LEM Licenciatura en Estudios Mexicanos modalidad virtual, POS Posgrado; falta MAE Maestría (Q37, código propuesto) | Se guarda el código en `user.carrera` y en `titulo.carrera` (tesis); sembrado por migración. Las carreras aumentan: el administrador bibliotecario da de alta carreras nuevas desde la configuración (código, nombre y su semestre máximo en `registro.semestre_max`) y desactiva las que cierren (2026-11-30) |
-| Idiomas | Español, inglés y los que use la biblioteca; por definir | Q11 |
+| Idiomas | Español, inglés y los que use la biblioteca; por definir | Q11; sembrados Español e Inglés (2026-12-15). En los catálogos sin código propio, el código se deriva del nombre al agregarlo y ya no cambia |
 | Países | Lista de países; por definir si con códigos MARC | Q11 |
-| Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial |
+| Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial; hoy es texto libre, falta el catálogo |
 | Tipos de usuario | Alumno, trabajador, público | P1 |
 
 Cualquier regla nueva que mencione el cliente entra aquí primero como parámetro o catálogo, y recién después como código.

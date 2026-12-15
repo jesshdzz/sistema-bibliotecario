@@ -28,7 +28,8 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 |---|---|
 | `user` con columnas de dominio (`additionalFields`), índices únicos parciales de matrícula (alumnos) y número de trabajador (trabajadores); `perfil_usuario` eliminada | Hecho |
 | `categoria`, `catalogo_valor` (con el catálogo `carrera` sembrado), `titulo` con los 22 campos y `numero_ficha` inmutable, `titulo_materia`, `ejemplar` con `numero_utm` y su índice parcial, `prestamo` con `folio` y `limite_recogida`, `prestamo_item` con condición de devolución, `parametro`, `bitacora` | Hecho |
-| Validación de `parametro` por clave con Zod (`src/lib/parametros.ts`) | Hecho para las claves `registro.*`; se agregan claves conforme se usan |
+| Validación de `parametro` por clave con Zod (`src/lib/parametros.ts`) y servicio de configuración (`src/lib/configuracion.ts`) | Hecho (2026-12-15); las claves implementadas están en `04-informes-configuracion.md`, sección 3 |
+| Búsqueda del catálogo: extensiones `unaccent` y `pg_trgm`, funciones `normalizar` y `busqueda_titulo` (`drizzle/0011_busqueda.sql`) e índices GIN sobre `titulo` | Hecho (2026-12-15) |
 | `llamado_atencion`, `sancion`, `dia_no_habil` | Pendiente |
 | Semilla de `categoria` (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) | Hecho (2026-11-24) |
 | `titulo_isbn` (varios ISBN por título, sin unicidad global; se quitó `titulo.isbn`), `ejemplar.obtencion` con el catálogo editable `obtencion` (compra, donación, reposición) | Hecho (2026-11-24) |
