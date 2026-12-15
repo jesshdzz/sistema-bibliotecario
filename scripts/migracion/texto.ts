@@ -228,3 +228,19 @@ export function separarAnPub(anPub: string): {
   }
   return { institucion: null, fecha: normalizarFecha(t) };
 }
+
+/** Números de ficha del archivo de `--excluir`: uno por línea; ignora líneas vacías y comentarios `#`. */
+export function fichasDe(texto: string): number[] {
+  return texto
+    .replace(/^﻿/, "")
+    .split(/\r?\n/)
+    .flatMap((linea, i) => {
+      const l = linea.replace(/#.*/, "").trim();
+      if (!l) return [];
+      if (!/^\d+$/.test(l))
+        throw new Error(
+          `--excluir, línea ${i + 1}: «${l}» no es un número de ficha`,
+        );
+      return [Number(l)];
+    });
+}

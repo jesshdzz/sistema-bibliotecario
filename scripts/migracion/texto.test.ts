@@ -4,6 +4,7 @@ import {
   aOracion,
   carreraDe,
   categoriaDe,
+  fichasDe,
   materialAudiovisual,
   obtencionDe,
   quitarPrefijo,
@@ -215,5 +216,17 @@ describe("separarAnPub", () => {
     "[S. .A.].",
   ])("sin año: %s", (entrada) => {
     expect(separarAnPub(entrada)).toEqual({ institucion: null, fecha: "s.f." });
+  });
+});
+
+describe("fichasDe", () => {
+  it("lee una ficha por línea e ignora vacías y comentarios", () => {
+    expect(fichasDe("﻿# duplicadas\r\n2388\n\n 2872 # mismo año\n")).toEqual([
+      2388, 2872,
+    ]);
+  });
+
+  it("rechaza líneas que no son un número de ficha", () => {
+    expect(() => fichasDe("2388\n978-968-18-6997-7\n")).toThrow("línea 2");
   });
 });

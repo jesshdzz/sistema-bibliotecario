@@ -1,5 +1,6 @@
 // Fase 1 de la migración del sistema heredado: solo libros.
-// Uso: pnpm migracion:libros <ruta-del-dump> [--reemplazar]
+// Uso: pnpm migracion:libros <ruta-del-dump> [--reemplazar] [--excluir=<archivo>]
+// --excluir: archivo con un número de ficha por línea que no se migra (Q36)
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -13,6 +14,7 @@ import {
   aOracion,
   carreraDe,
   categoriaDe,
+  fichasDe,
   materialAudiovisual,
   obtencionDe,
   quitarPrefijo,
@@ -276,6 +278,7 @@ async function transformar(
   archivo: string,
   reemplazar: boolean,
   rutaCsv: string,
+  excluir: Set<number>,
 ) {
   await db.query("BEGIN");
   try {
@@ -306,9 +309,9 @@ async function transformar(
     const reporte = {
       fichasHeredadas: fichas.length,
       titulosOmitidosSinTitulo: 0,
+      fichasExcluidasPorArchivo: 0,
       titulosSinFechaCaptura: 0,
       tesisSinCarrera: 0,
-      porCategoria: {} as Record<string, number>,
     };
     const conflictos: string[][] = []; // tipo, folio, utm, isbn, título, detalle
     const tituloDe = new Map<number, string>();
@@ -329,10 +332,15 @@ async function transformar(
         ]);
         continue;
       }
-      if (!f.fecha) reporte.titulosSinFechaCaptura++;
       const titulo = m.fila[2] as string;
       const conflicto = (tipo: string, detalle: string) =>
         conflictos.push([tipo, String(f.folio), "", "", titulo, detalle]);
+      if (excluir.has(f.folio)) {
+        reporte.fichasExcluidasPorArchivo++;
+        conflicto("ficha_excluida", "listada en --excluir (Q36); no se migró");
+        continue;
+      }
+      if (!f.fecha) reporte.titulosSinFechaCaptura++;
       if (m.categoria === "Tesis" && !m.carrera) {
         reporte.tesisSinCarrera++;
         conflicto(
@@ -360,28 +368,41 @@ async function transformar(
         throw new Error(
           `Falta la categoría ${m.categoria}: aplica las migraciones`,
         );
-      titulos.push([...m.fila, idCategoria]);
-      reporte.porCategoria[m.categoria] =
-        (reporte.porCategoria[m.categoria] ?? 0) + 1;
       for (const materia of m.materias)
         materias.push([randomUUID(), id, materia]);
       const vistos = new Set<string>();
+      const invalidos: string[] = [];
       for (const { isbn, nota } of m.isbns) {
         if (!isbn || vistos.has(isbn)) continue;
         vistos.add(isbn);
-        if (!isbnValido(isbn))
-          conflictos.push([
-            "isbn_invalido",
-            String(f.folio),
-            "",
-            isbn,
-            m.fila[2] as string,
+        if (isbnValido(isbn)) {
+          isbns.push([randomUUID(), id, isbn, nota]);
+          continue;
+        }
+        // Q36: el ISBN inválido no entra a `titulo_isbn`; queda en notas generales
+        invalidos.push(nota ? `${isbn} (${nota})` : isbn);
+        conflictos.push([
+          "isbn_invalido",
+          String(f.folio),
+          "",
+          isbn,
+          titulo,
+          `${
             /^(\d{9}[\dX]|\d{13})$/.test(isbn)
               ? "dígito verificador incorrecto"
-              : "no es un ISBN de 10 o 13 dígitos",
-          ]);
-        isbns.push([randomUUID(), id, isbn, nota]);
+              : "no es un ISBN de 10 o 13 dígitos"
+          }; se migró en notas generales`,
+        ]);
       }
+      if (invalidos.length)
+        m.fila[11] = unir(
+          [
+            m.fila[11] as Valor,
+            `ISBN impreso (inválido): ${invalidos.join(", ")}`,
+          ],
+          "\n",
+        );
+      titulos.push([...m.fila, idCategoria]);
     }
 
     await insertar(
@@ -404,42 +425,7 @@ async function transformar(
       isbns,
     );
 
-    // Ejemplares: fuera los de UTM repetido en el heredado y los de folio sin título migrado
-    const { rows: cuentas } = await db.query(`
-      WITH dup AS (SELECT utm FROM legacy.ejemplares WHERE utm IS NOT NULL GROUP BY utm HAVING count(*) > 1)
-      SELECT count(*)::int AS total,
-        count(*) FILTER (WHERE e.utm IN (SELECT utm FROM dup))::int AS repetidos,
-        count(*) FILTER (WHERE e.utm NOT IN (SELECT utm FROM dup)
-          AND NOT EXISTS (SELECT 1 FROM titulo t WHERE t.numero_ficha = e.folio::int))::int AS sin_ficha
-      FROM legacy.ejemplares e WHERE e.utm IS NOT NULL`);
-    const { rows: utms } = await db.query<{
-      folio: Valor;
-      utm: string;
-      n: number;
-    }>(
-      "SELECT folio, utm, count(*) OVER (PARTITION BY utm)::int AS n FROM legacy.ejemplares WHERE utm IS NOT NULL ORDER BY utm, folio",
-    );
-    for (const { folio, utm, n } of utms) {
-      const titulo = tituloDe.get(Number(folio));
-      if (n > 1)
-        conflictos.push([
-          "utm_repetido",
-          folio ?? "",
-          utm,
-          "",
-          titulo ?? "",
-          `UTM en ${n} ejemplares; no se migró`,
-        ]);
-      else if (!titulo)
-        conflictos.push([
-          "ejemplar_sin_ficha",
-          folio ?? "",
-          utm,
-          "",
-          "",
-          "el folio no tiene título migrado; no se migró",
-        ]);
-    }
+    // Q36: las fichas duplicadas no se migran, ni sus ejemplares, hasta digitalizar la corrección
     const { rows: duplicadas } = await db.query<{
       folio: number;
       titulo: string;
@@ -461,8 +447,65 @@ async function transformar(
         "",
         isbn,
         titulo,
-        `mismo título, edición e ISBN que ${otras.length > 1 ? "las fichas" : "la ficha"} ${otras.join(", ")}`,
+        `mismo título, edición e ISBN que ${otras.length > 1 ? "las fichas" : "la ficha"} ${otras.join(", ")}; no se migró`,
       ]);
+    }
+    await db.query("DELETE FROM titulo WHERE numero_ficha = ANY($1)", [
+      [...fichasDuplicadas],
+    ]);
+    for (const folio of fichasDuplicadas) {
+      tituloDe.delete(folio);
+      excluir.add(folio);
+    }
+
+    // Ejemplares: fuera los de UTM repetido en el heredado, los de ficha excluida y los de folio sin título migrado
+    const { rows: cuentas } = await db.query(
+      `
+      WITH dup AS (SELECT utm FROM legacy.ejemplares WHERE utm IS NOT NULL GROUP BY utm HAVING count(*) > 1)
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE e.utm IN (SELECT utm FROM dup))::int AS repetidos,
+        count(*) FILTER (WHERE e.utm NOT IN (SELECT utm FROM dup) AND e.folio::int = ANY($1))::int AS de_ficha_excluida,
+        count(*) FILTER (WHERE e.utm NOT IN (SELECT utm FROM dup) AND NOT COALESCE(e.folio::int = ANY($1), false)
+          AND NOT EXISTS (SELECT 1 FROM titulo t WHERE t.numero_ficha = e.folio::int))::int AS sin_ficha
+      FROM legacy.ejemplares e WHERE e.utm IS NOT NULL`,
+      [[...excluir]],
+    );
+    const { rows: utms } = await db.query<{
+      folio: Valor;
+      utm: string;
+      n: number;
+    }>(
+      "SELECT folio, utm, count(*) OVER (PARTITION BY utm)::int AS n FROM legacy.ejemplares WHERE utm IS NOT NULL ORDER BY utm, folio",
+    );
+    for (const { folio, utm, n } of utms) {
+      const titulo = tituloDe.get(Number(folio));
+      if (n > 1)
+        conflictos.push([
+          "utm_repetido",
+          folio ?? "",
+          utm,
+          "",
+          titulo ?? "",
+          `UTM en ${n} ejemplares; no se migró`,
+        ]);
+      else if (excluir.has(Number(folio)))
+        conflictos.push([
+          "ejemplar_excluido",
+          folio ?? "",
+          utm,
+          "",
+          "",
+          "su ficha está duplicada o listada en --excluir (Q36); no se migró",
+        ]);
+      else if (!titulo)
+        conflictos.push([
+          "ejemplar_sin_ficha",
+          folio ?? "",
+          utm,
+          "",
+          "",
+          "el folio no tiene título migrado; no se migró",
+        ]);
     }
     for (const tabla of TABLAS.filter((t) => t !== "ejemplares")) {
       const { rows } = await db.query<{ folio: string; n: number }>(
@@ -548,18 +591,31 @@ async function transformar(
           : "no tiene ejemplares en el sistema anterior",
       ]);
 
+    // Las fichas excluidas conservan su número: la secuencia no debe reutilizarlo
     await db.query(
-      "SELECT setval(pg_get_serial_sequence('titulo', 'numero_ficha'), max(numero_ficha)) FROM titulo",
+      "SELECT setval(pg_get_serial_sequence('titulo', 'numero_ficha'), GREATEST(max(numero_ficha), $1)) FROM titulo",
+      [Math.max(0, ...excluir)],
     );
 
+    // Cuentas en la base: las fichas duplicadas ya se borraron
+    const { rows: migrados } = await db.query(`
+      SELECT (SELECT count(*) FROM titulo)::int AS titulos,
+        (SELECT count(*) FROM titulo_materia)::int AS materias,
+        (SELECT count(*) FROM titulo_isbn)::int AS isbn,
+        (SELECT json_object_agg(nombre, n) FROM (
+          SELECT c.nombre, count(*)::int AS n FROM titulo t JOIN categoria c ON c.id = t.categoria_id
+          GROUP BY c.nombre ORDER BY n DESC) x) AS por_categoria`);
     const resultado = {
       ...reporte,
-      titulosMigrados: titulos.length,
-      materias: materias.length,
-      isbn: isbns.length,
+      porCategoria: migrados[0].por_categoria,
+      titulosMigrados: migrados[0].titulos,
+      titulosExcluidosDuplicados: fichasDuplicadas.size,
+      materias: migrados[0].materias,
+      isbn: migrados[0].isbn,
       ejemplaresHeredados: cuentas[0].total,
       ejemplaresMigrados: filasEjemplar.length,
       ejemplaresExcluidosUtmRepetido: cuentas[0].repetidos,
+      ejemplaresExcluidosFichaExcluida: cuentas[0].de_ficha_excluida,
       ejemplaresExcluidosSinFicha: cuentas[0].sin_ficha,
       ejemplaresPorObtencion: porObtencion,
       conflictos: Object.fromEntries(
@@ -595,9 +651,17 @@ async function transformar(
 const args = process.argv.slice(2);
 const ruta = args.find((a) => !a.startsWith("--"));
 if (!ruta) {
-  console.error("Uso: pnpm migracion:libros <ruta-del-dump> [--reemplazar]");
+  console.error(
+    "Uso: pnpm migracion:libros <ruta-del-dump> [--reemplazar] [--excluir=<archivo>]",
+  );
   process.exit(1);
 }
+const rutaExcluir = args
+  .find((a) => a.startsWith("--excluir="))
+  ?.slice("--excluir=".length);
+const excluir = new Set(
+  rutaExcluir ? fichasDe(readFileSync(rutaExcluir, "utf8")) : [],
+);
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 try {
@@ -607,6 +671,7 @@ try {
     basename(ruta),
     args.includes("--reemplazar"),
     join(dirname(ruta), `${basename(ruta, ".sql")}.conflictos.csv`),
+    excluir,
   );
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
