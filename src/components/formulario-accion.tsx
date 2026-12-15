@@ -116,6 +116,12 @@ export function CampoAccion({
   return <Campo {...props} error={useEstadoFormulario().errores[nombre]} />;
 }
 
+/** Error de un grupo de campos, que no cabe en un solo `CampoAccion`. */
+export function ErrorCampo({ nombre }: { nombre: string }) {
+  const error = useEstadoFormulario().errores[nombre];
+  return error && <p className="text-sm text-error">{error}</p>;
+}
+
 /** Botón submit que se deshabilita mientras la acción corre. */
 export function BotonEnviar({
   children,

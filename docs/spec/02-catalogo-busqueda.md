@@ -112,6 +112,8 @@ Filtros y ordenamientos (aplican sobre cualquier resultado):
 
 Calidad de búsqueda (RF-07, meta: menos de 1 s en el percentil 95): insensible a acentos y mayúsculas, tolerante a errores de escritura, texto completo en español. Con PostgreSQL esto apunta a las extensiones `unaccent` y `pg_trgm` y a `to_tsvector('spanish', …)`; **verifica su disponibilidad y sintaxis en la documentación de PostgreSQL 17** y crea la migración con SQL personalizado (comprueba cómo lo soporta la versión instalada de drizzle-kit). Mide con datos de prueba realistas (hasta 5 copias por título).
 
+Implementación (2026-12-15, `src/lib/busqueda.ts`): todas las palabras deben aparecer en el título, el autor o la mención de responsabilidad, al inicio de una palabra o con la misma raíz en español. Solo si no hay ninguna coincidencia se repite la búsqueda con palabras parecidas (`pg_trgm`, umbral 0.4) y la pantalla lo avisa; con el umbral en 0.5 se perdían casos como «garsia marques», y mezclar ambas búsquedas llenaba de ruido las bien escritas. Con el acervo real (14 763 títulos) las búsquedas normales tardan menos de 0.1 s y el peor caso medido («de la») 0.7 s. Los filtros de idioma y país solo ofrecen valores que tiene algún título: lo migrado no trae ninguno de los dos, ni tipo de material.
+
 La autorización del criterio "solo bibliotecarios" se valida en el servidor; ocultar el campo en la interfaz no basta.
 
 ## 5. Ficha bibliográfica (vista de un libro)

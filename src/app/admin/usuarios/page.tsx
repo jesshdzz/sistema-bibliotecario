@@ -3,11 +3,14 @@ import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Opcion, Selector } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
+import { Paginacion } from "@/components/ui/paginacion";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import { ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
+import { leerPagina, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
 import { buscarUsuarios } from "@/lib/usuarios";
+
+const POR_PAGINA = 50;
 
 export default async function Usuarios({
   searchParams,
@@ -17,10 +20,14 @@ export default async function Usuarios({
   const q = uno(sp.q);
   const rol = uno(sp.rol);
   const pendientes = uno(sp.pendientes) === "1";
-  const pagina = Math.max(1, Number.parseInt(uno(sp.pagina), 10) || 1);
-  const { filas, total } = await buscarUsuarios({ q, rol, pendientes, pagina });
-  const porPagina = 50;
-  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = leerPagina(uno(sp.pagina));
+  const { filas, total } = await buscarUsuarios({
+    q,
+    rol,
+    pendientes,
+    pagina,
+    porPagina: POR_PAGINA,
+  });
   const enlace = (n: number) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
@@ -131,34 +138,12 @@ export default async function Usuarios({
             ))}
           </Tabla>
         )}
-        {paginas > 1 && (
-          <nav
-            aria-label="Paginación"
-            className="mt-4 flex items-center justify-between gap-3"
-          >
-            {pagina > 1 ? (
-              <Boton href={enlace(pagina - 1)} variante="contorno">
-                Anterior
-              </Boton>
-            ) : (
-              <Boton disabled variante="contorno">
-                Anterior
-              </Boton>
-            )}
-            <Mono>
-              Página {pagina} de {paginas}
-            </Mono>
-            {pagina < paginas ? (
-              <Boton href={enlace(pagina + 1)} variante="contorno">
-                Siguiente
-              </Boton>
-            ) : (
-              <Boton disabled variante="contorno">
-                Siguiente
-              </Boton>
-            )}
-          </nav>
-        )}
+        <Paginacion
+          pagina={pagina}
+          total={total}
+          porPagina={POR_PAGINA}
+          enlace={enlace}
+        />
       </div>
     </>
   );

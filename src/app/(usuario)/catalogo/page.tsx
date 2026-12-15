@@ -1,22 +1,36 @@
 import Form from "next/form";
+import {
+  BusquedaAvanzada,
+  FiltroCategoria,
+  FiltroOrden,
+} from "@/components/filtros-catalogo";
 import { PanelLateral } from "@/components/panel-lateral";
 import { TarjetaTitulo } from "@/components/tarjeta-titulo";
+import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { Campo, Entrada, Grupo, Opcion } from "@/components/ui/campo";
+import { Campo, Entrada, Opcion } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
+import { Paginacion } from "@/components/ui/paginacion";
 import { Mono } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import { TIPOS, type Titulo, uno } from "@/lib/biblioteca";
+import {
+  buscarTitulos,
+  leerBusqueda,
+  opcionesFiltro,
+  rutaBusqueda,
+} from "@/lib/busqueda";
+
+const POR_PAGINA = 20;
 
 export default async function Catalogo({
   searchParams,
 }: PageProps<"/catalogo">) {
-  const sp = await searchParams;
-  const q = uno(sp.q);
-  const tipo = uno(sp.tipo);
-  const soloDisponibles = uno(sp.disponibles) === "1";
-  // shortcut: sin datos hasta conectar la base
-  const resultados: Titulo[] = [];
+  // `false`: el catálogo público nunca acepta los criterios del personal.
+  const b = leerBusqueda(await searchParams, false);
+  const [{ filas, total, aproximada }, opciones] = await Promise.all([
+    buscarTitulos(b, POR_PAGINA),
+    opcionesFiltro(),
+  ]);
 
   const filtros = (
     <Form action="/catalogo" className="space-y-4">
@@ -24,31 +38,22 @@ export default async function Catalogo({
         <Entrada
           type="search"
           name="q"
-          defaultValue={q}
+          defaultValue={b.q}
           placeholder="Título, autor, ISBN…"
         />
       </Campo>
-      <Grupo etiqueta="Tipo de material">
-        {[["", "Todos"], ...Object.entries(TIPOS)].map(([valor, etiqueta]) => (
-          <Opcion
-            key={valor}
-            tipo="radio"
-            etiqueta={etiqueta}
-            name="tipo"
-            value={valor}
-            defaultChecked={tipo === valor}
-          />
-        ))}
-      </Grupo>
+      <FiltroCategoria b={b} opciones={opciones} />
+      <FiltroOrden b={b} />
       <Opcion
         tipo="checkbox"
         etiqueta="Solo disponibles"
         name="disponibles"
         value="1"
-        defaultChecked={soloDisponibles}
+        defaultChecked={!!b.disponibles}
       />
+      <BusquedaAvanzada b={b} opciones={opciones} />
       <Boton type="submit" anchoCompleto>
-        Aplicar filtros
+        Buscar
       </Boton>
       <Boton href="/catalogo" variante="texto" anchoCompleto>
         Limpiar
@@ -64,26 +69,38 @@ export default async function Catalogo({
       />
       {/* key: al cambiar los filtros se vuelve a montar; cierra el drawer móvil y sincroniza el formulario con la URL */}
       <PanelLateral
-        key={JSON.stringify(sp)}
+        key={JSON.stringify(b)}
         id="filtros"
         etiqueta="Filtros"
         lateral={filtros}
       >
+        {aproximada && total > 0 && (
+          <Alerta tono="info" className="mb-4">
+            No encontramos coincidencias exactas. Estos títulos se parecen a lo
+            que buscaste.
+          </Alerta>
+        )}
         <p className="mb-4 text-base-content/70">
           <Mono>
-            {resultados.length}{" "}
-            {resultados.length === 1 ? "resultado" : "resultados"}
+            {total.toLocaleString("es-MX")}{" "}
+            {total === 1 ? "resultado" : "resultados"}
           </Mono>
         </p>
-        {resultados.length === 0 ? (
+        {filas.length === 0 ? (
           <Vacio>No se encontraron títulos con esos criterios.</Vacio>
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
-            {resultados.map((t) => (
+            {filas.map((t) => (
               <TarjetaTitulo key={t.id} titulo={t} />
             ))}
           </div>
         )}
+        <Paginacion
+          pagina={b.pagina}
+          total={total}
+          porPagina={POR_PAGINA}
+          enlace={(n) => rutaBusqueda("/catalogo", b, n)}
+        />
       </PanelLateral>
     </main>
   );

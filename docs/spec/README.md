@@ -23,14 +23,14 @@ Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documen
 
 ## Punto de partida
 
-El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones y calendario), el registro e inicio de sesión con correo y contraseña (con límite de intentos), los parámetros `registro.*` validados con Zod y el catálogo `carrera`. El panel `/admin` exige rol de personal. Las demás vistas siguen con datos de ejemplo y no hay lógica de negocio. `01-dominio.md` indica qué falta del esquema.
+El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones y calendario), el registro e inicio de sesión con correo y contraseña (con límite de intentos), la configuración (parámetros y catálogos), la captura de títulos y ejemplares, la búsqueda y la ficha pública, la pantalla de usuarios y la migración de los libros heredados. El panel `/admin` exige rol de personal. Préstamos, devoluciones, sanciones y estadísticas siguen siendo vistas sin datos ni lógica. `01-dominio.md` indica qué falta del esquema.
 
 ## Orden de implementación sugerido
 
 1. **Datos y acceso** (en curso; faltan RF-04, RF-56 y el restablecimiento de RF-05): adaptar el esquema inicial, registro e inicio de sesión con correo y contraseña, roles, tipo de usuario y padrón de alumnos (RF-01, RF-03, RF-04, RF-56, RF-57).
-2. **Configuración base:** tabla `parametro` con validación por clave, catálogos y pantalla mínima (RF-26, RF-54). Todo lo siguiente la consume.
-3. **Catálogo:** captura con ficha y UTM, ejemplares y categorías (RF-44 a RF-48).
-4. **Búsqueda y ficha bibliográfica** (RF-49 a RF-51), reemplazando los datos de ejemplo de las vistas del prototipo.
+2. **Configuración base** (hecha): tabla `parametro` con validación por clave, catálogos y pantalla mínima (RF-26, RF-54). Todo lo siguiente la consume.
+3. **Catálogo** (hecho, salvo la sugerencia de UTM de RF-46): captura con ficha y UTM, ejemplares y categorías (RF-44 a RF-48).
+4. **Búsqueda y ficha bibliográfica** (hechas): RF-49 a RF-51.
 5. **Circulación:** pre-préstamo, ventanilla, devolución (RF-18 a RF-25).
 6. **Llamados y sanciones** (RF-30 a RF-35), sujetos a la decisión sobre multas.
 7. **Informes e impresión de inventario** (RF-38, RF-39, RF-52, RF-53).

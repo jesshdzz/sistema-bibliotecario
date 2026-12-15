@@ -137,3 +137,39 @@ export const sancion = (m: Multa) =>
 /** Primer valor de un parámetro de búsqueda, que puede llegar repetido. */
 export const uno = (v?: string | string[]) =>
   (Array.isArray(v) ? v[0] : v) ?? "";
+
+/** Número de página de la URL, acotado para que no desborde el OFFSET de la consulta. */
+export const leerPagina = (v: string) =>
+  Math.min(10_000, Math.max(1, Number.parseInt(v, 10) || 1));
+
+type Publicacion = {
+  editorial: string | null;
+  fechaPublicacion: string | null;
+};
+
+/** «Autor. Editorial, año.», solo con los datos que haya. */
+export function cita(
+  t: Publicacion & { autorPrincipal: string | null },
+): string {
+  const partes = [
+    t.autorPrincipal,
+    [t.editorial, t.fechaPublicacion].filter(Boolean).join(", "),
+  ].filter((p): p is string => !!p);
+  return partes.map((p) => (p.endsWith(".") ? p : `${p}.`)).join(" ");
+}
+
+/** Lugar, editorial y año; si se capturó un pie de imprenta, manda ese (Q17). */
+export function pieDeImprenta(
+  t: Publicacion & {
+    lugarPublicacion: string | null;
+    pieImprenta: string | null;
+  },
+): string {
+  const publicacion = [t.editorial, t.fechaPublicacion]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    t.pieImprenta ??
+    [t.lugarPublicacion, publicacion].filter(Boolean).join(": ")
+  );
+}

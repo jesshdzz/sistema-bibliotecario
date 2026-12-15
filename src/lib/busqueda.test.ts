@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/db", async () => ({
+  db: {},
+  schema: await import("@/db/schema"),
+}));
+
+const { hayFiltros, leerBusqueda, ordenEfectivo, palabras, rutaBusqueda } =
+  await import("./busqueda");
+
+describe("leerBusqueda", () => {
+  it("recorta, quita vacíos y toma el primer valor repetido", () => {
+    expect(
+      leerBusqueda({ q: "  redes ", autor: "", lcc: ["QA", "PQ"] }, false),
+    ).toEqual({ interno: false, pagina: 1, q: "redes", lcc: "QA" });
+  });
+
+  it("en la búsqueda pública descarta los criterios y órdenes del personal", () => {
+    const sp = {
+      ficha: "12",
+      capturadoPor: "x",
+      capturaDesde: "2026-01-01",
+      capturaHasta: "2026-02-01",
+      orden: "captura",
+      otro: "y",
+    };
+    expect(leerBusqueda(sp, false)).toEqual({ interno: false, pagina: 1 });
+    expect(leerBusqueda(sp, true)).toMatchObject({
+      interno: true,
+      ficha: "12",
+      orden: "captura",
+    });
+    expect(leerBusqueda(sp, true)).not.toHaveProperty("otro");
+  });
+
+  it("acota la página y el largo del texto", () => {
+    expect(leerBusqueda({ pagina: "-3" }, false).pagina).toBe(1);
+    expect(leerBusqueda({ pagina: "9".repeat(30) }, false).pagina).toBe(10_000);
+    expect(leerBusqueda({ q: "a".repeat(500) }, false).q).toHaveLength(200);
+  });
+
+  it("ignora un orden inventado", () => {
+    expect(leerBusqueda({ orden: "; drop table" }, true)).not.toHaveProperty(
+      "orden",
+    );
+  });
+});
+
+it("ordenEfectivo: relevancia solo si hay texto que comparar", () => {
+  const orden = (sp: Record<string, string>, interno = false) =>
+    ordenEfectivo(leerBusqueda(sp, interno));
+  expect(orden({ q: "redes" })).toBe("relevancia");
+  expect(orden({ orden: "relevancia" })).toBe("titulo");
+  expect(orden({})).toBe("titulo");
+  expect(orden({}, true)).toBe("ficha");
+  expect(orden({ q: "redes", orden: "fecha" })).toBe("fecha");
+});
+
+it("rutaBusqueda conserva los filtros y cambia la página", () => {
+  const b = leerBusqueda({ q: "c++ y más", disponibles: "1" }, false);
+  expect(rutaBusqueda("/catalogo", b, 2)).toBe(
+    "/catalogo?q=c%2B%2B+y+m%C3%A1s&disponibles=1&pagina=2",
+  );
+});
+
+it("hayFiltros no cuenta el orden ni la página", () => {
+  expect(
+    hayFiltros(leerBusqueda({ orden: "titulo", pagina: "2" }, false)),
+  ).toBe(false);
+  expect(hayFiltros(leerBusqueda({ tesis: "1" }, false))).toBe(true);
+});
+
+it("palabras: sin signos, sin repetir y con tope", () => {
+  expect(palabras("García Márquez, Gabriel (1967). ¿C++?")).toEqual([
+    "García",
+    "Márquez",
+    "Gabriel",
+    "1967",
+    "C++",
+  ]);
+  expect(palabras("redes redes")).toEqual(["redes"]);
+  expect(palabras("¿? %_\\")).toEqual([]);
+  expect(
+    palabras(Array.from({ length: 50 }, (_, i) => `p${i}`).join(" ")),
+  ).toHaveLength(12);
+});

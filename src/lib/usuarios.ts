@@ -162,7 +162,8 @@ export async function validarTipo({
     return {
       errores: { form: "Otra persona del personal debe validar tu cuenta." },
     };
-  const r = datosTipo(entrada, await getCarreras());
+  const cuenta = await obtenerUsuario(id);
+  const r = datosTipo(entrada, await getCarreras(cuenta?.carrera));
   if ("error" in r)
     return {
       errores: {

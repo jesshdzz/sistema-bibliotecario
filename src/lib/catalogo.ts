@@ -1,15 +1,4 @@
-import {
-  and,
-  count,
-  desc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fechaPublicacionValida } from "./fecha-publicacion";
@@ -215,24 +204,25 @@ async function enCatalogo(tx: Tx, catalogo: string, codigo: string) {
   return !!fila;
 }
 
-async function bloqueosFicha(tx: Tx, f: Ficha, errores: Errores) {
+async function bloqueosFicha(
+  tx: Tx,
+  f: Ficha,
+  errores: Errores,
+  antes?: typeof titulo.$inferSelect,
+) {
   const [cat] = await tx
-    .select({ id: schema.categoria.id })
+    .select({ activa: schema.categoria.activa })
     .from(schema.categoria)
-    .where(
-      and(
-        eq(schema.categoria.id, f.categoriaId),
-        eq(schema.categoria.activa, true),
-      ),
-    );
-  if (!cat) errores.categoriaId = "Elige una categoría activa.";
+    .where(eq(schema.categoria.id, f.categoriaId));
+  if (!cat?.activa && f.categoriaId !== antes?.categoriaId)
+    errores.categoriaId = "Elige una categoría activa.";
   for (const [campo, catalogo] of [
     ["idioma", "idioma"],
     ["paisPublicacion", "pais"],
     ["carrera", "carrera"],
   ] as const) {
     const v = f[campo];
-    if (v && !(await enCatalogo(tx, catalogo, v)))
+    if (v && v !== antes?.[campo] && !(await enCatalogo(tx, catalogo, v)))
       errores[campo] = "Elige un valor de la lista.";
   }
 }
@@ -242,9 +232,14 @@ async function bloqueosEjemplares(
   lista: EjemplarDatos[],
   prefijo: (i: number) => string,
   errores: Errores,
+  antes?: { obtencion: string | null },
 ) {
   for (const [i, e] of lista.entries())
-    if (e.obtencion && !(await enCatalogo(tx, "obtencion", e.obtencion)))
+    if (
+      e.obtencion &&
+      e.obtencion !== antes?.obtencion &&
+      !(await enCatalogo(tx, "obtencion", e.obtencion))
+    )
       errores[`${prefijo(i)}obtencion`] = "Elige un valor de la lista.";
 }
 
@@ -455,7 +450,7 @@ export async function actualizarTitulo({
     const antes = await fichaCompleta(tx, id);
     if (!antes) return form("El título no existe.");
     const errores: Errores = {};
-    await bloqueosFicha(tx, f.datos, errores);
+    await bloqueosFicha(tx, f.datos, errores, antes);
     if (Object.keys(errores).length) return { errores };
     const avisos = await avisosTitulo(tx, f.datos, id);
     if (avisos.length && !confirmar) return { avisos };
@@ -591,7 +586,7 @@ export async function actualizarEjemplar({
         !EDITABLES.includes(antes.estado)
       )
         errores.estado = "El estado actual no se puede cambiar a mano.";
-      await bloqueosEjemplares(tx, [datos], () => "", errores);
+      await bloqueosEjemplares(tx, [datos], () => "", errores, antes);
       if (Object.keys(errores).length) return { errores };
       const avisos =
         datos.numeroUtm === antes.numeroUtm
@@ -661,82 +656,6 @@ export async function darDeBajaEjemplar({
 
 const esUuid = (v: unknown): v is string => z.uuid().safeParse(v).success;
 
-export async function buscarTitulos({
-  q,
-  categoriaId,
-  pagina,
-  porPagina = 50,
-}: {
-  q?: string;
-  categoriaId?: string;
-  pagina: number;
-  porPagina?: number;
-}) {
-  const t = q?.trim() ?? "";
-  const patron = `%${t.replace(/[\\%_]/g, "\\$&")}%`;
-  const isbn = t.replace(/[-\s]/g, "").toUpperCase();
-  const donde = and(
-    categoriaId && esUuid(categoriaId)
-      ? eq(titulo.categoriaId, categoriaId)
-      : undefined,
-    t
-      ? or(
-          ilike(titulo.titulo, patron),
-          ilike(titulo.autorPrincipal, patron),
-          /^\d+$/.test(t) ? eq(titulo.numeroFicha, Number(t)) : undefined,
-          exists(
-            db
-              .select({ x: sql`1` })
-              .from(tituloIsbn)
-              .where(
-                and(
-                  eq(tituloIsbn.tituloId, titulo.id),
-                  eq(tituloIsbn.isbn, isbn),
-                ),
-              ),
-          ),
-          exists(
-            db
-              .select({ x: sql`1` })
-              .from(ejemplar)
-              .where(
-                and(
-                  eq(ejemplar.tituloId, titulo.id),
-                  ne(ejemplar.estado, "baja"),
-                  eq(ejemplar.numeroUtm, t),
-                ),
-              ),
-          ),
-          ilike(titulo.clasificacionLcc, patron.slice(1)),
-        )
-      : undefined,
-  );
-
-  const filas = await db
-    .select({
-      id: titulo.id,
-      numeroFicha: titulo.numeroFicha,
-      titulo: titulo.titulo,
-      autorPrincipal: titulo.autorPrincipal,
-      clasificacionLcc: titulo.clasificacionLcc,
-      categoria: schema.categoria.nombre,
-      migrado: titulo.migrado,
-      disponibles: sql<number>`(select count(*)::int from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${ejemplar.estado} = 'disponible')`,
-      ejemplares: sql<number>`(select count(*)::int from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${ejemplar.estado} <> 'baja')`,
-    })
-    .from(titulo)
-    .innerJoin(schema.categoria, eq(titulo.categoriaId, schema.categoria.id))
-    .where(donde)
-    .orderBy(desc(titulo.numeroFicha))
-    .limit(porPagina)
-    .offset((Math.max(1, pagina) - 1) * porPagina);
-  const [{ total }] = await db
-    .select({ total: count() })
-    .from(titulo)
-    .where(donde);
-  return { filas, total };
-}
-
 export async function obtenerTitulo(id: string) {
   if (!esUuid(id)) return undefined;
   const [fila] = await db.select().from(titulo).where(eq(titulo.id, id));
@@ -764,20 +683,19 @@ export async function obtenerTitulo(id: string) {
   };
 }
 
+/** Todos los valores, también los inactivos: los títulos viejos los conservan y hay que poder mostrarlos. */
 export async function opcionesCatalogo() {
   const valores = await db
     .select()
     .from(schema.catalogoValor)
-    .where(eq(schema.catalogoValor.activo, true))
     .orderBy(schema.catalogoValor.orden, schema.catalogoValor.etiqueta);
   const de = (c: string) =>
     valores
       .filter((v) => v.catalogo === c)
-      .map((v) => ({ codigo: v.codigo, etiqueta: v.etiqueta }));
+      .map(({ codigo, etiqueta, activo }) => ({ codigo, etiqueta, activo }));
   const categorias = await db
-    .select({ id: schema.categoria.id, nombre: schema.categoria.nombre })
+    .select()
     .from(schema.categoria)
-    .where(eq(schema.categoria.activa, true))
     .orderBy(schema.categoria.orden, schema.categoria.nombre);
   return {
     categorias,

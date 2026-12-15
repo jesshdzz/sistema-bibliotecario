@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { diasRetraso, fecha, normalizar } from "./biblioteca";
+import {
+  cita,
+  diasRetraso,
+  fecha,
+  leerPagina,
+  normalizar,
+  pieDeImprenta,
+} from "./biblioteca";
 
 test("normaliza acentos, mayúsculas y espacios", () => {
   expect(normalizar("  MARÍA López ")).toBe("maria lopez");
@@ -15,4 +22,39 @@ test("la fecha se muestra en la zona de México", () => {
   // 03:00 UTC del 15 es todavía el día 14 en la Ciudad de México (UTC-6).
   expect(fecha("2026-11-15T03:00:00Z")).toContain("14");
   expect(fecha()).toBe("—");
+});
+
+test("la cita usa solo los datos que hay y no duplica el punto", () => {
+  const t = { autorPrincipal: null, editorial: null, fechaPublicacion: null };
+  expect(cita(t)).toBe("");
+  expect(
+    cita({
+      autorPrincipal: "Smith, Robert T.",
+      editorial: "McGraw-Hill",
+      fechaPublicacion: "2003",
+    }),
+  ).toBe("Smith, Robert T. McGraw-Hill, 2003.");
+  expect(cita({ ...t, fechaPublicacion: "s.f." })).toBe("s.f.");
+});
+
+test("el pie de imprenta capturado manda sobre el compuesto", () => {
+  const t = {
+    lugarPublicacion: "México",
+    editorial: "FCE",
+    fechaPublicacion: "1955",
+    pieImprenta: null,
+  };
+  expect(pieDeImprenta(t)).toBe("México: FCE, 1955");
+  expect(pieDeImprenta({ ...t, editorial: null })).toBe("México: 1955");
+  expect(pieDeImprenta({ ...t, lugarPublicacion: null })).toBe("FCE, 1955");
+  expect(pieDeImprenta({ ...t, pieImprenta: "México, 1955" })).toBe(
+    "México, 1955",
+  );
+});
+
+test("la página de la URL se acota", () => {
+  expect(leerPagina("")).toBe(1);
+  expect(leerPagina("0")).toBe(1);
+  expect(leerPagina("3")).toBe(3);
+  expect(leerPagina("99999999999999999999")).toBe(10_000);
 });

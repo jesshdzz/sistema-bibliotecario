@@ -1,0 +1,40 @@
+import { Boton } from "./boton";
+import { Mono } from "./tabla";
+
+/** Anterior / Siguiente; no se muestra si todo cabe en una página. */
+export function Paginacion({
+  pagina,
+  total,
+  porPagina,
+  enlace,
+}: {
+  pagina: number;
+  total: number;
+  porPagina: number;
+  enlace: (pagina: number) => string;
+}) {
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  if (paginas === 1) return null;
+  const paso = (texto: string, destino: number) => (
+    <Boton
+      variante="contorno"
+      {...(destino >= 1 && destino <= paginas
+        ? { href: enlace(destino) }
+        : { disabled: true })}
+    >
+      {texto}
+    </Boton>
+  );
+  return (
+    <nav
+      aria-label="Paginación"
+      className="mt-4 flex items-center justify-between gap-3"
+    >
+      {paso("Anterior", pagina - 1)}
+      <Mono>
+        Página {pagina} de {paginas}
+      </Mono>
+      {paso("Siguiente", pagina + 1)}
+    </nav>
+  );
+}

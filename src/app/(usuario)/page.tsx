@@ -6,12 +6,9 @@ import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
-import {
-  ESTADOS_VIVOS,
-  type Prestamo,
-  TIPOS,
-  type Titulo,
-} from "@/lib/biblioteca";
+import { ESTADOS_VIVOS, type Prestamo } from "@/lib/biblioteca";
+import { buscarTitulos, opcionesFiltro } from "@/lib/busqueda";
+import { getParametro, textoHorario } from "@/lib/parametros";
 import { usuarioSesion } from "@/lib/sesion";
 
 const PASOS = [
@@ -30,10 +27,15 @@ const PASOS = [
 ];
 
 export default async function Inicio() {
-  const usuario = await usuarioSesion();
-  // shortcut: sin datos hasta conectar la base
+  const [usuario, { filas: novedades }, { categorias }, horario] =
+    await Promise.all([
+      usuarioSesion(),
+      buscarTitulos({ interno: true, pagina: 1, orden: "captura" }, 4),
+      opcionesFiltro(),
+      getParametro("biblioteca.horario"),
+    ]);
+  // shortcut: sin préstamos hasta circulación (RF-18)
   const prestamos: Prestamo[] = [];
-  const titulos: Titulo[] = [];
   const vivo = prestamos.find((p) => ESTADOS_VIVOS.includes(p.estado));
 
   return (
@@ -50,7 +52,7 @@ export default async function Inicio() {
             </p>
             <Form
               action="/catalogo"
-              className="mt-8 flex max-w-2xl flex-col gap-2 sm:flex-row"
+              className="mt-8 flex max-w-2xl flex-col gap-2 text-base-content sm:flex-row"
             >
               <Entrada
                 type="search"
@@ -64,20 +66,22 @@ export default async function Inicio() {
                 Buscar
               </Boton>
             </Form>
-            <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              <span className="text-neutral-content/80">
-                Explorar por tipo:
-              </span>
-              {Object.entries(TIPOS).map(([tipo, etiqueta]) => (
-                <Link
-                  key={tipo}
-                  href={`/catalogo?tipo=${tipo}`}
-                  className="link"
-                >
-                  {etiqueta}s
-                </Link>
-              ))}
-            </p>
+            {categorias.length > 0 && (
+              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                <span className="text-neutral-content/80">
+                  Explorar por categoría:
+                </span>
+                {categorias.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/catalogo?categoria=${c.id}`}
+                    className="link"
+                  >
+                    {c.nombre}
+                  </Link>
+                ))}
+              </p>
+            )}
           </div>
 
           {/* Papeleta: el préstamo vigente del usuario o, sin sesión, el horario. */}
@@ -95,9 +99,8 @@ export default async function Inicio() {
             ) : (
               <>
                 <p className="text-lg font-semibold">Horario de atención</p>
-                {/* shortcut: el horario es el parámetro `biblioteca.horario`; mostrarlo al conectar la configuración */}
                 <p className="mt-3 text-base-content/70">
-                  Consulta el horario en el mostrador.
+                  {textoHorario(horario)}
                 </p>
                 {!usuario && (
                   <Boton href="/iniciar-sesion" anchoCompleto className="mt-5">
@@ -112,11 +115,11 @@ export default async function Inicio() {
 
       <main className="contenedor flex-1 space-y-14 py-12">
         <Seccion titulo="Novedades del acervo">
-          {titulos.length === 0 ? (
+          {novedades.length === 0 ? (
             <Vacio>Aún no hay títulos en el acervo.</Vacio>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
-              {titulos.slice(0, 4).map((t) => (
+              {novedades.map((t) => (
                 <TarjetaTitulo key={t.id} titulo={t} />
               ))}
             </div>
