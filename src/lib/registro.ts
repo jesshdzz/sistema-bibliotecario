@@ -36,27 +36,34 @@ export type Carreras = Record<
 >;
 
 // Valida lo declarado en el registro y descarta lo que no corresponde al tipo.
+// `dominios: null` omite la regla del correo institucional (validación en ventanilla, con la credencial).
 export function datosRegistro(
   entrada: Record<string, unknown>,
-  { dominios, carreras }: { dominios: Dominios; carreras: Carreras },
+  { dominios, carreras }: { dominios: Dominios | null; carreras: Carreras },
 ) {
   const r = registroSchema.safeParse({
     ...entrada,
     tipoSolicitado: entrada.tipoSolicitado ?? "publico",
   });
-  if (!r.success) return { error: r.error.issues[0].message };
+  // `campo` dice dónde mostrar el error (la ventanilla lo pone junto al campo).
+  if (!r.success) {
+    const { message, path } = r.error.issues[0];
+    return { error: message, campo: String(path[0] ?? "") || undefined };
+  }
   if (r.data.tipoSolicitado === "alumno") {
     const carrera = Object.hasOwn(carreras, r.data.carrera)
       ? carreras[r.data.carrera]
       : undefined;
-    if (!carrera) return { error: "Elige una carrera válida." };
+    if (!carrera)
+      return { error: "Elige una carrera válida.", campo: "carrera" };
     if (r.data.semestre < 1 || r.data.semestre > carrera.semestreMax)
       return {
         error: `El semestre debe estar entre 1 y ${carrera.semestreMax}.`,
+        campo: "semestre",
       };
   }
   const permitidos =
-    r.data.tipoSolicitado === "publico"
+    !dominios || r.data.tipoSolicitado === "publico"
       ? null
       : dominios[r.data.tipoSolicitado];
   // Dominio exacto tras la última "@": endsWith sin "@" dejaría pasar x@evilgs.utm.mx.
@@ -64,6 +71,7 @@ export function datosRegistro(
   if (permitidos && !permitidos.includes(dominio))
     return {
       error: `Usa tu correo institucional (${permitidos.map((d) => `@${d}`).join(" o ")}).`,
+      campo: "email",
     };
   return { datos: { ...VACIO, ...r.data } };
 }

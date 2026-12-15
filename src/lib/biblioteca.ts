@@ -4,6 +4,7 @@ import type {
   modalidadPrestamo,
   tipoMaterial,
 } from "@/db/schema";
+import type { Rol, TipoUsuario } from "./usuarios";
 
 export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
 export type EstadoEjemplar = (typeof estadoEjemplar.enumValues)[number];
@@ -14,6 +15,26 @@ export const TIPOS: Record<TipoMaterial, string> = {
   libro: "Libro",
   revista: "Revista",
   articulo: "Artículo",
+};
+
+export const TIPOS_AUTOR = {
+  personal: "Personal",
+  corporativo: "Corporativo",
+  congreso: "Congreso",
+};
+
+export const ROLES: Record<Rol, string> = {
+  usuario: "Usuario",
+  bibliotecario: "Bibliotecario",
+  administrador_bibliotecario: "Administrador bibliotecario",
+  administrador: "Administrador",
+  consulta: "Consulta",
+};
+
+export const TIPOS_USUARIO: Record<TipoUsuario, string> = {
+  alumno: "Alumno",
+  trabajador: "Trabajador",
+  publico: "Público",
 };
 
 export const MODALIDADES: Record<Modalidad, string> = {
