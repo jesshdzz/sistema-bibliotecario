@@ -3,13 +3,14 @@ import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { BajaEjemplar, EdicionEjemplar } from "../../formularios-ejemplar";
 
 export default async function EditarEjemplar({
   params,
 }: PageProps<"/admin/catalogo/[id]/ejemplares/[ejemplarId]">) {
-  await exigir("gestion");
+  const usuario = await exigir("catalogo");
   const { id, ejemplarId } = await params;
   const [titulo, opciones] = await Promise.all([
     obtenerTitulo(id),
@@ -29,13 +30,15 @@ export default async function EditarEjemplar({
           </Boton>
         }
       />
-      <Tarjeta className="p-6">
-        <EdicionEjemplar
-          tituloId={titulo.id}
-          ejemplar={ejemplar}
-          obtenciones={opciones.obtenciones}
-        />
-      </Tarjeta>
+      {puede(usuario.rol, "gestion") && (
+        <Tarjeta className="p-6">
+          <EdicionEjemplar
+            tituloId={titulo.id}
+            ejemplar={ejemplar}
+            obtenciones={opciones.obtenciones}
+          />
+        </Tarjeta>
+      )}
       <Tarjeta className="p-6">
         <div id="baja" className="scroll-mt-6">
           <h2 className="text-lg font-semibold">Dar de baja</h2>

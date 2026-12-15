@@ -49,7 +49,7 @@ export async function crearTitulo(
   _estado: EstadoAccion,
   f: FormData,
 ): Promise<EstadoAccion> {
-  const usuario = await exigir("gestion");
+  const usuario = await exigir("catalogo");
   const r = await catalogo.crearTitulo({
     ficha: ficha(f),
     ejemplares: ejemplares(f),
@@ -85,7 +85,7 @@ export async function eliminarTitulo(
   _estado: EstadoAccion,
   f: FormData,
 ): Promise<EstadoAccion> {
-  const usuario = await exigir("gestion");
+  const usuario = await exigir("catalogo");
   const id = f.get("id");
   if (!esUuid(id)) return ID_INVALIDO;
   const r = await catalogo.eliminarTitulo({ id, usuarioId: usuario.id });
@@ -99,7 +99,7 @@ export async function agregarEjemplar(
   _estado: EstadoAccion,
   f: FormData,
 ): Promise<EstadoAccion> {
-  const usuario = await exigir("gestion");
+  const usuario = await exigir("catalogo");
   const tituloId = f.get("tituloId");
   if (!esUuid(tituloId)) return ID_INVALIDO;
   const r = await catalogo.agregarEjemplar({
@@ -142,7 +142,7 @@ export async function darDeBajaEjemplar(
   _estado: EstadoAccion,
   f: FormData,
 ): Promise<EstadoAccion> {
-  const usuario = await exigir("gestion");
+  const usuario = await exigir("catalogo");
   const id = f.get("id");
   const tituloId = f.get("tituloId");
   if (!esUuid(id) || !esUuid(tituloId)) return ID_INVALIDO;

@@ -4,7 +4,7 @@ Fuente: definición de la biblioteca (19-nov-2026). Formato de los registros: MA
 
 ## 1. Captura de un título nuevo
 
-Cargar, editar y dar de baja títulos y ejemplares es exclusivo del administrador bibliotecario y del administrador; el rol bibliotecario solo consulta (2026-11-30). En la tabla, «Bibliotecario» significa el personal que captura.
+Dar de alta títulos y ejemplares, eliminar títulos y dar de baja ejemplares lo hace el personal (bibliotecario, administrador bibliotecario y administrador); editarlos es exclusivo del administrador bibliotecario y del administrador (2026-12-14). En la tabla, «Bibliotecario» significa el personal que captura.
 
 El formulario debe contener estos campos. Columnas propuestas; los nombres exactos pueden ajustarse al implementar. La columna MARC es referencia para exportar/importar y se marca **verificado** si la etiqueta se comprobó en la documentación oficial de la Library of Congress, o **por verificar**.
 
