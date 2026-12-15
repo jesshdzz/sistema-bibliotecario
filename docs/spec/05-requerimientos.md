@@ -7,7 +7,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
 | RF-01 | Registro e inicio de sesión con correo y contraseña, como un sitio web normal; se permiten usuarios externos a la universidad (el acceso solo con Google no está confirmado). Google puede añadirse como método adicional (Q24) | M | hecho |
-| RF-03 | Roles: usuario, bibliotecario (lee y consulta), administrador bibliotecario (carga, edición y baja de libros; configuración), administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | hecho (2026-11-30): lista blanca en `src/lib/permisos.ts` y `exigir` en cada página y acción de `/admin`; asignar el rol a una cuenta depende de RF-05 y RF-57 |
+| RF-03 | Roles: usuario, bibliotecario (consulta; da de alta y elimina en el catálogo), administrador bibliotecario (además edita libros; configuración), administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | hecho (2026-11-30): lista blanca en `src/lib/permisos.ts` y `exigir` en cada página y acción de `/admin`; asignar el rol a una cuenta depende de RF-05 y RF-57 |
 | RF-04 | Importar el padrón de alumnos desde CSV (activo o baja) y actualizarlo cada semestre; lo entrega servicios escolares | M | pendiente |
 | RF-05 | Alta, baja y restablecimiento de cuentas del personal por el administrador | M | pendiente |
 | RF-56 | Restablecer la contraseña de un usuario: por correo si hay SMTP (Q23); si no, lo hace un bibliotecario en ventanilla | M | pendiente |

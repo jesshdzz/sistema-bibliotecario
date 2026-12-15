@@ -5,8 +5,8 @@
 | Rol | Quién | Puede |
 |---|---|---|
 | Usuario | Cualquier persona registrada; lo que puede hacer depende de su **tipo de usuario** | Buscar, ver fichas, solicitar préstamo, ver su historial y sanciones |
-| Bibliotecario | Personal de la biblioteca (P32; activos según Q35: HEVL, RGG, MOJ, SM); su tipo de usuario es trabajador | Leer y consultar: catálogo, búsqueda interna, usuarios e informes; la ventanilla, por defecto también (Q38). No carga, edita ni da de baja libros ni cambia la configuración (2026-11-30) |
-| Administrador bibliotecario | Administración de la biblioteca (P30; propuesta); tipo trabajador | Lo del bibliotecario más las operaciones cruciales: carga, edición y baja de títulos y ejemplares, y configuración (parámetros y catálogos, incluidas las carreras) (2026-11-30) |
+| Bibliotecario | Personal de la biblioteca (P32; activos según Q35: HEVL, RGG, MOJ, SM); su tipo de usuario es trabajador | Leer y consultar: catálogo, búsqueda interna, usuarios e informes; la ventanilla, por defecto también (Q38). Da de alta títulos y ejemplares, elimina títulos y da de baja ejemplares; no los edita ni cambia la configuración (2026-12-14) |
+| Administrador bibliotecario | Administración de la biblioteca (P30; propuesta); tipo trabajador | Lo del bibliotecario más editar títulos y ejemplares y la configuración (parámetros y catálogos, incluidas las carreras) (2026-12-14) |
 | Administrador | Técnico de la universidad (P30); administrador total | Todo: lo del administrador bibliotecario más la operación del sistema y las cuentas y roles del personal (RF-05) |
 | Consulta | Vicerrectoría | Solo lectura de informes agregados |
 
@@ -33,11 +33,11 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | Semilla de `categoria` (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) | Hecho (2026-11-24) |
 | `titulo_isbn` (varios ISBN por título, sin unicidad global; se quitó `titulo.isbn`), `ejemplar.obtencion` con el catálogo editable `obtencion` (compra, donación, reposición) | Hecho (2026-11-24) |
 | Migración del sistema heredado, fase 1 (solo libros): `pnpm migracion:libros <dump> [--reemplazar]`, repetible, pasa por el esquema `legacy` | Hecho (2026-11-24). Desde 2026-11-30 escribe `<dump>.conflictos.csv` junto al dump (UTM repetidos, ISBN inválidos, fichas duplicadas, folios repetidos, fichas sin título; Q27, Q36), marca el material audiovisual del prefijo `CD` en la descripción física (Q26) y migra la carrera de las tesis (Q37). Desde 2026-12-02 separa el año de `an_pub` (la institución que lo antecede pasa a `editorial`), normaliza «sin año» (`[S. A.]`, `S.F.`…) a `s.f.`, marca cada título con `titulo.migrado`, y el CSV también lista fechas de publicación inválidas, editoriales tomadas de `an_pub` (posiblemente incompletas), tesis sin carrera y títulos sin ejemplares migrados. Desde 2026-12-14 (Q36) guarda los ISBN inválidos en notas generales en lugar de `titulo_isbn`, y no migra las fichas duplicadas ni sus ejemplares: las que detecta y las listadas con `--excluir=<archivo>` (un número de ficha por línea) |
-| Rol `administrador_bibliotecario` (enum `rol_usuario` y `additionalFields`). Permisos en lista blanca (`src/lib/permisos.ts`: `personal`, `gestion`, `informes`); cada página de `/admin` llama a `exigir(permiso)` (`src/lib/sesion.ts`), porque un layout no protege sus páginas. `consulta` solo ve Estadísticas | Hecho (2026-11-30); cada acción de servidor nueva también llama a `exigir` |
+| Rol `administrador_bibliotecario` (enum `rol_usuario` y `additionalFields`). Permisos en lista blanca (`src/lib/permisos.ts`: `personal`, `catalogo`, `gestion`, `informes`); cada página de `/admin` llama a `exigir(permiso)` (`src/lib/sesion.ts`), porque un layout no protege sus páginas. `consulta` solo ve Estadísticas | Hecho (2026-11-30; `catalogo` desde 2026-12-14); cada acción de servidor nueva también llama a `exigir` |
 | `titulo.migrado` (booleano, `false` por defecto): marca los títulos de la migración; bloquea eliminarlos hasta la fase 2 (historial de préstamos) | Hecho (2026-12-02) |
 | `titulo.carrera` para tesis y valor `MAE` Maestría en el catálogo `carrera` (Q37) | Hecho (2026-11-30) |
 | Migración fase 2: revistas, artículos, material audiovisual e historial de préstamos anonimizado (Q29, Q32, Q33) | Pendiente |
-| Cuenta inicial del personal (administrador) | Pendiente |
+| Cuenta inicial del personal (administrador) | Hecho (2026-12-14): la persona se registra en `/registro` y alguien con acceso al servidor corre `pnpm cuenta:administrador <correo>`; el cambio queda en `bitacora`. Las demás cuentas del personal, con RF-05 |
 
 ### Modelo objetivo
 

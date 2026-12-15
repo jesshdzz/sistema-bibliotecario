@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "migracion:libros": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env scripts/migracion/libros.ts",
+    "migracion:libros": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env scripts/migracion/libros.ts",
+    "cuenta:administrador": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env scripts/cuentas/administrador.ts",
     "auth:schema": "auth generate --config src/lib/auth.ts --output src/db/schema/auth.ts"
   },
   "dependencies": {
