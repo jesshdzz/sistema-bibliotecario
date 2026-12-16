@@ -27,7 +27,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | RF-15 | Historial de cambios de cada título y ejemplar | S | en curso: cada cambio queda en `bitacora` con antes y después; falta mostrarlo en la ficha |
 | RF-16 | Toma de inventario físico: escanear estantes y conciliar, con reporte de faltantes | S | pendiente |
 | RF-17 | Generar e imprimir etiquetas con el UTM como código de barras | C | pendiente |
-| RF-44 | Formulario de captura con los 22 campos de la ficha (`02-catalogo-busqueda.md`), con bibliotecario y fecha automáticos | M | hecho: formulario de `/admin/catalogo`, con `capturado_por` y fechas automáticos |
+| RF-44 | Formulario de captura con los 22 campos de la ficha (`02-catalogo-busqueda.md`), con bibliotecario y fecha automáticos | M | hecho: formulario de `/admin/catalogo`, con `capturado_por` y fechas automáticos; desde 2026-12-15, también los datos anexos (campos 23 a 32) y las filas de ejemplares según el número de libros y de copias |
 | RF-45 | Número de ficha generado por el sistema, único por título e inmutable | M | hecho: identidad generada por la base y trigger que impide cambiarla (`drizzle/0003_numero_ficha_inmutable.sql`) |
 | RF-46 | Número UTM por ejemplar: manual, único entre vigentes y editable; sugerencia, lista de libres y reutilización de los libres; informe de huecos y retirados | M | en curso: manual, único entre vigentes, editable y reutilizable (avisa si fue de una baja); faltan la sugerencia, la lista de libres y el informe de huecos y retirados |
 | RF-47 | Categorías configurables (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) con indicadores de préstamo a domicilio y de fotocopia; Consulta solo se usa en sala (se puede fotocopiar) | M | hecho (2026-12-15): se agregan, editan y desactivan en `/admin/configuracion/categorias` |
@@ -37,9 +37,9 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | hecho (2026-12-15): `src/lib/busqueda.ts`, en `/catalogo` y `/admin/catalogo`; si nada coincide, busca palabras parecidas y lo avisa |
-| RF-50 | Filtros y ordenamientos sobre los resultados | M | hecho (2026-12-15): filtros, orden y página en la URL; los criterios del personal se descartan en el servidor para los demás |
-| RF-51 | Ficha bibliográfica en el orden definido por la biblioteca (13 elementos) | M (propuesta) | hecho (2026-12-15): `/catalogo/[id]`, con los 13 elementos en orden; el UTM de cada ejemplar solo lo ve el personal (Q16) |
+| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | hecho (2026-12-15): `src/lib/busqueda.ts`, en `/catalogo` y `/admin/catalogo`; si nada coincide, busca palabras parecidas y lo avisa. Desde 2026-12-15 también encuentra por datos anexos, materias y contenido |
+| RF-50 | Filtros y ordenamientos sobre los resultados | M | hecho (2026-12-15): filtros (también por coautor, colaboradores, traductor, editor, coordinador, materia y editorial o pie de imprenta), orden ascendente o descendente y página en la URL; los criterios del personal se descartan en el servidor para los demás |
+| RF-51 | Ficha bibliográfica en el orden definido por la biblioteca (13 elementos) | M (propuesta) | hecho (2026-12-15): `/catalogo/[id]`, con los 13 elementos en orden y los datos anexos; el UTM de cada ejemplar solo lo ve el personal (Q16) |
 
 ## Circulación
 

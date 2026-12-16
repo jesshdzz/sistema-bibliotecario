@@ -3,16 +3,23 @@ import { Boton } from "@/components/ui/boton";
 import { Dato } from "@/components/ui/pagina";
 import { Mono } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { TIPOS, TIPOS_AUTOR } from "@/lib/biblioteca";
+import {
+  DATOS_ANEXOS,
+  type DatoAnexo,
+  TIPOS,
+  TIPOS_AUTOR,
+} from "@/lib/biblioteca";
 import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 
 /** Ficha para quien no puede editarla: como texto, para leer completos los valores largos, y solo los campos con dato. */
 export function FichaTitulo({
   titulo: t,
   opciones,
+  fechaCaptura,
 }: {
   titulo: NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>;
   opciones: Awaited<ReturnType<typeof opcionesCatalogo>>;
+  fechaCaptura: string;
 }) {
   const etiqueta = (
     lista: { codigo: string; etiqueta: string }[],
@@ -36,6 +43,7 @@ export function FichaTitulo({
           "Clasificación LCC",
           t.clasificacionLcc && <Mono>{t.clasificacionLcc}</Mono>,
         ],
+        ["Fecha de captura", fechaCaptura],
       ],
     ],
     [
@@ -51,6 +59,13 @@ export function FichaTitulo({
         ["Descripción física", t.descripcionFisica],
         ["Colección o serie", t.coleccionSerie],
       ],
+    ],
+    [
+      "Datos anexos",
+      Object.entries(DATOS_ANEXOS).map(([campo, etiqueta]) => [
+        etiqueta,
+        t[campo as DatoAnexo],
+      ]),
     ],
     [
       "Notas",
@@ -70,7 +85,7 @@ export function FichaTitulo({
         : [],
     ],
     [
-      "ISBN y materias",
+      "ISBN y temas",
       [
         [
           "ISBN",
@@ -82,7 +97,7 @@ export function FichaTitulo({
               </span>
             )),
         ],
-        ["Materias", t.materias.join("\n")],
+        ["Encabezamientos de materia (temas)", t.materias.join("\n")],
       ],
     ],
   ];

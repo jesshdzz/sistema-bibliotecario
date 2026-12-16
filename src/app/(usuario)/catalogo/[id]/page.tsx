@@ -7,12 +7,17 @@ import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { cita, pieDeImprenta } from "@/lib/biblioteca";
+import {
+  cita,
+  DATOS_ANEXOS,
+  type DatoAnexo,
+  pieDeImprenta,
+} from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { usuarioSesion } from "@/lib/sesion";
 
-/** Ficha bibliográfica (RF-51): los 13 elementos en el orden de la biblioteca, solo los que tienen dato. */
+/** Ficha bibliográfica (RF-51): los 13 elementos en el orden de la biblioteca y los datos anexos, solo los que tienen dato. */
 export default async function DetalleTitulo({
   params,
 }: PageProps<"/catalogo/[id]">) {
@@ -38,6 +43,12 @@ export default async function DetalleTitulo({
       "Título y mención de responsabilidad",
       [t.titulo, t.mencionResponsabilidad].filter(Boolean).join(" / "),
     ],
+    ...Object.entries(DATOS_ANEXOS).map(
+      ([campo, etiqueta]): [string, React.ReactNode] => [
+        etiqueta,
+        t[campo as DatoAnexo],
+      ],
+    ),
     ["Edición", t.edicion],
     ["Lugar, editorial y año", pieDeImprenta(t)],
     ["Descripción física", t.descripcionFisica],
@@ -101,7 +112,7 @@ export default async function DetalleTitulo({
           {/* El UTM de cada ejemplar solo lo ve el personal (Q16). */}
           {puede(usuario?.rol, "personal") && (
             <Seccion titulo="Ejemplares">
-              <Tabla columnas={["Número UTM", "Volumen / copia", "Estado"]}>
+              <Tabla columnas={["Número UTM", "Tomo / copia", "Estado"]}>
                 {vigentes.map((e) => (
                   <tr key={e.id}>
                     <td>
@@ -109,7 +120,7 @@ export default async function DetalleTitulo({
                     </td>
                     <td>
                       {[
-                        e.volumen && `Vol. ${e.volumen}`,
+                        e.volumen && `Tomo ${e.volumen}`,
                         e.copia && `Copia ${e.copia}`,
                       ]
                         .filter(Boolean)

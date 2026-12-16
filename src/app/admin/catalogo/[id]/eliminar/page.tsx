@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { BotonEnviar, FormularioAccion } from "@/components/formulario-accion";
+import { Identificadores } from "@/components/identificadores";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
@@ -41,6 +42,12 @@ export default async function EliminarTitulo({
             <p className="mt-3 text-sm">
               Ejemplares que se eliminarán: {t.ejemplares.length}
             </p>
+            <Identificadores
+              ficha={t.numeroFicha}
+              utms={t.ejemplares
+                .filter((e) => e.estado !== "baja")
+                .map((e) => e.numeroUtm)}
+            />
           </div>
         </div>
         {t.migrado && (

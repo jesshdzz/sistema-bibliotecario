@@ -3,6 +3,8 @@ import {
   cita,
   diasRetraso,
   fecha,
+  fechaHora,
+  filasEjemplares,
   leerPagina,
   normalizar,
   pieDeImprenta,
@@ -22,6 +24,7 @@ test("la fecha se muestra en la zona de México", () => {
   // 03:00 UTC del 15 es todavía el día 14 en la Ciudad de México (UTC-6).
   expect(fecha("2026-11-15T03:00:00Z")).toContain("14");
   expect(fecha()).toBe("—");
+  expect(fechaHora("2026-11-15T03:05:00Z")).toBe("14 nov 2026, 9:05 p.m.");
 });
 
 test("la cita usa solo los datos que hay y no duplica el punto", () => {
@@ -57,4 +60,20 @@ test("la página de la URL se acota", () => {
   expect(leerPagina("0")).toBe(1);
   expect(leerPagina("3")).toBe(3);
   expect(leerPagina("99999999999999999999")).toBe(10_000);
+});
+
+test("filasEjemplares: una fila por tomo y copia; el dato único queda vacío", () => {
+  expect(filasEjemplares(1, 1)).toEqual([{ volumen: "", copia: "" }]);
+  expect(filasEjemplares(1, 2)).toEqual([
+    { volumen: "", copia: "1" },
+    { volumen: "", copia: "2" },
+  ]);
+  expect(filasEjemplares(2, 2)).toEqual([
+    { volumen: "1", copia: "1" },
+    { volumen: "1", copia: "2" },
+    { volumen: "2", copia: "1" },
+    { volumen: "2", copia: "2" },
+  ]);
+  expect(filasEjemplares(0, 3)).toEqual([]);
+  expect(filasEjemplares(200, 200)).toHaveLength(200);
 });

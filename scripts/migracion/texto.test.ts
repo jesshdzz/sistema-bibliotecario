@@ -11,6 +11,7 @@ import {
   separarAnPub,
   separarIsbn,
   separarMaterias,
+  separarPersonas,
 } from "./texto.ts";
 
 describe("aOracion", () => {
@@ -229,4 +230,54 @@ describe("fichasDe", () => {
   it("rechaza líneas que no son un número de ficha", () => {
     expect(() => fichasDe("2388\n978-968-18-6997-7\n")).toThrow("línea 2");
   });
+});
+
+it.each([
+  [
+    "II. SANCHEZ-CORDERO, VICTOR. III. FIGUEROA, FERNANDA.",
+    "SANCHEZ-CORDERO, VICTOR; FIGUEROA, FERNANDA",
+  ],
+  [
+    "LOWY, P. II. GIROD, C. III. IRLANDE, J. IV. KEMPF, A. V. MARTIN, FRANCISCO, TR.",
+    "LOWY, P.; GIROD, C.; IRLANDE, J.; KEMPF, A.; MARTIN, FRANCISCO",
+  ],
+  [
+    "LUERSSEN, GEORGE V. II. PENDLETON, JOSEPH S.",
+    "LUERSSEN, GEORGE V.; PENDLETON, JOSEPH S.",
+  ],
+  ["FOMIN, S. V.", "FOMIN, S. V."],
+  [
+    "GAMBOSI, G. II. VAZQUEZ, A. III. RIOS, B. IV. KANN, V.",
+    "GAMBOSI, G.; VAZQUEZ, A.; RIOS, B.; KANN, V.",
+  ],
+  [
+    "II. MADRID, HUMBERTO. / III. SOSA, EVA. IV. MEDEROS BRU, MARIA V. V. GUERRA ONES, VALIA.",
+    "MADRID, HUMBERTO; SOSA, EVA; MEDEROS BRU, MARIA V.; GUERRA ONES, VALIA",
+  ],
+  [
+    "PLA, AMERICO. II. BUEN, NESTOR. III. D. GIGLIO, WAGNER.",
+    "PLA, AMERICO; BUEN, NESTOR; D. GIGLIO, WAGNER",
+  ],
+  ["MOMMSEN, H. II.", "MOMMSEN, H."],
+  [", ASESOR \\ , ASESOR", null],
+  [
+    "ARIAS AGUILAR, JOSE ANIBAL. ASESOR. II. HERNANDEZ PERALES, JORGE A., ASESOR.",
+    "ARIAS AGUILAR, JOSE ANIBAL; HERNANDEZ PERALES, JORGE A.",
+  ],
+  [
+    "ROSEN, KENNETH H. / FARBER, JAMES M.",
+    "ROSEN, KENNETH H.; FARBER, JAMES M.",
+  ],
+  ["BRUNO, M. \\ TELLA, G. DI", "BRUNO, M.; TELLA, G. DI"],
+  [
+    "CHAVEZ, MA. FLOR, COAUT.  GARCIA C., MA. BEATRIZ, COAUT.",
+    "CHAVEZ, MA. FLOR; GARCIA C., MA. BEATRIZ",
+  ],
+  [
+    "CALIX DE DIOS, HECTOR, RODRIGUEZ  CANTO, ADOLFO",
+    "CALIX DE DIOS, HECTOR, RODRIGUEZ CANTO, ADOLFO",
+  ],
+  [".", null],
+])("separarPersonas(%s)", (texto, esperado) => {
+  expect(separarPersonas(texto)).toBe(esperado);
 });

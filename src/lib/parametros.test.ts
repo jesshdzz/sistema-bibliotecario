@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { DATOS_ANEXOS } from "./biblioteca";
 
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 
-const { cambiosFormulario, PARAMETROS, textoHorario } = await import(
-  "./parametros"
-);
+const { CAMPOS_EXIGIBLES, cambiosFormulario, PARAMETROS, textoHorario } =
+  await import("./parametros");
 
 function formulario(campos: Record<string, string | string[]>) {
   const f = new FormData();
@@ -143,4 +143,8 @@ it.each([
   [[6], "Sábado, de 07:00 a 20:00"],
 ])("textoHorario %j", (dias, esperado) => {
   expect(textoHorario({ dias, abre: "07:00", cierra: "20:00" })).toBe(esperado);
+});
+
+it("los datos anexos se pueden exigir al capturar", () => {
+  expect(CAMPOS_EXIGIBLES).toMatchObject(DATOS_ANEXOS);
 });

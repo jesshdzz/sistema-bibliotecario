@@ -39,6 +39,14 @@ describe("leerBusqueda", () => {
     expect(leerBusqueda({ q: "a".repeat(500) }, false).q).toHaveLength(200);
   });
 
+  it("acepta ambos sentidos del orden; los del personal, solo en la búsqueda interna", () => {
+    expect(leerBusqueda({ orden: "fecha-asc" }, false).orden).toBe("fecha-asc");
+    expect(leerBusqueda({ orden: "ficha-asc" }, true).orden).toBe("ficha-asc");
+    expect(leerBusqueda({ orden: "ficha-asc" }, false)).not.toHaveProperty(
+      "orden",
+    );
+  });
+
   it("ignora un orden inventado", () => {
     expect(leerBusqueda({ orden: "; drop table" }, true)).not.toHaveProperty(
       "orden",
@@ -54,6 +62,22 @@ it("ordenEfectivo: relevancia solo si hay texto que comparar", () => {
   expect(orden({})).toBe("titulo");
   expect(orden({}, true)).toBe("ficha");
   expect(orden({ q: "redes", orden: "fecha" })).toBe("fecha");
+});
+
+it("los filtros de personas, materia y editorial son públicos y ordenan por relevancia", () => {
+  for (const c of [
+    "coautor",
+    "colaborador",
+    "traductor",
+    "editor",
+    "coordinador",
+    "materia",
+    "editorial",
+  ]) {
+    const b = leerBusqueda({ [c]: " x " }, false);
+    expect(b).toMatchObject({ [c]: "x" });
+    expect(ordenEfectivo(b)).toBe("relevancia");
+  }
 });
 
 it("rutaBusqueda conserva los filtros y cambia la página", () => {

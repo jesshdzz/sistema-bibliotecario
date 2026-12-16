@@ -21,6 +21,7 @@ import {
   separarAnPub,
   separarIsbn,
   separarMaterias,
+  separarPersonas,
 } from "./texto.ts";
 
 const TABLAS = [
@@ -139,6 +140,7 @@ interface Ficha {
 const unir = (partes: Valor[], sep: string) =>
   partes.filter(Boolean).join(sep) || null;
 const con = (v: Valor, fn: (s: string) => string) => (v ? fn(v) : null);
+const personas = (v: Valor) => con(v && separarPersonas(v), aNombre);
 
 // Desempate: `ctid` = la primera fila cargada del dump; las repetidas van al CSV de conflictos.
 const SELECT_FICHAS = `
@@ -190,6 +192,8 @@ function mapear(f: Ficha) {
   const lcc = quitarPrefijo(f.clasificacion);
   const carrera = categoria === "Tesis" ? carreraDe(f.cve_car) : null;
   const anPub = f.an_pub ? separarAnPub(f.an_pub) : null;
+  // 16 tesis traen a sus asesores en el campo de coautor («GUZMAN RAMIREZ, ENRIQUE, ASESOR»).
+  const coautorEsAsesor = /\bASESOR\b/i.test(f.coautor ?? "");
 
   return {
     categoria,
@@ -228,13 +232,7 @@ function mapear(f: Ficha) {
         "\n",
       ),
       con(f.notas_contenido, aOracion),
-      unir(
-        [
-          con(f.notas_tesis, aOracion),
-          con(f.asesor, (s) => `Asesor: ${aNombre(s)}`),
-        ],
-        "\n",
-      ),
+      con(f.notas_tesis, aOracion),
       categoria === "Tesis",
       carrera,
       lcc,
@@ -242,6 +240,23 @@ function mapear(f: Ficha) {
       f.fecha,
       f.fecha,
       true,
+      coautorEsAsesor ? null : personas(f.coautor),
+      personas(f.traductor),
+      personas(f.editor),
+      // El «compositor» heredado es compilador: sus datos dicen «COMP.».
+      unir(
+        [...new Set([personas(f.compilador), personas(f.compositor)])],
+        "; ",
+      ),
+      personas(f.coordinador),
+      unir(
+        [personas(f.asesor), coautorEsAsesor ? personas(f.coautor) : null],
+        "; ",
+      ),
+      personas(f.ilustrador),
+      personas(f.prologo),
+      personas(f.prefacio),
+      personas(f.introduccion),
     ],
   };
 }
@@ -271,6 +286,16 @@ const COLUMNAS_TITULO: Columna[] = [
   ["creado_en", FECHA],
   ["actualizado_en", FECHA],
   "migrado",
+  "coautor",
+  "traductor",
+  "editor",
+  "compilador",
+  "coordinador",
+  "asesor",
+  "ilustrador",
+  "prologo",
+  "prefacio",
+  "introduccion",
 ];
 
 async function transformar(

@@ -23,7 +23,7 @@ export default async function EditarEjemplar({
     <>
       <Encabezado
         titulo={`Ejemplar ${ejemplar.numeroUtm}`}
-        descripcion={titulo.titulo}
+        descripcion={`Ficha ${titulo.numeroFicha} · ${titulo.titulo}`}
         accion={
           <Boton href={`/admin/catalogo/${titulo.id}`} variante="texto">
             Volver

@@ -13,7 +13,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
-import { union } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, union } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { leerPagina, uno } from "./biblioteca";
@@ -25,6 +25,13 @@ const PUBLICOS = [
   "q",
   "titulo",
   "autor",
+  "coautor",
+  "colaborador",
+  "traductor",
+  "editor",
+  "coordinador",
+  "materia",
+  "editorial",
   "lcc",
   "isbn",
   "utm",
@@ -47,15 +54,22 @@ const INTERNOS = [
 
 export const ORDENES = {
   relevancia: "Relevancia",
-  titulo: "Título",
-  autor: "Autor",
+  titulo: "Título (A–Z)",
+  "titulo-desc": "Título (Z–A)",
+  autor: "Autor (A–Z)",
+  "autor-desc": "Autor (Z–A)",
   fecha: "Publicación más reciente",
-  clasificacion: "Clasificación",
+  "fecha-asc": "Publicación más antigua",
+  clasificacion: "Clasificación (A–Z)",
+  "clasificacion-desc": "Clasificación (Z–A)",
   disponibles: "Disponibles primero",
+  "disponibles-asc": "No disponibles primero",
 };
 export const ORDENES_INTERNOS = {
-  ficha: "Número de ficha",
+  ficha: "Ficha (mayor a menor)",
+  "ficha-asc": "Ficha (menor a mayor)",
   captura: "Captura más reciente",
+  "captura-asc": "Captura más antigua",
 };
 type Orden = keyof typeof ORDENES | keyof typeof ORDENES_INTERNOS;
 
@@ -91,7 +105,20 @@ export const hayFiltros = (b: Busqueda) =>
   Object.keys(criterios(b)).some((c) => c !== "orden");
 
 const textoBuscado = (b: Busqueda) =>
-  [b.q, b.titulo, b.autor].filter(Boolean).join(" ");
+  [
+    b.q,
+    b.titulo,
+    b.autor,
+    b.coautor,
+    b.colaborador,
+    b.traductor,
+    b.editor,
+    b.coordinador,
+    b.materia,
+    b.editorial,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 export function ordenEfectivo(b: Busqueda): Orden {
   const orden = (b.orden ?? "relevancia") as Orden;
@@ -105,12 +132,39 @@ export const palabras = (texto: string) =>
 
 // ---------- Consulta (BD) ----------
 
-const { titulo, tituloIsbn, ejemplar, categoria, user } = schema;
+const {
+  titulo,
+  tituloBusqueda,
+  tituloIsbn,
+  tituloMateria,
+  ejemplar,
+  categoria,
+  user,
+} = schema;
 
-// La misma expresión que los índices titulo_busqueda_*; si cambia aquí, cambia allá.
+// Para la relevancia: lo que coincide en título, autor o mención sale antes que lo demás.
 const DOCUMENTO = sql`busqueda_titulo(${titulo.titulo}, ${titulo.autorPrincipal}, ${titulo.mencionResponsabilidad})`;
 const TITULO = sql`normalizar(${titulo.titulo})`;
-const AUTOR = sql`normalizar(coalesce(${titulo.autorPrincipal}, '') || ' ' || coalesce(${titulo.mencionResponsabilidad}, ''))`;
+const juntos = (...columnas: AnyPgColumn[]) =>
+  sql`normalizar(concat_ws(' ', ${sql.join(columnas, sql`, `)}))`;
+const AUTOR = juntos(
+  titulo.autorPrincipal,
+  titulo.mencionResponsabilidad,
+  titulo.coautor,
+);
+const COLABORADOR = juntos(
+  titulo.compilador,
+  titulo.asesor,
+  titulo.ilustrador,
+  titulo.prologo,
+  titulo.prefacio,
+  titulo.introduccion,
+);
+const EDITORIAL = juntos(
+  titulo.editorial,
+  titulo.lugarPublicacion,
+  titulo.pieImprenta,
+);
 const ANIO = sql`substring(${titulo.fechaPublicacion} from '[0-9]{4}')::int`;
 const CAPTURA = sql`(${titulo.creadoEn} at time zone 'America/Mexico_City')::date`;
 
@@ -138,6 +192,17 @@ function coincide(texto: string, campo: SQL, aproximada: boolean): SQL {
     : sql`(to_tsvector('spanish', ${campo}) @@ plainto_tsquery('spanish', normalizar(${texto})) or ${todas})`;
 }
 
+/** Títulos con todas las palabras en cualquiera de sus campos de búsqueda; usa los índices de titulo_busqueda. */
+const enTexto = (t: string, aproximada: boolean) =>
+  db
+    .select({ id: tituloBusqueda.tituloId })
+    .from(tituloBusqueda)
+    .where(coincide(t, sql`${tituloBusqueda.texto}`, aproximada));
+
+// Arreglo y no IN: PostgreSQL lo resuelve primero y revisa el campo solo en esos títulos, no en todo el acervo.
+const candidatos = (t: string, aproximada: boolean) =>
+  sql`${titulo.id} = any(array${enTexto(t, aproximada)})`;
+
 const porIsbn = (t: string) =>
   db
     .select({ id: tituloIsbn.tituloId })
@@ -157,6 +222,23 @@ const porLcc = (t: string) =>
     like(titulo.clasificacionLccOrden, prefijo(ordenLcc(t).trimEnd())),
   );
 
+/** Todas las palabras en un mismo encabezamiento. */
+const porMateria = (t: string, aproximada: boolean) =>
+  and(
+    candidatos(t, aproximada),
+    exists(
+      db
+        .select({ x: sql`1` })
+        .from(tituloMateria)
+        .where(
+          and(
+            eq(tituloMateria.tituloId, titulo.id),
+            coincide(t, sql`normalizar(${tituloMateria.materia})`, aproximada),
+          ),
+        ),
+    ),
+  );
+
 const porFicha = (t: string) =>
   /^\d{1,9}$/.test(t) ? eq(titulo.numeroFicha, Number(t)) : sql`false`;
 
@@ -167,7 +249,7 @@ function general(q: string, b: Busqueda, aproximada: boolean) {
   return inArray(
     titulo.id,
     union(
-      titulos(coincide(q, DOCUMENTO, aproximada)),
+      enTexto(q, aproximada),
       porIsbn(q),
       porUtm(q),
       titulos(lccParsea(q) ? porLcc(q) : sql`false`),
@@ -183,15 +265,20 @@ const DISPONIBLES = copias(sql`${ejemplar.estado} = 'disponible'`);
 function condiciones(b: Busqueda, aproximada: boolean) {
   const campo = (texto: string | undefined, expresion: SQL) =>
     texto &&
-    and(
-      coincide(texto, DOCUMENTO, aproximada), // usa el índice
-      coincide(texto, expresion, aproximada),
-    );
+    and(candidatos(texto, aproximada), coincide(texto, expresion, aproximada));
   return and(
     ...[
       b.q && general(b.q, b, aproximada),
       campo(b.titulo, TITULO),
       campo(b.autor, AUTOR),
+      campo(b.coautor, juntos(titulo.coautor)),
+      campo(b.colaborador, COLABORADOR),
+      campo(b.traductor, juntos(titulo.traductor)),
+      campo(b.editor, juntos(titulo.editor)),
+      campo(b.coordinador, juntos(titulo.coordinador)),
+      b.materia && porMateria(b.materia, aproximada),
+      // El texto de búsqueda no incluye estos campos: sin índice.
+      b.editorial && coincide(b.editorial, EDITORIAL, aproximada),
       b.lcc && porLcc(b.lcc),
       b.isbn && inArray(titulo.id, porIsbn(b.isbn)),
       b.utm && inArray(titulo.id, porUtm(b.utm)),
@@ -225,23 +312,39 @@ function condiciones(b: Busqueda, aproximada: boolean) {
   );
 }
 
-function ordenar(b: Busqueda): SQL[] {
+function ordenar(b: Busqueda, aproximada: boolean): SQL[] {
   const porTitulo = asc(titulo.titulo);
   const orden: Record<Orden, SQL[]> = {
     relevancia: [
+      ...(b.q
+        ? [
+            sql`case when ${coincide(b.q, DOCUMENTO, aproximada)} then 0 else 1 end`,
+          ]
+        : []),
       sql`word_similarity(normalizar(${textoBuscado(b)}), ${DOCUMENTO}) desc`,
       porTitulo,
     ],
     titulo: [porTitulo],
+    "titulo-desc": [desc(titulo.titulo)],
+    // Sin dato, al final en ambos sentidos.
     autor: [sql`${titulo.autorPrincipal} asc nulls last`, porTitulo],
+    "autor-desc": [sql`${titulo.autorPrincipal} desc nulls last`, porTitulo],
     fecha: [sql`${ANIO} desc nulls last`, porTitulo],
+    "fecha-asc": [sql`${ANIO} asc nulls last`, porTitulo],
     // "C": el orden del idioma ignora los espacios y puntos de la clave.
     clasificacion: [
       sql`${titulo.clasificacionLccOrden} collate "C" asc nulls last`,
     ],
+    "clasificacion-desc": [
+      sql`${titulo.clasificacionLccOrden} collate "C" desc nulls last`,
+    ],
     disponibles: [sql`${DISPONIBLES} > 0 desc`, porTitulo],
+    "disponibles-asc": [sql`${DISPONIBLES} > 0 asc`, porTitulo],
     ficha: [desc(titulo.numeroFicha)],
+    "ficha-asc": [asc(titulo.numeroFicha)],
     captura: [desc(titulo.creadoEn)],
+    // Lo migrado comparte la fecha de captura: la ficha decide.
+    "captura-asc": [asc(titulo.creadoEn), asc(titulo.numeroFicha)],
   };
   // La ficha es única: desempata para que ningún título se repita o falte entre páginas.
   return [...orden[ordenEfectivo(b)], desc(titulo.numeroFicha)];
@@ -265,11 +368,15 @@ export async function buscarTitulos(b: Busqueda, porPagina = 50) {
         migrado: titulo.migrado,
         disponibles: DISPONIBLES,
         ejemplares: copias(sql`${ejemplar.estado} <> 'baja'`),
+        // Solo para las pantallas del personal (Q16).
+        utms: sql<
+          string[]
+        >`array(select ${ejemplar.numeroUtm} from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${ejemplar.estado} <> 'baja' order by ${ejemplar.creadoEn}, length(${ejemplar.numeroUtm}), ${ejemplar.numeroUtm})`,
       })
       .from(titulo)
       .innerJoin(categoria, eq(titulo.categoriaId, categoria.id))
       .where(donde)
-      .orderBy(...ordenar(b))
+      .orderBy(...ordenar(b, aproximada))
       .limit(porPagina)
       .offset((b.pagina - 1) * porPagina);
     const [{ total }] = await lector

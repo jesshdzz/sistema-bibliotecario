@@ -61,7 +61,7 @@ function CamposEjemplar({
           className="w-44"
         />
       </CampoAccion>
-      <CampoAccion nombre="volumen" etiqueta="Volumen">
+      <CampoAccion nombre="volumen" etiqueta="Tomo o volumen">
         <Entrada
           name="volumen"
           defaultValue={ejemplar?.volumen ?? ""}
@@ -116,6 +116,7 @@ export function EdicionEjemplar({
   return (
     <FormularioAccion
       accion={actualizarEjemplar}
+      avisarSinGuardar
       textoConfirmar="Guardar de todos modos"
       className="flex flex-col gap-3"
     >
