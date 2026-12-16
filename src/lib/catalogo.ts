@@ -234,8 +234,24 @@ async function bloqueosEjemplares(
   lista: EjemplarDatos[],
   prefijo: (i: number) => string,
   errores: Errores,
-  antes?: { obtencion: string | null },
+  antes?: { id: string; obtencion: string | null },
 ) {
+  const vigentes = await tx
+    .select({ utm: ejemplar.numeroUtm })
+    .from(ejemplar)
+    .where(
+      and(
+        inArray(
+          ejemplar.numeroUtm,
+          lista.map((e) => e.numeroUtm),
+        ),
+        ne(ejemplar.estado, "baja"),
+        antes && ne(ejemplar.id, antes.id),
+      ),
+    );
+  for (const [i, e] of lista.entries())
+    if (vigentes.some((v) => v.utm === e.numeroUtm))
+      errores[`${prefijo(i)}numeroUtm`] = MSG_UTM;
   for (const [i, e] of lista.entries())
     if (
       e.obtencion &&

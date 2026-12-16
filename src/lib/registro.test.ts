@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { datosRegistro } from "./registro";
+import { datosRegistro, NOMBRE_MAX, nombreRegistro } from "./registro";
 
 const dominios = {
   alumno: ["gs.utm.mx"],
@@ -131,4 +131,14 @@ test("el error dice en qué campo está", () => {
   expect(
     datosRegistro({ ...alumno, email: "a@gmail.com" }, ctx),
   ).toHaveProperty("campo", "email");
+});
+
+test("nombre: recorta y exige de 1 a 120 caracteres, con alguna letra", () => {
+  expect(nombreRegistro("  Ana López ")).toEqual({ nombre: "Ana López" });
+  expect(nombreRegistro("x".repeat(NOMBRE_MAX))).toHaveProperty("nombre");
+  expect(nombreRegistro("x".repeat(NOMBRE_MAX + 1))).toHaveProperty("error");
+  for (const vacio of ["", "   ", "\u200b", undefined])
+    expect(nombreRegistro(vacio)).toEqual({
+      error: "El nombre es obligatorio.",
+    });
 });

@@ -3,6 +3,17 @@ import { z } from "zod";
 const texto = (mensaje: string) =>
   z.string({ error: mensaje }).trim().min(1, mensaje);
 
+export const NOMBRE_MAX = 120;
+
+const nombreSchema = texto("El nombre es obligatorio.")
+  .max(NOMBRE_MAX, `El nombre admite hasta ${NOMBRE_MAX} caracteres.`)
+  .regex(/\p{L}/u, "El nombre es obligatorio.");
+
+export function nombreRegistro(nombre: unknown) {
+  const r = nombreSchema.safeParse(nombre);
+  return r.success ? { nombre: r.data } : { error: r.error.issues[0].message };
+}
+
 const registroSchema = z.discriminatedUnion("tipoSolicitado", [
   z.object({
     tipoSolicitado: z.literal("alumno"),
