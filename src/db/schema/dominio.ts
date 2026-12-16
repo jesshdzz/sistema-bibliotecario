@@ -108,6 +108,16 @@ export const titulo = pgTable(
     notasContenido: text("notas_contenido"),
     notasTesis: text("notas_tesis"),
     contenido: text("contenido"),
+    coautor: text("coautor"),
+    traductor: text("traductor"),
+    editor: text("editor"),
+    compilador: text("compilador"),
+    coordinador: text("coordinador"),
+    asesor: text("asesor"),
+    ilustrador: text("ilustrador"),
+    prologo: text("prologo"),
+    prefacio: text("prefacio"),
+    introduccion: text("introduccion"),
     esTesis: boolean("es_tesis").notNull().default(false),
     carrera: text("carrera"),
     clasificacionLcc: text("clasificacion_lcc"),
@@ -127,14 +137,27 @@ export const titulo = pgTable(
     index("titulo_titulo_idx").on(t.titulo),
     index("titulo_categoria_idx").on(t.categoriaId),
     index("titulo_lcc_orden_idx").on(t.clasificacionLccOrden),
-    // Búsqueda (src/lib/busqueda.ts); las funciones se crean en drizzle/0011_busqueda.sql.
-    index("titulo_busqueda_trgm_idx").using(
+  ],
+);
+
+// Texto de búsqueda de cada título (src/lib/busqueda.ts). Lo escriben los disparadores de
+// drizzle/0014_texto_busqueda.sql: un campo nuevo que deba encontrarse se agrega allá.
+export const tituloBusqueda = pgTable(
+  "titulo_busqueda",
+  {
+    tituloId: uuid("titulo_id")
+      .primaryKey()
+      .references(() => titulo.id, { onDelete: "cascade" }),
+    texto: text("texto").notNull(),
+  },
+  (t) => [
+    index("titulo_busqueda_texto_trgm_idx").using(
       "gin",
-      sql`busqueda_titulo(${t.titulo}, ${t.autorPrincipal}, ${t.mencionResponsabilidad}) gin_trgm_ops`,
+      sql`${t.texto} gin_trgm_ops`,
     ),
-    index("titulo_busqueda_fts_idx").using(
+    index("titulo_busqueda_texto_fts_idx").using(
       "gin",
-      sql`to_tsvector('spanish', busqueda_titulo(${t.titulo}, ${t.autorPrincipal}, ${t.mencionResponsabilidad}))`,
+      sql`to_tsvector('spanish', ${t.texto})`,
     ),
   ],
 );

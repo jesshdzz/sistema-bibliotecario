@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
 import { isbnValido } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
@@ -69,6 +70,7 @@ const TEXTOS = [
   "notasContenido",
   "contenido",
   "clasificacionLcc",
+  ...(Object.keys(DATOS_ANEXOS) as DatoAnexo[]),
 ] as const;
 
 // `datos` solo es utilizable si `errores` viene vacío.

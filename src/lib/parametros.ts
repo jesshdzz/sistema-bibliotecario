@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
+import { DATOS_ANEXOS } from "./biblioteca";
 
 // ---------- Registro único de claves (spec 04, sección 2) ----------
 
@@ -45,11 +46,12 @@ export const CAMPOS_EXIGIBLES = {
   pieImprenta: "Pie de imprenta",
   descripcionFisica: "Descripción física",
   coleccionSerie: "Colección o serie",
+  ...DATOS_ANEXOS,
   notasGenerales: "Notas generales",
   notasContenido: "Notas de contenido",
   contenido: "Contenido (índice)",
   isbns: "ISBN",
-  materias: "Materias",
+  materias: "Encabezamientos de materia (temas)",
 };
 const FIJOS = ["titulo", "categoriaId"];
 

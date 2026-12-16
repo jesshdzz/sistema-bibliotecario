@@ -116,6 +116,46 @@ export function separarMaterias(temas: string): string[] {
   return [...new Set(materias)];
 }
 
+const ROMANOS = "I II III IV V VI VII VIII IX X XI XII XIII XIV XV".split(" ");
+
+/**
+ * `II. A, B. III. C, D.` → `A, B; C, D`. Un romano solo separa si continúa la numeración: «FOMIN, S. V.» es una inicial.
+ * Los nombres separados solo por comas quedan juntos: no se sabe dónde termina cada uno.
+ */
+export function separarPersonas(texto: string): string | null {
+  let ultimo = 0;
+  return (
+    texto
+      .replace(
+        /,\s*(?:COAUT|COLAB|COMP|COORD|ED|TR|IL|PROL)\.|[\s,]*\bASESOR\b\.?/gi,
+        ";",
+      )
+      // Una sola letra también puede ser inicial: no separa al final («KANN, V.») ni repetida («MARIA V. V. GUERRA»).
+      .replace(
+        /(?<=^|[\s.,;)])(?:[IVX]{2,}(?=\.)|([IVX])(?=\.\s*\p{L})(?!\.\s*\1\.))/gu,
+        (romano, _letra, i) => {
+          const n = ROMANOS.indexOf(romano) + 1;
+          const sigue = ultimo
+            ? n === ultimo + 1
+            : i === 0 || romano.length > 1;
+          if (!n || !sigue) return romano;
+          ultimo = n;
+          return ";";
+        },
+      )
+      .split(/[;/\\]/)
+      .map((p) =>
+        p
+          .replace(/\s+/g, " ")
+          .replace(/^[\s.,]+|[\s,]+$/g, "")
+          // El punto final se queda en las iniciales («JOSEPH S.»)
+          .replace(/(?<=\p{L}{3}|\))\.+$/u, ""),
+      )
+      .filter(Boolean)
+      .join("; ") || null
+  );
+}
+
 const ISBN =
   /(?<![\dX])(?:97[89][- ]?)?\d{1,5}[- ]?\d{1,7}[- ]?\d{1,7}[- ]?[\dX](?![\dX])/g;
 

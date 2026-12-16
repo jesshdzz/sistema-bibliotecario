@@ -23,6 +23,31 @@ export const TIPOS_AUTOR = {
   congreso: "Congreso",
 };
 
+/** Columnas de `titulo` con las demás personas que participaron en la obra, en el orden del formulario. */
+export const DATOS_ANEXOS = {
+  coautor: "Coautor",
+  traductor: "Traductor",
+  editor: "Editor",
+  compilador: "Compilador",
+  coordinador: "Coordinador",
+  asesor: "Asesor",
+  ilustrador: "Ilustrador",
+  prologo: "Prólogo",
+  prefacio: "Prefacio",
+  introduccion: "Introducción",
+} as const;
+export type DatoAnexo = keyof typeof DATOS_ANEXOS;
+
+// shortcut: hasta 200 ejemplares por alta (el título con más tiene 110); subirlo si hace falta.
+export const MAX_EJEMPLARES = 200;
+
+/** Filas del alta: una por tomo y copia. Si solo hay un tomo o una copia, ese dato queda vacío. */
+export const filasEjemplares = (libros: number, copias: number) =>
+  Array.from({ length: Math.min(libros * copias, MAX_EJEMPLARES) }, (_, i) => ({
+    volumen: libros > 1 ? String(Math.floor(i / copias) + 1) : "",
+    copia: copias > 1 ? String((i % copias) + 1) : "",
+  }));
+
 export const ROLES: Record<Rol, string> = {
   usuario: "Usuario",
   bibliotecario: "Bibliotecario",
