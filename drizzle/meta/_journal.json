@@ -92,6 +92,20 @@
       "when": 1797305103603,
       "tag": "0012_indices_busqueda",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797360811855,
+      "tag": "0013_true_mystique",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797360812181,
+      "tag": "0014_texto_busqueda",
+      "breakpoints": true
     }
   ]
 }
