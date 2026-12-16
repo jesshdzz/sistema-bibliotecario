@@ -119,12 +119,16 @@ export function FormularioTitulo({
   const [libros, setLibros] = useState(1);
   const [copias, setCopias] = useState(1);
 
+  // Vacía si el título ya era tesis: al desmarcarla hay que elegir otra categoría.
+  const categoriaPrevia = useRef("");
   const alMarcarTesis = (marcada: boolean) => {
     setEsTesis(marcada);
-    const tesis = opciones.categorias.find(
-      (c) => c.activa && c.nombre === "Tesis",
-    );
-    if (marcada && tesis) setCategoriaId(tesis.id);
+    const tesis = opciones.categorias.find((c) => c.nombre === "Tesis");
+    if (marcada && tesis?.activa) {
+      if (categoriaId !== tesis.id) categoriaPrevia.current = categoriaId;
+      setCategoriaId(tesis.id);
+    } else if (!marcada && categoriaId === tesis?.id)
+      setCategoriaId(categoriaPrevia.current);
   };
 
   return (

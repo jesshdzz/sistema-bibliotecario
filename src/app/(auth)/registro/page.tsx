@@ -6,6 +6,7 @@ import { Campo, Entrada } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
+import { NOMBRE_MAX } from "@/lib/registro";
 
 export default async function Registro() {
   await connection();
@@ -23,7 +24,13 @@ export default async function Registro() {
       </div>
       <FormularioAuth modo="registro" boton="Crear cuenta">
         <Campo etiqueta="Nombre completo">
-          <Entrada type="text" name="name" required autoComplete="name" />
+          <Entrada
+            type="text"
+            name="name"
+            required
+            maxLength={NOMBRE_MAX}
+            autoComplete="name"
+          />
         </Campo>
 
         <CamposRegistro dominios={dominios} carreras={await getCarreras()} />

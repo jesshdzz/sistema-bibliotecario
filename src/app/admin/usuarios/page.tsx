@@ -104,7 +104,7 @@ export default async function Usuarios({
           >
             {filas.map((u) => (
               <tr key={u.id}>
-                <td className="min-w-48">
+                <td className="min-w-48 wrap-anywhere">
                   <Link
                     href={`/admin/usuarios/${u.id}`}
                     className="link link-hover font-medium"
