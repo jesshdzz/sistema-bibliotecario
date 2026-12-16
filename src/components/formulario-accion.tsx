@@ -14,6 +14,7 @@ import type { EstadoAccion } from "@/app/admin/catalogo/acciones";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { Modal } from "@/components/ui/modal";
 
 const Contexto = createContext<{
   errores: Record<string, string>;
@@ -22,6 +23,96 @@ const Contexto = createContext<{
 
 export const useEstadoFormulario = () => useContext(Contexto);
 
+// TypeScript 5 aún no trae los tipos de la Navigation API.
+type Navegacion = EventTarget & { traverseTo(clave: string): void };
+type EventoNavegar = Event & {
+  navigationType: string;
+  destination: { key: string };
+};
+
+/** Va dentro de un formulario: pide confirmar la salida si ya no tiene lo mismo que al abrirse. */
+function AvisoSinGuardar() {
+  const modal = useRef<HTMLDialogElement>(null);
+  const salir = useRef(() => {});
+
+  useEffect(() => {
+    const form = modal.current?.closest("form");
+    if (!form) return;
+    const valores = () => JSON.stringify([...new FormData(form)]);
+    const iniciales = valores();
+    let confirmada = false;
+    const hayCambios = () => !confirmada && valores() !== iniciales;
+    // El modal no detiene la salida como lo haría confirm(): se cancela y, si se confirma, se repite.
+    const preguntar = (repetir: () => void) => {
+      salir.current = () => {
+        confirmada = true;
+        repetir();
+      };
+      modal.current?.showModal();
+    };
+
+    // Cerrar, recargar o ir a otro sitio: ahí el navegador solo permite su propio aviso.
+    const alDescargar = (e: BeforeUnloadEvent) => {
+      if (hayCambios()) e.preventDefault();
+    };
+    // En fase de captura, antes que Link: así cubre todos los enlaces de la página sin envolver cada uno.
+    const alHacerClic = (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const salida = (e.target as Element).closest<HTMLElement>(
+        "a[href], [data-salida]",
+      );
+      if (!salida || !hayCambios()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      preguntar(() => salida.click());
+    };
+    // Atrás y adelante: Next no permite cancelarlos, la Navigation API sí.
+    // shortcut: los navegadores sin Navigation API retroceden sin aviso, revisar si la biblioteca usa alguno.
+    const { navigation } = window as { navigation?: Navegacion };
+    const alRetroceder = (e: Event) => {
+      const { navigationType, destination } = e as EventoNavegar;
+      if (navigationType !== "traverse" || !e.cancelable || !hayCambios())
+        return;
+      e.preventDefault();
+      preguntar(() => navigation?.traverseTo(destination.key));
+    };
+
+    window.addEventListener("beforeunload", alDescargar);
+    document.addEventListener("click", alHacerClic, true);
+    navigation?.addEventListener("navigate", alRetroceder);
+    return () => {
+      window.removeEventListener("beforeunload", alDescargar);
+      document.removeEventListener("click", alHacerClic, true);
+      navigation?.removeEventListener("navigate", alRetroceder);
+    };
+  }, []);
+
+  return (
+    <Modal
+      ref={modal}
+      titulo="Cambios sin guardar"
+      acciones={
+        <>
+          <Boton variante="texto" onClick={() => modal.current?.close()}>
+            Seguir editando
+          </Boton>
+          <Boton
+            color="error"
+            onClick={() => {
+              modal.current?.close();
+              salir.current();
+            }}
+          >
+            Salir sin guardar
+          </Boton>
+        </>
+      }
+    >
+      Tienes cambios sin guardar. Si sales, se perderán.
+    </Modal>
+  );
+}
+
 /** Envía con `onSubmit` y no con `action` para que React no vacíe los campos cuando hay errores. */
 export function FormularioAccion({
   accion,
@@ -29,12 +120,15 @@ export function FormularioAccion({
   className,
   children,
   textoConfirmar = "Guardar de todos modos",
+  avisarSinGuardar = false,
 }: {
   accion: (estado: EstadoAccion, datos: FormData) => Promise<EstadoAccion>;
   id?: string;
   className?: string;
   children: React.ReactNode;
   textoConfirmar?: string;
+  /** Pide confirmar antes de salir de la página con cambios sin guardar. */
+  avisarSinGuardar?: boolean;
 }) {
   const [estado, enviar, pending] = useActionState(accion, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -103,6 +197,7 @@ export function FormularioAccion({
             )}
           </div>
         )}
+        {avisarSinGuardar && <AvisoSinGuardar />}
       </form>
     </Contexto>
   );

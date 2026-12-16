@@ -13,11 +13,17 @@ export function BotonCerrarSesion({ className }: { className?: string }) {
     router.refresh();
   }
   return className ? (
-    <button type="button" className={className} onClick={salir}>
+    <button type="button" data-salida className={className} onClick={salir}>
       Cerrar sesión
     </button>
   ) : (
-    <Boton variante="contorno" color="neutral" tamano="sm" onClick={salir}>
+    <Boton
+      data-salida
+      variante="contorno"
+      color="neutral"
+      tamano="sm"
+      onClick={salir}
+    >
       Cerrar sesión
     </Boton>
   );
