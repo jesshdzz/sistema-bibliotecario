@@ -59,7 +59,7 @@ export default async function Inicio() {
                 name="q"
                 tamano="lg"
                 aria-label="Buscar en el catálogo"
-                placeholder="Título, autor, ISBN o signatura"
+                placeholder="Título, autor, tema, ISBN o signatura"
                 className="w-full min-w-0 sm:flex-1"
               />
               <Boton type="submit" color="secondary" tamano="lg">

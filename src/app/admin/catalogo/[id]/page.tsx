@@ -76,7 +76,7 @@ export default async function EditarTitulo({
       {titulo && (
         <Seccion titulo="Ejemplares">
           <Tabla
-            columnas={["Número UTM", "Volumen / copia", "Estado", "Acciones"]}
+            columnas={["Número UTM", "Tomo / copia", "Estado", "Acciones"]}
           >
             {titulo.ejemplares.map((e) => (
               <tr key={e.id}>
@@ -85,7 +85,7 @@ export default async function EditarTitulo({
                 </td>
                 <td>
                   {[
-                    e.volumen && `Vol. ${e.volumen}`,
+                    e.volumen && `Tomo ${e.volumen}`,
                     e.copia && `Copia ${e.copia}`,
                   ]
                     .filter(Boolean)

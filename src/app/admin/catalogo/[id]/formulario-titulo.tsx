@@ -10,8 +10,21 @@ import {
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { Boton } from "@/components/ui/boton";
-import { AreaTexto, Entrada, Opcion, Selector } from "@/components/ui/campo";
-import { TIPOS, TIPOS_AUTOR } from "@/lib/biblioteca";
+import {
+  AreaTexto,
+  Campo,
+  Entrada,
+  Opcion,
+  Selector,
+} from "@/components/ui/campo";
+import {
+  DATOS_ANEXOS,
+  type DatoAnexo,
+  filasEjemplares,
+  MAX_EJEMPLARES,
+  TIPOS,
+  TIPOS_AUTOR,
+} from "@/lib/biblioteca";
 import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { actualizarTitulo, crearTitulo } from "../acciones";
 
@@ -46,6 +59,46 @@ const Quitar = ({ onClick }: { onClick: () => void }) => (
   </Boton>
 );
 
+/**
+ * Subir el número agrega filas al momento. Bajarlo quita las últimas, así que espera a salir del campo o a Enter:
+ * al escribir «12» sobre «3», el «1» intermedio borraría filas ya capturadas.
+ */
+function Cantidad({
+  etiqueta,
+  min,
+  valor,
+  alCambiar,
+}: {
+  etiqueta: string;
+  min: number;
+  valor: number;
+  alCambiar: (n: number) => void;
+}) {
+  const aplicar = (n: number) => {
+    if (Number.isInteger(n) && n >= min && n <= MAX_EJEMPLARES) alCambiar(n);
+  };
+  return (
+    <Campo etiqueta={etiqueta}>
+      <Entrada
+        type="number"
+        required
+        min={min}
+        max={MAX_EJEMPLARES}
+        defaultValue={valor}
+        onChange={(e) => {
+          if (e.target.valueAsNumber > valor) aplicar(e.target.valueAsNumber);
+        }}
+        onBlur={(e) => aplicar(e.target.valueAsNumber)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          aplicar(e.currentTarget.valueAsNumber);
+        }}
+      />
+    </Campo>
+  );
+}
+
 export function FormularioTitulo({
   inicial,
   opciones,
@@ -60,9 +113,8 @@ export function FormularioTitulo({
   const [categoriaId, setCategoriaId] = useState(t?.categoriaId ?? "");
   const isbns = useFilas(t?.isbns ?? []);
   const materias = useFilas(t?.materias ?? []);
-  const ejemplares = useFilas(
-    nuevo ? [{ numeroUtm: "", volumen: "", copia: "", obtencion: "" }] : [],
-  );
+  const [libros, setLibros] = useState(1);
+  const [copias, setCopias] = useState(1);
 
   const alMarcarTesis = (marcada: boolean) => {
     setEsTesis(marcada);
@@ -220,6 +272,21 @@ export function FormularioTitulo({
             </CampoAccion>
           </div>
 
+          <h3 className="mt-6 text-lg font-semibold">Datos anexos</h3>
+          <p className="text-sm text-base-content/70">
+            Si son varias personas, sepáralas con punto y coma.
+          </p>
+          <div className="grid gap-x-4 sm:grid-cols-2">
+            {Object.entries(DATOS_ANEXOS).map(([campo, etiqueta]) => (
+              <CampoAccion key={campo} nombre={campo} etiqueta={etiqueta}>
+                <Entrada
+                  name={campo}
+                  defaultValue={t?.[campo as DatoAnexo] ?? ""}
+                />
+              </CampoAccion>
+            ))}
+          </div>
+
           <h3 className="mt-6 text-lg font-semibold">Notas</h3>
           <div className="grid gap-x-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
@@ -284,7 +351,7 @@ export function FormularioTitulo({
             )}
           </div>
 
-          <h3 className="mt-6 text-lg font-semibold">ISBN y materias</h3>
+          <h3 className="mt-6 text-lg font-semibold">ISBN y temas</h3>
           <ErrorCampo nombre="isbns" />
           {isbns.filas.map(({ key, valor }, i) => (
             <div key={key} className="flex flex-wrap items-start gap-x-4">
@@ -314,7 +381,10 @@ export function FormularioTitulo({
           {materias.filas.map(({ key, valor }, i) => (
             <div key={key} className="flex flex-wrap items-start gap-x-4">
               <div className="min-w-48 flex-1">
-                <CampoAccion nombre={`materias.${i}`} etiqueta="Materia">
+                <CampoAccion
+                  nombre={`materias.${i}`}
+                  etiqueta="Encabezamiento de materia (tema)"
+                >
                   <Entrada name="materia" defaultValue={valor} />
                 </CampoAccion>
               </div>
@@ -326,34 +396,56 @@ export function FormularioTitulo({
             tamano="sm"
             onClick={() => materias.agregar("")}
           >
-            Agregar materia
+            Agregar tema
           </Boton>
 
           {nuevo && (
             <>
               <h3 className="mt-6 text-lg font-semibold">Ejemplares</h3>
               <ErrorCampo nombre="ejemplares" />
-              {ejemplares.filas.map(({ key, valor }, i) => (
-                <div key={key} className="flex flex-wrap items-start gap-x-4">
+              <div className="grid gap-x-4 sm:grid-cols-2">
+                <Cantidad
+                  etiqueta="Número de libros (tomos)"
+                  min={0}
+                  valor={libros}
+                  alCambiar={setLibros}
+                />
+                <Cantidad
+                  etiqueta="Copias de cada uno"
+                  min={1}
+                  valor={copias}
+                  alCambiar={setCopias}
+                />
+              </div>
+              <p className="text-sm text-base-content/70">
+                Una fila por ejemplar, hasta {MAX_EJEMPLARES}. Puedes corregir
+                el tomo y la copia de cada una.
+              </p>
+              {filasEjemplares(libros, copias).map(({ volumen, copia }, i) => (
+                // Clave por posición de tomo y copia: al cambiar los números, cada fila conserva lo escrito.
+                <div
+                  key={`${Math.floor(i / copias)}-${i % copias}`}
+                  className="flex flex-wrap items-start gap-x-4"
+                >
                   <div className="min-w-40 flex-1">
                     <CampoAccion
                       nombre={`ejemplares.${i}.numeroUtm`}
                       etiqueta="Número UTM"
                     >
-                      <Entrada
-                        mono
-                        required
-                        name="numeroUtm"
-                        defaultValue={valor.numeroUtm}
-                      />
+                      <Entrada mono required name="numeroUtm" />
                     </CampoAccion>
                   </div>
                   <div className="min-w-32 flex-1">
                     <CampoAccion
                       nombre={`ejemplares.${i}.volumen`}
-                      etiqueta="Volumen"
+                      etiqueta="Tomo o volumen"
                     >
-                      <Entrada name="volumen" defaultValue={valor.volumen} />
+                      {/* key: un campo ya montado con valor ignora el cambio de defaultValue */}
+                      <Entrada
+                        key={volumen}
+                        name="volumen"
+                        defaultValue={volumen}
+                      />
                     </CampoAccion>
                   </div>
                   <div className="min-w-32 flex-1">
@@ -361,7 +453,7 @@ export function FormularioTitulo({
                       nombre={`ejemplares.${i}.copia`}
                       etiqueta="Copia"
                     >
-                      <Entrada name="copia" defaultValue={valor.copia} />
+                      <Entrada key={copia} name="copia" defaultValue={copia} />
                     </CampoAccion>
                   </div>
                   <div className="min-w-40 flex-1">
@@ -369,28 +461,13 @@ export function FormularioTitulo({
                       nombre={`ejemplares.${i}.obtencion`}
                       etiqueta="Obtención"
                     >
-                      <Selector name="obtencion" defaultValue={valor.obtencion}>
+                      <Selector name="obtencion">
                         <OpcionesCatalogo lista={opciones.obtenciones} />
                       </Selector>
                     </CampoAccion>
                   </div>
-                  <Quitar onClick={() => ejemplares.quitar(key)} />
                 </div>
               ))}
-              <Boton
-                variante="contorno"
-                tamano="sm"
-                onClick={() =>
-                  ejemplares.agregar({
-                    numeroUtm: "",
-                    volumen: "",
-                    copia: "",
-                    obtencion: "",
-                  })
-                }
-              >
-                Agregar ejemplar
-              </Boton>
             </>
           )}
 

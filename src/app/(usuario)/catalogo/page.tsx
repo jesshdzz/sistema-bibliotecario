@@ -39,7 +39,7 @@ export default async function Catalogo({
           type="search"
           name="q"
           defaultValue={b.q}
-          placeholder="Título, autor, ISBN…"
+          placeholder="Título, autor, tema, ISBN…"
         />
       </Campo>
       <FiltroCategoria b={b} opciones={opciones} />
@@ -65,7 +65,7 @@ export default async function Catalogo({
     <main className="contenedor flex-1 py-8 space-y-6">
       <Encabezado
         titulo="Catálogo"
-        descripcion="Busca por título, autor, ISBN o signatura topográfica."
+        descripcion="Busca por título, autor, tema, ISBN o signatura topográfica."
       />
       {/* key: al cambiar los filtros se vuelve a montar; cierra el drawer móvil y sincroniza el formulario con la URL */}
       <PanelLateral

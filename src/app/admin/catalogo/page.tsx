@@ -69,7 +69,7 @@ export default async function Libros({
                 type="search"
                 name="q"
                 defaultValue={b.q}
-                placeholder="Título, autor, ISBN, signatura, ficha o UTM"
+                placeholder="Título, autor, tema, ISBN, signatura, ficha o UTM"
               />
             </Campo>
           </div>

@@ -56,6 +56,13 @@ export const FiltroOrden = ({ b }: { b: Busqueda }) => (
 const AVANZADOS = [
   "titulo",
   "autor",
+  "coautor",
+  "colaborador",
+  "traductor",
+  "editor",
+  "coordinador",
+  "materia",
+  "editorial",
   "lcc",
   "isbn",
   "utm",
@@ -99,6 +106,18 @@ export function BusquedaAvanzada({
       <div className={className}>
         {texto("titulo", "Título")}
         {texto("autor", "Autor")}
+        {texto("coautor", "Coautor")}
+        <Campo
+          etiqueta="Colaboradores"
+          ayuda="Compilador, asesor, ilustrador, prólogo, prefacio o introducción"
+        >
+          <Entrada name="colaborador" defaultValue={b.colaborador} />
+        </Campo>
+        {texto("traductor", "Traductor")}
+        {texto("editor", "Editor")}
+        {texto("coordinador", "Coordinador")}
+        {texto("materia", "Materia o tema")}
+        {texto("editorial", "Editorial o pie de imprenta")}
         {texto("lcc", "Clasificación", { mono: true, placeholder: "QA76.73" })}
         {texto("isbn", "ISBN", { mono: true })}
         {texto("utm", "Número UTM", { mono: true })}
