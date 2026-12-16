@@ -3,6 +3,7 @@ import {
   cita,
   diasRetraso,
   fecha,
+  fechaHora,
   filasEjemplares,
   leerPagina,
   normalizar,
@@ -23,6 +24,7 @@ test("la fecha se muestra en la zona de México", () => {
   // 03:00 UTC del 15 es todavía el día 14 en la Ciudad de México (UTC-6).
   expect(fecha("2026-11-15T03:00:00Z")).toContain("14");
   expect(fecha()).toBe("—");
+  expect(fechaHora("2026-11-15T03:05:00Z")).toBe("14 nov 2026, 9:05 p.m.");
 });
 
 test("la cita usa solo los datos que hay y no duplica el punto", () => {

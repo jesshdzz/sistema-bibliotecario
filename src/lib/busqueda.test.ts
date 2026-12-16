@@ -39,6 +39,14 @@ describe("leerBusqueda", () => {
     expect(leerBusqueda({ q: "a".repeat(500) }, false).q).toHaveLength(200);
   });
 
+  it("acepta ambos sentidos del orden; los del personal, solo en la búsqueda interna", () => {
+    expect(leerBusqueda({ orden: "fecha-asc" }, false).orden).toBe("fecha-asc");
+    expect(leerBusqueda({ orden: "ficha-asc" }, true).orden).toBe("ficha-asc");
+    expect(leerBusqueda({ orden: "ficha-asc" }, false)).not.toHaveProperty(
+      "orden",
+    );
+  });
+
   it("ignora un orden inventado", () => {
     expect(leerBusqueda({ orden: "; drop table" }, true)).not.toHaveProperty(
       "orden",
