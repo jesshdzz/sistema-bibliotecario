@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
@@ -675,7 +675,12 @@ export async function obtenerTitulo(id: string) {
       .select()
       .from(ejemplar)
       .where(eq(ejemplar.tituloId, id))
-      .orderBy(ejemplar.creadoEn, ejemplar.numeroUtm),
+      // El UTM es texto: por largo primero, para que 4 quede antes que 3131.
+      .orderBy(
+        ejemplar.creadoEn,
+        sql`length(${ejemplar.numeroUtm})`,
+        ejemplar.numeroUtm,
+      ),
   ]);
   return {
     ...fila,

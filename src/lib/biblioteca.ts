@@ -139,6 +139,15 @@ const formatoFecha = new Intl.DateTimeFormat("es-MX", {
 export const fecha = (iso?: string) =>
   iso ? formatoFecha.format(new Date(iso)) : "—";
 
+const formatoFechaHora = new Intl.DateTimeFormat("es-MX", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "America/Mexico_City",
+});
+
+export const fechaHora = (iso: string) =>
+  formatoFechaHora.format(new Date(iso));
+
 export const dias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
 
 /** Días completos transcurridos desde el vencimiento hasta `hasta` (ahora por defecto); 0 si está en plazo. */

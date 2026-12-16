@@ -54,15 +54,22 @@ const INTERNOS = [
 
 export const ORDENES = {
   relevancia: "Relevancia",
-  titulo: "Título",
-  autor: "Autor",
+  titulo: "Título (A–Z)",
+  "titulo-desc": "Título (Z–A)",
+  autor: "Autor (A–Z)",
+  "autor-desc": "Autor (Z–A)",
   fecha: "Publicación más reciente",
-  clasificacion: "Clasificación",
+  "fecha-asc": "Publicación más antigua",
+  clasificacion: "Clasificación (A–Z)",
+  "clasificacion-desc": "Clasificación (Z–A)",
   disponibles: "Disponibles primero",
+  "disponibles-asc": "No disponibles primero",
 };
 export const ORDENES_INTERNOS = {
-  ficha: "Número de ficha",
+  ficha: "Ficha (mayor a menor)",
+  "ficha-asc": "Ficha (menor a mayor)",
   captura: "Captura más reciente",
+  "captura-asc": "Captura más antigua",
 };
 type Orden = keyof typeof ORDENES | keyof typeof ORDENES_INTERNOS;
 
@@ -318,15 +325,26 @@ function ordenar(b: Busqueda, aproximada: boolean): SQL[] {
       porTitulo,
     ],
     titulo: [porTitulo],
+    "titulo-desc": [desc(titulo.titulo)],
+    // Sin dato, al final en ambos sentidos.
     autor: [sql`${titulo.autorPrincipal} asc nulls last`, porTitulo],
+    "autor-desc": [sql`${titulo.autorPrincipal} desc nulls last`, porTitulo],
     fecha: [sql`${ANIO} desc nulls last`, porTitulo],
+    "fecha-asc": [sql`${ANIO} asc nulls last`, porTitulo],
     // "C": el orden del idioma ignora los espacios y puntos de la clave.
     clasificacion: [
       sql`${titulo.clasificacionLccOrden} collate "C" asc nulls last`,
     ],
+    "clasificacion-desc": [
+      sql`${titulo.clasificacionLccOrden} collate "C" desc nulls last`,
+    ],
     disponibles: [sql`${DISPONIBLES} > 0 desc`, porTitulo],
+    "disponibles-asc": [sql`${DISPONIBLES} > 0 asc`, porTitulo],
     ficha: [desc(titulo.numeroFicha)],
+    "ficha-asc": [asc(titulo.numeroFicha)],
     captura: [desc(titulo.creadoEn)],
+    // Lo migrado comparte la fecha de captura: la ficha decide.
+    "captura-asc": [asc(titulo.creadoEn), asc(titulo.numeroFicha)],
   };
   // La ficha es única: desempata para que ningún título se repita o falte entre páginas.
   return [...orden[ordenEfectivo(b)], desc(titulo.numeroFicha)];
@@ -350,6 +368,10 @@ export async function buscarTitulos(b: Busqueda, porPagina = 50) {
         migrado: titulo.migrado,
         disponibles: DISPONIBLES,
         ejemplares: copias(sql`${ejemplar.estado} <> 'baja'`),
+        // Solo para las pantallas del personal (Q16).
+        utms: sql<
+          string[]
+        >`array(select ${ejemplar.numeroUtm} from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${ejemplar.estado} <> 'baja' order by ${ejemplar.creadoEn}, length(${ejemplar.numeroUtm}), ${ejemplar.numeroUtm})`,
       })
       .from(titulo)
       .innerJoin(categoria, eq(titulo.categoriaId, categoria.id))
