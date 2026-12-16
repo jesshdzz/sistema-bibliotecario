@@ -116,6 +116,7 @@ export function EdicionEjemplar({
   return (
     <FormularioAccion
       accion={actualizarEjemplar}
+      avisarSinGuardar
       textoConfirmar="Guardar de todos modos"
       className="flex flex-col gap-3"
     >

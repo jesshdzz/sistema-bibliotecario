@@ -15,9 +15,11 @@ import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 export function FichaTitulo({
   titulo: t,
   opciones,
+  fechaCaptura,
 }: {
   titulo: NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>;
   opciones: Awaited<ReturnType<typeof opcionesCatalogo>>;
+  fechaCaptura: string;
 }) {
   const etiqueta = (
     lista: { codigo: string; etiqueta: string }[],
@@ -41,6 +43,7 @@ export function FichaTitulo({
           "Clasificación LCC",
           t.clasificacionLcc && <Mono>{t.clasificacionLcc}</Mono>,
         ],
+        ["Fecha de captura", fechaCaptura],
       ],
     ],
     [

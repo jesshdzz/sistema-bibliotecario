@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
+import { Identificadores } from "@/components/identificadores";
 import { AvisoGuardado } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
-import { fecha, uno } from "@/lib/biblioteca";
+import { fecha, fechaHora, uno } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
@@ -32,6 +33,9 @@ export default async function EditarTitulo({
     opcionesCatalogo(),
   ]);
   if (!nuevo && !titulo) notFound();
+  // El sistema anterior solo guardaba el día. En un alta es la hora actual; la definitiva la pone la base al registrar.
+  const captura = (titulo?.creadoEn ?? new Date()).toISOString();
+  const fechaCaptura = titulo?.migrado ? fecha(captura) : fechaHora(captura);
 
   return (
     <>
@@ -67,10 +71,30 @@ export default async function EditarTitulo({
 
       {aviso && <AvisoGuardado>{aviso}</AvisoGuardado>}
 
+      {titulo && (
+        <div className="tarjeta sticky top-0 z-10 px-6 py-3">
+          <Identificadores
+            ficha={titulo.numeroFicha}
+            utms={titulo.ejemplares
+              .filter((e) => e.estado !== "baja")
+              .map((e) => e.numeroUtm)}
+          />
+        </div>
+      )}
+
       {titulo && !edita ? (
-        <FichaTitulo titulo={titulo} opciones={opciones} />
+        <FichaTitulo
+          titulo={titulo}
+          opciones={opciones}
+          fechaCaptura={fechaCaptura}
+        />
       ) : (
-        <FormularioTitulo inicial={titulo} opciones={opciones} nuevo={nuevo} />
+        <FormularioTitulo
+          inicial={titulo}
+          opciones={opciones}
+          nuevo={nuevo}
+          fechaCaptura={fechaCaptura}
+        />
       )}
 
       {titulo && (

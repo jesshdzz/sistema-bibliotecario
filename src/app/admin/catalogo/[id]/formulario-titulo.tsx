@@ -103,10 +103,13 @@ export function FormularioTitulo({
   inicial,
   opciones,
   nuevo,
+  fechaCaptura,
 }: {
   inicial?: Inicial;
   opciones: Listas;
   nuevo: boolean;
+  /** Ya con formato: el servidor y el navegador no siempre escriben igual la hora. */
+  fechaCaptura: string;
 }) {
   const t = inicial;
   const [esTesis, setEsTesis] = useState(t?.esTesis ?? false);
@@ -127,6 +130,7 @@ export function FormularioTitulo({
   return (
     <FormularioAccion
       accion={nuevo ? crearTitulo : actualizarTitulo}
+      avisarSinGuardar
       className="tarjeta p-6"
     >
       {t && <input type="hidden" name="id" value={t.id} />}
@@ -202,6 +206,16 @@ export function FormularioTitulo({
                 defaultValue={t?.clasificacionLcc ?? ""}
               />
             </CampoAccion>
+            <Campo
+              etiqueta="Fecha de captura"
+              ayuda={
+                nuevo
+                  ? "Automática: se toma la hora exacta al registrar."
+                  : "Automática: no se puede modificar."
+              }
+            >
+              <span className="text-base">{fechaCaptura}</span>
+            </Campo>
           </div>
 
           <h3 className="mt-6 text-lg font-semibold">Publicación</h3>

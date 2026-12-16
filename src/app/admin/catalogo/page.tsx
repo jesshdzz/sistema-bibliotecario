@@ -5,13 +5,14 @@ import {
   FiltroCategoria,
   FiltroOrden,
 } from "@/components/filtros-catalogo";
+import { Identificadores } from "@/components/identificadores";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Campo, Entrada, Opcion } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { Paginacion } from "@/components/ui/paginacion";
-import { Mono, Tabla } from "@/components/ui/tabla";
+import { Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import { uno } from "@/lib/biblioteca";
 import {
@@ -137,9 +138,7 @@ export default async function Libros({
                   <p className="text-sm text-base-content/70">
                     {t.autorPrincipal}
                   </p>
-                  <p className="text-sm text-base-content/70">
-                    Ficha <Mono>{t.numeroFicha}</Mono>
-                  </p>
+                  <Identificadores ficha={t.numeroFicha} utms={t.utms} />
                 </td>
                 <td>{t.categoria}</td>
                 <td className="whitespace-nowrap">
