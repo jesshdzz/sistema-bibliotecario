@@ -68,7 +68,7 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 - `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
 - `Campo` (`ayuda`, `error`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` + `Opcion` (radio/checkbox), `Segmentado`.
 - `Alerta` (`tono`), `Insignia` (`color`), `InsigniaEstado`/`InsigniaMulta`, `Tarjeta` (`acento`), `Vacio`, `Cifra`.
-- `Encabezado`, `Seccion`, `Dato`, `Tabla`, `Mono`, `Desplegable`.
+- `Encabezado`, `Seccion`, `Dato`, `Tabla`, `Mono`, `Desplegable`, `Modal` (`ref`, `titulo`, `acciones`; open with `showModal()`, never `window.confirm`).
 
 `className` on a primitive is for layout only (margins, width, grid/flex, `join-item`, responsive visibility). Color, size and typography go through props. DaisyUI classes inside primitives are full literal strings in maps (never `btn-${x}`).
 

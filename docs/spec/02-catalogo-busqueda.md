@@ -34,7 +34,7 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 22 | Bibliotecario que capturó | `capturado_por` | **Automático** desde la cuenta con sesión | — |
 | 23–32 | Datos anexos (2026-12-15): coautor, traductor, editor, compilador, coordinador, asesor, ilustrador, prólogo, prefacio e introducción | `coautor`, `traductor`, `editor`, `compilador`, `coordinador`, `asesor`, `ilustrador`, `prologo`, `prefacio`, `introduccion` (texto) | Bibliotecario; varias personas en el mismo campo, separadas por punto y coma | 700 por verificar |
 
-Además, de forma automática: `creado_en` (fecha de captura) y `actualizado_en`. Y la **categoría** (Consulta, Tesis, Posgrado, INEGI, Libros y revistas), obligatoria, elegida de una lista configurable (Q14: una por título).
+Además, de forma automática: `creado_en` (fecha de captura) y `actualizado_en`. La fecha de captura se muestra en el alta y en la edición sin poder cambiarla: con hora en los títulos nuevos y solo el día en los migrados, porque el sistema anterior no guardaba la hora (2026-12-15). Y la **categoría** (Consulta, Tesis, Posgrado, INEGI, Libros y revistas), obligatoria, elegida de una lista configurable (Q14: una por título).
 
 La lista del cliente terminaba con un renglón vacío: confirmar si faltaba un campo (Q10). No se sabe qué campos son obligatorios (Q10): hazlo configurable (`formulario.campos_obligatorios`) y por defecto exige solo título, categoría y al menos un ejemplar.
 
@@ -112,7 +112,7 @@ Criterios (cualquiera, por separado o combinados):
 
 Filtros y ordenamientos (aplican sobre cualquier resultado):
 - Filtros: categoría, disponibles, idioma, país, rango de fecha de publicación, es tesis, prefijo LCC; solo bibliotecarios: capturado por, rango de fecha de captura.
-- Orden: relevancia, título, autor, fecha de publicación, clasificación LCC (con la clave de orden), disponibilidad; solo bibliotecarios: fecha de captura, número de ficha.
+- Orden: relevancia, título, autor, fecha de publicación, clasificación LCC (con la clave de orden), disponibilidad; solo bibliotecarios: fecha de captura, número de ficha. Todos, salvo la relevancia, en sentido ascendente y descendente (2026-12-15).
 - Paginación en el servidor; filtros y orden en la URL para poder compartir la búsqueda.
 
 Calidad de búsqueda (RF-07, meta: menos de 1 s en el percentil 95): insensible a acentos y mayúsculas, tolerante a errores de escritura, texto completo en español. Con PostgreSQL esto apunta a las extensiones `unaccent` y `pg_trgm` y a `to_tsvector('spanish', …)`; **verifica su disponibilidad y sintaxis en la documentación de PostgreSQL 17** y crea la migración con SQL personalizado (comprueba cómo lo soporta la versión instalada de drizzle-kit). Mide con datos de prueba realistas (hasta 5 copias por título).
@@ -140,6 +140,10 @@ Mostrar, en este orden:
 13. Tabla de contenido
 
 Mostrar solo los renglones con dato. "Lugar, editorial y año" se compone de los campos de publicación (Q17). Si es tesis, mostrar además las notas de tesis. La categoría y, si es Consulta, el aviso de "solo uso en biblioteca" deben ser visibles. Portada y ubicación física (RF-08 original) quedan fuera hasta nueva orden (P29: la ubicación se desconoce).
+
+En las pantallas del personal (listado, edición, ejemplar y confirmación de borrado) el número de ficha y los UTM de los ejemplares vigentes están siempre a la vista, para validar el libro sin buscarlos (2026-12-15).
+
+Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15).
 
 ## 6. MARC 21
 

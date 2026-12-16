@@ -38,7 +38,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
 | RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | hecho (2026-12-15): `src/lib/busqueda.ts`, en `/catalogo` y `/admin/catalogo`; si nada coincide, busca palabras parecidas y lo avisa. Desde 2026-12-15 también encuentra por datos anexos, materias y contenido |
-| RF-50 | Filtros y ordenamientos sobre los resultados | M | hecho (2026-12-15): filtros (también por coautor, colaboradores, traductor, editor, coordinador, materia y editorial o pie de imprenta), orden y página en la URL; los criterios del personal se descartan en el servidor para los demás |
+| RF-50 | Filtros y ordenamientos sobre los resultados | M | hecho (2026-12-15): filtros (también por coautor, colaboradores, traductor, editor, coordinador, materia y editorial o pie de imprenta), orden ascendente o descendente y página en la URL; los criterios del personal se descartan en el servidor para los demás |
 | RF-51 | Ficha bibliográfica en el orden definido por la biblioteca (13 elementos) | M (propuesta) | hecho (2026-12-15): `/catalogo/[id]`, con los 13 elementos en orden y los datos anexos; el UTM de cada ejemplar solo lo ve el personal (Q16) |
 
 ## Circulación
