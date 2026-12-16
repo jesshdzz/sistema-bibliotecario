@@ -56,6 +56,22 @@ it("ordenEfectivo: relevancia solo si hay texto que comparar", () => {
   expect(orden({ q: "redes", orden: "fecha" })).toBe("fecha");
 });
 
+it("los filtros de personas, materia y editorial son públicos y ordenan por relevancia", () => {
+  for (const c of [
+    "coautor",
+    "colaborador",
+    "traductor",
+    "editor",
+    "coordinador",
+    "materia",
+    "editorial",
+  ]) {
+    const b = leerBusqueda({ [c]: " x " }, false);
+    expect(b).toMatchObject({ [c]: "x" });
+    expect(ordenEfectivo(b)).toBe("relevancia");
+  }
+});
+
 it("rutaBusqueda conserva los filtros y cambia la página", () => {
   const b = leerBusqueda({ q: "c++ y más", disponibles: "1" }, false);
   expect(rutaBusqueda("/catalogo", b, 2)).toBe(

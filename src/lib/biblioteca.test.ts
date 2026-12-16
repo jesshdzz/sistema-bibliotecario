@@ -3,6 +3,7 @@ import {
   cita,
   diasRetraso,
   fecha,
+  filasEjemplares,
   leerPagina,
   normalizar,
   pieDeImprenta,
@@ -57,4 +58,20 @@ test("la página de la URL se acota", () => {
   expect(leerPagina("0")).toBe(1);
   expect(leerPagina("3")).toBe(3);
   expect(leerPagina("99999999999999999999")).toBe(10_000);
+});
+
+test("filasEjemplares: una fila por tomo y copia; el dato único queda vacío", () => {
+  expect(filasEjemplares(1, 1)).toEqual([{ volumen: "", copia: "" }]);
+  expect(filasEjemplares(1, 2)).toEqual([
+    { volumen: "", copia: "1" },
+    { volumen: "", copia: "2" },
+  ]);
+  expect(filasEjemplares(2, 2)).toEqual([
+    { volumen: "1", copia: "1" },
+    { volumen: "1", copia: "2" },
+    { volumen: "2", copia: "1" },
+    { volumen: "2", copia: "2" },
+  ]);
+  expect(filasEjemplares(0, 3)).toEqual([]);
+  expect(filasEjemplares(200, 200)).toHaveLength(200);
 });

@@ -93,6 +93,20 @@ describe("validarFicha", () => {
     expect(ficha().datos.clasificacionLccOrden).toBeNull();
   });
 
+  it("valida los datos anexos como los demás textos", () => {
+    const { datos, errores } = ficha({
+      coautor: " Brown, Jerry ",
+      editor: " ",
+      asesor: "NINGUNO",
+    });
+    expect(datos.coautor).toBe("Brown, Jerry");
+    expect(datos.editor).toBeNull();
+    expect(errores.asesor).toBe("Valor de relleno no válido.");
+    expect(ficha({}, ["traductor"]).errores.traductor).toBe(
+      "Este campo es obligatorio.",
+    );
+  });
+
   it("rechaza categoría que no es uuid", () => {
     expect(ficha({ categoriaId: "x" }).errores.categoriaId).toBeTruthy();
   });
