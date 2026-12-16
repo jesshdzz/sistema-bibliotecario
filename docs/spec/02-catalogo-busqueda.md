@@ -22,7 +22,7 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 10 | Pie de imprenta | `pie_imprenta` | Bibliotecario | 260 verificado ($a lugar, $b editorial, $c fecha); ver Q17 |
 | 11 | Descripción física (páginas, volumen, dimensiones…) | `descripcion_fisica` (texto) | Bibliotecario | 300 verificado |
 | 12 | Colección o serie | `coleccion_serie` | Bibliotecario | 490 / 830 por verificar |
-| 13 | Checkbox "es tesis" | `es_tesis` (booleano) | Bibliotecario | Se relaciona con 502; al marcarla, la categoría pasa a Tesis (Q05) |
+| 13 | Checkbox "es tesis" | `es_tesis` (booleano) | Bibliotecario | Se relaciona con 502; al marcarla, la categoría pasa a Tesis (Q05); al desmarcarla, vuelve a la que tenía |
 | 14 | Notas generales | `notas_generales` | Bibliotecario | 500 verificado |
 | 15 | Notas de contenido | `notas_contenido` | Bibliotecario | 505 / 520 por verificar |
 | 16 | Notas de tesis | `notas_tesis` (visible si `es_tesis`) | Bibliotecario | 502 verificado (nota de disertación) |
