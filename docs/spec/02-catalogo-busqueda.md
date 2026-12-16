@@ -28,10 +28,11 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 16 | Notas de tesis | `notas_tesis` (visible si `es_tesis`) | Bibliotecario | 502 verificado (nota de disertación) |
 | 17 | Contenido (índice) | `contenido` (texto largo) | Bibliotecario | 505 por verificar |
 | 18 | ISBN | `titulo_isbn` (varios por título, cada uno con nota opcional: tomo, editorial, encuadernación; sin unicidad global porque se repite entre ediciones y colecciones; opcional; validar dígito verificador) | Bibliotecario o autocompletado | 020 verificado |
-| 19 | Encabezamiento de materia | `titulo_materia` (varios) | Bibliotecario | 650 verificado |
+| 19 | Encabezamiento de materia, o tema (una sola lista, 2026-12-15) | `titulo_materia` (varios) | Bibliotecario | 650 verificado |
 | 20 | Ejemplares (número de libros y/o copias) | filas en `ejemplar` | Bibliotecario (ver sección 3) | Existencias; 852 por verificar |
 | 21 | Clasificación | `clasificacion_lcc` | Bibliotecario (hoy consulta tablas LCC a mano) | 050 verificado |
 | 22 | Bibliotecario que capturó | `capturado_por` | **Automático** desde la cuenta con sesión | — |
+| 23–32 | Datos anexos (2026-12-15): coautor, traductor, editor, compilador, coordinador, asesor, ilustrador, prólogo, prefacio e introducción | `coautor`, `traductor`, `editor`, `compilador`, `coordinador`, `asesor`, `ilustrador`, `prologo`, `prefacio`, `introduccion` (texto) | Bibliotecario; varias personas en el mismo campo, separadas por punto y coma | 700 por verificar |
 
 Además, de forma automática: `creado_en` (fecha de captura) y `actualizado_en`. Y la **categoría** (Consulta, Tesis, Posgrado, INEGI, Libros y revistas), obligatoria, elegida de una lista configurable (Q14: una por título).
 
@@ -73,7 +74,7 @@ La biblioteca usa Library of Congress Classification, asignada a mano con las ta
 
 ## 3. Ejemplares y número UTM
 
-- Un título tiene un solo número de ficha y uno o más ejemplares. Cada libro, copia, ejemplar o volumen tiene su propio UTM. Al capturar, el bibliotecario indica cuántas copias hay; el formulario genera una fila por copia (`volumen` y `copia` opcionales) y pide su UTM (Q03 y Q04, resueltas).
+- Un título tiene un solo número de ficha y uno o más ejemplares. Cada libro, copia, ejemplar o volumen tiene su propio UTM. Al dar de alta un título, el bibliotecario indica el número de libros (tomos) y las copias de cada uno; el formulario genera una fila por ejemplar (`volumen`, que en pantalla es «Tomo o volumen», y `copia`, opcionales) y pide su UTM (Q03 y Q04, resueltas). Esos dos números no se guardan: los totales se cuentan de los ejemplares.
 - El **UTM es el código de barras** que asignan los bibliotecarios (Q01, resuelta): obligatorio, único entre ejemplares vigentes y editable. Su formato no se conoce: texto libre hasta que se defina.
 - Automatización (Q02, resuelta): al cargar un libro el sistema **sugiere** un UTM, **lista los UTM disponibles** y permite **reutilizar los libres**.
   1. **Libre** = número que ningún ejemplar vigente (estado distinto de `baja`) tiene: huecos de la numeración y números de ejemplares dados de baja.
@@ -97,7 +98,11 @@ Criterios (cualquiera, por separado o combinados):
 | Criterio | Quién | Notas |
 |---|---|---|
 | Título | Todos | Coincidencia por palabras |
-| Autor | Todos | Incluye autor corporativo y de congreso |
+| Autor | Todos | Incluye autor corporativo y de congreso, la mención de responsabilidad y los coautores |
+| Coautor, traductor, editor, coordinador | Todos | Cada uno en su campo (2026-12-15) |
+| Colaboradores | Todos | Compilador, asesor, ilustrador, prólogo, prefacio e introducción (2026-12-15) |
+| Materia | Todos | Todas las palabras en un mismo encabezamiento (2026-12-15) |
+| Editorial o pie de imprenta | Todos | Editorial, lugar y pie de imprenta (2026-12-15) |
 | Clasificación (LCC) | Todos | Por prefijo y exacta |
 | Categoría | Todos | Lista de categorías activas |
 | ISBN | Todos | Acepta con o sin guiones |
@@ -112,7 +117,7 @@ Filtros y ordenamientos (aplican sobre cualquier resultado):
 
 Calidad de búsqueda (RF-07, meta: menos de 1 s en el percentil 95): insensible a acentos y mayúsculas, tolerante a errores de escritura, texto completo en español. Con PostgreSQL esto apunta a las extensiones `unaccent` y `pg_trgm` y a `to_tsvector('spanish', …)`; **verifica su disponibilidad y sintaxis en la documentación de PostgreSQL 17** y crea la migración con SQL personalizado (comprueba cómo lo soporta la versión instalada de drizzle-kit). Mide con datos de prueba realistas (hasta 5 copias por título).
 
-Implementación (2026-12-15, `src/lib/busqueda.ts`): todas las palabras deben aparecer en el título, el autor o la mención de responsabilidad, al inicio de una palabra o con la misma raíz en español. Solo si no hay ninguna coincidencia se repite la búsqueda con palabras parecidas (`pg_trgm`, umbral 0.4) y la pantalla lo avisa; con el umbral en 0.5 se perdían casos como «garsia marques», y mezclar ambas búsquedas llenaba de ruido las bien escritas. Con el acervo real (14 763 títulos) las búsquedas normales tardan menos de 0.1 s y el peor caso medido («de la») 0.7 s. Los filtros de idioma y país solo ofrecen valores que tiene algún título: lo migrado no trae ninguno de los dos, ni tipo de material.
+Implementación (2026-12-15, `src/lib/busqueda.ts`): todas las palabras deben aparecer en el título, el autor, la mención de responsabilidad, los datos anexos, las materias o el contenido, al inicio de una palabra o con la misma raíz en español. Ese texto vive en `titulo_busqueda`, que mantienen disparadores de la base; la descripción física y las notas no entran. La relevancia se calcula solo con título, autor y mención, para que esas coincidencias salgan primero. Solo si no hay ninguna coincidencia se repite la búsqueda con palabras parecidas (`pg_trgm`, umbral 0.4) y la pantalla lo avisa; con el umbral en 0.5 se perdían casos como «garsia marques», y mezclar ambas búsquedas llenaba de ruido las bien escritas. Con el acervo real (14 763 títulos) las búsquedas normales tardan menos de 0.1 s y el peor caso medido («de la») 0.7 s. Los filtros de idioma y país solo ofrecen valores que tiene algún título: lo migrado no trae ninguno de los dos, ni tipo de material.
 
 La autorización del criterio "solo bibliotecarios" se valida en el servidor; ocultar el campo en la interfaz no basta.
 
@@ -123,7 +128,7 @@ Mostrar, en este orden:
 1. Número de ficha
 2. Clasificación LCC
 3. Autor principal
-4. Título y mención de responsabilidad
+4. Título y mención de responsabilidad, y después los datos anexos que tengan valor (2026-12-15)
 5. Edición
 6. Lugar, editorial y año
 7. Descripción física
