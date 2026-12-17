@@ -5,12 +5,16 @@ import { nextCookies } from "better-auth/next-js";
 import { db, schema } from "@/db";
 import { getCarreras } from "./carreras";
 import { getParametro } from "./parametros";
-import { datosRegistro } from "./registro";
+import { CONTRASENA, datosRegistro } from "./registro";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
   // Sin verificación de correo: no hay SMTP
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: CONTRASENA.min,
+    maxPasswordLength: CONTRASENA.max,
+  },
   rateLimit: {
     // shortcut: rate limit en memoria, por instancia; pasar a storage "database" si se escala a varias réplicas
     customRules: {

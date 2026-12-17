@@ -7,6 +7,7 @@ import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
+import { CONTRASENA } from "@/lib/registro";
 
 export default async function Registro() {
   await connection();
@@ -29,11 +30,15 @@ export default async function Registro() {
 
         <CamposRegistro dominios={dominios} carreras={await getCarreras()} />
 
-        <Campo etiqueta="Contraseña">
+        <Campo
+          etiqueta="Contraseña"
+          ayuda={`Mínimo ${CONTRASENA.min} caracteres.`}
+        >
           <EntradaContrasena
             name="password"
             required
-            minLength={8}
+            minLength={CONTRASENA.min}
+            maxLength={CONTRASENA.max}
             autoComplete="new-password"
           />
         </Campo>
@@ -41,7 +46,8 @@ export default async function Registro() {
           <EntradaContrasena
             name="confirmar"
             required
-            minLength={8}
+            minLength={CONTRASENA.min}
+            maxLength={CONTRASENA.max}
             autoComplete="new-password"
           />
         </Campo>
