@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { CamposRegistro } from "@/components/campos-registro";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
+import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
@@ -29,8 +30,7 @@ export default async function Registro() {
         <CamposRegistro dominios={dominios} carreras={await getCarreras()} />
 
         <Campo etiqueta="Contraseña">
-          <Entrada
-            type="password"
+          <EntradaContrasena
             name="password"
             required
             minLength={8}
@@ -38,8 +38,7 @@ export default async function Registro() {
           />
         </Campo>
         <Campo etiqueta="Confirmar contraseña">
-          <Entrada
-            type="password"
+          <EntradaContrasena
             name="confirmar"
             required
             minLength={8}
