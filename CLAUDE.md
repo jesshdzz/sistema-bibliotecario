@@ -23,7 +23,7 @@ pnpm migracion:libros <dump> [--reemplazar] [--excluir=<file>]  # legacy library
 pnpm cuenta:administrador <email>  # promote a registered account to administrador (initial staff account; logs to bitacora)
 ```
 
-Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue and sign-up validation, search criteria, parameter forms, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`), plus `acciones.test.ts` next to the server actions in `src/app/admin/*/`, which mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
+Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue, sign-up and password validation, search criteria, parameter forms, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`), plus `acciones.test.ts` next to the server actions in `src/app/admin/*/`, which mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
 
 Drizzle: after changing `src/db/schema/`, run `pnpm db:generate` and commit the SQL in `drizzle/`. Never edit an applied migration. CI fails if schema and migrations differ.
 
