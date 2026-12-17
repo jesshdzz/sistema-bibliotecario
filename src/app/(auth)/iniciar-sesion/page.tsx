@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
+import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
 
 export default function IniciarSesion() {
@@ -23,8 +24,7 @@ export default function IniciarSesion() {
           />
         </Campo>
         <Campo etiqueta="Contraseña">
-          <Entrada
-            type="password"
+          <EntradaContrasena
             name="password"
             required
             autoComplete="current-password"

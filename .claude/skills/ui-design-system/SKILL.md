@@ -67,6 +67,7 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 
 - `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
 - `Campo` (`ayuda`, `error`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` + `Opcion` (radio/checkbox), `Segmentado`.
+- `EntradaContrasena` (client component, `src/components/ui/entrada-contrasena.tsx`): every password field, inside `Campo`; never `Entrada type="password"`. It has a show/hide button and turns off spellcheck, autocapitalize and autocorrect. Setting a new password uses `CamposContrasenaNueva` (`src/components/campos-contrasena-nueva.tsx`): the password and its confirmation, with a live checklist of the rules in `src/lib/contrasena.ts` and of the match.
 - `Alerta` (`tono`), `Insignia` (`color`), `InsigniaEstado`/`InsigniaMulta`, `Tarjeta` (`acento`), `Vacio`, `Cifra`.
 - `Encabezado`, `Seccion`, `Dato`, `Tabla`, `Mono`, `Desplegable`, `Modal` (`ref`, `titulo`, `acciones`; open with `showModal()`, never `window.confirm`).
 
