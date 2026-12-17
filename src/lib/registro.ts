@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-export const CONTRASENA = { min: 8, max: 128 } as const;
-
 const texto = (mensaje: string) =>
   z.string({ error: mensaje }).trim().min(1, mensaje);
 
