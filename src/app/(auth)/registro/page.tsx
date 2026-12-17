@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { CamposContrasenaNueva } from "@/components/campos-contrasena-nueva";
 import { CamposRegistro } from "@/components/campos-registro";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
-import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
-import { CONTRASENA } from "@/lib/registro";
 
 export default async function Registro() {
   await connection();
@@ -30,27 +29,7 @@ export default async function Registro() {
 
         <CamposRegistro dominios={dominios} carreras={await getCarreras()} />
 
-        <Campo
-          etiqueta="Contraseña"
-          ayuda={`Mínimo ${CONTRASENA.min} caracteres.`}
-        >
-          <EntradaContrasena
-            name="password"
-            required
-            minLength={CONTRASENA.min}
-            maxLength={CONTRASENA.max}
-            autoComplete="new-password"
-          />
-        </Campo>
-        <Campo etiqueta="Confirmar contraseña">
-          <EntradaContrasena
-            name="confirmar"
-            required
-            minLength={CONTRASENA.min}
-            maxLength={CONTRASENA.max}
-            autoComplete="new-password"
-          />
-        </Campo>
+        <CamposContrasenaNueva />
       </FormularioAuth>
       <p className="text-sm text-center mt-6">
         ¿Ya tienes cuenta?{" "}
