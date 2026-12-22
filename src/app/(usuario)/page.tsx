@@ -21,8 +21,8 @@ const PASOS = [
     "Pasa por él al mostrador con tu credencial vigente antes de que termine el plazo de recogida.",
   ],
   [
-    "Devuelve o renueva",
-    "Entrégalo antes de la fecha de vencimiento o renuévalo desde tu cuenta.",
+    "Devuelve a tiempo",
+    "Entrégalo en el mostrador antes de la fecha de vencimiento.",
   ],
 ];
 

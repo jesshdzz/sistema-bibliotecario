@@ -28,8 +28,7 @@ export default function AuthLayout({
           Consulta el acervo y gestiona tus préstamos
         </p>
         <p className="hidden text-sm text-primary-content/80 lg:block">
-          Usa tu cuenta institucional para solicitar, renovar y dar seguimiento
-          a tus préstamos.
+          Usa tu cuenta para solicitar préstamos y darles seguimiento.
         </p>
       </header>
       <main className="grid place-items-center px-4 py-10">
