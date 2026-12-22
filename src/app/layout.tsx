@@ -26,7 +26,10 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Biblioteca UTM | Catálogo y Recursos",
+  title: {
+    default: "Biblioteca UTM | Catálogo y Recursos",
+    template: "%s | Biblioteca UTM",
+  },
   description: "Sistema de consulta y préstamos de libros",
 };
 
