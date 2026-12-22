@@ -43,6 +43,7 @@ Reglas:
 - Validar ISBN-10 e ISBN-13 con su dígito verificador; aceptar títulos sin ISBN (captura manual obligatoria, P28).
 - Autocompletar por ISBN con Open Library (adaptador propio, caché) solo rellena lo que encuentre; el bibliotecario revisa y completa. Nunca sobrescribas lo que ya capturó.
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
+- Si alguien más guardó el título mientras se editaba, el sistema lo avisa y pide confirmar antes de reemplazar sus cambios (2026-12-16).
 - Eliminar un título solo corrige un alta por error y solo sin historial; retirarlo del acervo es **baja** de sus ejemplares, con motivo. Los títulos migrados del sistema heredado no se pueden eliminar hasta la fase 2 de la migración: su historial de préstamos sigue en el sistema anterior y no se puede comprobar (decisión del 2026-12-02).
 
 ### Validaciones de captura y edición
