@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import {
@@ -25,6 +26,8 @@ import {
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 
+export const metadata: Metadata = { title: "Libros" };
+
 const POR_PAGINA = 50;
 
 export default async function Libros({
@@ -40,6 +43,10 @@ export default async function Libros({
     buscarTitulos(b, POR_PAGINA),
     opcionesFiltro(true),
   ]);
+
+  const volver = new URLSearchParams({
+    volver: rutaBusqueda("/admin/catalogo", b, b.pagina),
+  });
 
   return (
     <>
@@ -147,7 +154,10 @@ export default async function Libros({
                 {escribe && (
                   <td>
                     <div className="flex gap-1">
-                      <Boton href={`/admin/catalogo/${t.id}`} tamano="xs">
+                      <Boton
+                        href={`/admin/catalogo/${t.id}?${volver}`}
+                        tamano="xs"
+                      >
                         {edita ? "Editar" : "Ver"}
                       </Boton>
                       {t.migrado ? (

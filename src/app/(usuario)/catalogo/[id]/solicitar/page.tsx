@@ -1,16 +1,19 @@
+import type { Metadata } from "next";
 import Form from "next/form";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Grupo, Opcion } from "@/components/ui/campo";
 import { Dato, Encabezado } from "@/components/ui/pagina";
 import { disponibles, MODALIDADES, type Titulo } from "@/lib/biblioteca";
-import { usuarioSesion } from "@/lib/sesion";
+import { pedirSesion, usuarioSesion } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Solicitar préstamo" };
 
 export default async function SolicitarPrestamo({
   params,
 }: PageProps<"/catalogo/[id]/solicitar">) {
-  if (!(await usuarioSesion())) redirect("/iniciar-sesion");
+  if (!(await usuarioSesion())) return pedirSesion();
   const { id } = await params;
   // shortcut: sin datos hasta conectar la base
   const titulos: Titulo[] = [];

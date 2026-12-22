@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
@@ -11,11 +12,19 @@ import {
   cita,
   DATOS_ANEXOS,
   type DatoAnexo,
+  NO_ENCONTRADA,
   pieDeImprenta,
 } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { usuarioSesion } from "@/lib/sesion";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/catalogo/[id]">): Promise<Metadata> {
+  const t = await obtenerTitulo((await params).id);
+  return { title: t?.titulo ?? NO_ENCONTRADA };
+}
 
 /** Ficha bibliográfica (RF-51): los 13 elementos en el orden de la biblioteca y los datos anexos, solo los que tienen dato. */
 export default async function DetalleTitulo({

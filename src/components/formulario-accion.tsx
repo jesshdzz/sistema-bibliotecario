@@ -136,7 +136,6 @@ export function FormularioAccion({
 
   useEffect(() => {
     if (estado?.mensaje) ref.current?.reset();
-    // El aviso general sale al final: se lleva a la persona al primer campo marcado, que puede quedar muy arriba.
     const campo = ref.current?.querySelector("[data-error]");
     if (campo instanceof HTMLLabelElement)
       campo.control?.focus({ preventScroll: true });

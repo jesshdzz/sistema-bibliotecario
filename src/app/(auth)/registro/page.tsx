@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CamposRegistro } from "@/components/campos-registro";
 import { FormularioAuth } from "@/components/formulario-auth";
@@ -7,9 +9,13 @@ import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
 import { NOMBRE_MAX } from "@/lib/registro";
+import { usuarioSesion } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Crear cuenta" };
 
 export default async function Registro() {
   await connection();
+  if (await usuarioSesion()) redirect("/");
   const dominios = {
     alumno: await getParametro("registro.dominios_alumno"),
     trabajador: await getParametro("registro.dominios_trabajador"),
