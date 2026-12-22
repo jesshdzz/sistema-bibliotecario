@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
@@ -6,6 +7,8 @@ import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { BajaEjemplar, EdicionEjemplar } from "../../formularios-ejemplar";
+
+export const metadata: Metadata = { title: "Editar ejemplar" };
 
 export default async function EditarEjemplar({
   params,

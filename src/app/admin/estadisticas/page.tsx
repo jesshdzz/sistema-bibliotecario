@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
 import { estadoEjemplar, modalidadPrestamo } from "@/db/schema";
-import { MODALIDADES, type Modalidad, type Titulo } from "@/lib/biblioteca";
+import { MODALIDADES, type Modalidad } from "@/lib/biblioteca";
+import { contarAcervo } from "@/lib/catalogo";
 import { exigir } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Estadísticas" };
 
 const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 
@@ -48,7 +52,7 @@ function Barra({
               {nota}
             </span>
           )}
-          {valor}
+          {valor.toLocaleString("es-MX")}
         </span>
       </div>
       <div
@@ -62,7 +66,8 @@ function Barra({
 
 export default async function Estadisticas() {
   await exigir("informes");
-  // shortcut: sin datos hasta conectar la base
+  const acervo = await contarAcervo();
+  // shortcut: sin préstamos hasta circulación (RF-18)
   const prestamosPorMes: { mes: string; total: number }[] = [];
   const prestamosPorModalidad: Record<Modalidad, number> = {
     domicilio: 0,
@@ -72,15 +77,17 @@ export default async function Estadisticas() {
   const masPrestados: { tituloId: string; titulo: string; total: number }[] =
     [];
   const devolucionesATiempo = 0;
-  const titulos: Titulo[] = [];
   const total = prestamosPorMes.reduce((suma, m) => suma + m.total, 0);
   const maxMes = Math.max(...prestamosPorMes.map((m) => m.total));
 
-  const ejemplares = titulos.flatMap((t) => t.ejemplares);
+  const ejemplares = acervo.porEstado.reduce((suma, e) => suma + e.total, 0);
   const porEstado = estadoEjemplar.enumValues
     .map(
       (estado) =>
-        [estado, ejemplares.filter((e) => e.estado === estado).length] as const,
+        [
+          estado,
+          acervo.porEstado.find((e) => e.estado === estado)?.total ?? 0,
+        ] as const,
     )
     .sort((a, b) => b[1] - a[1]);
 
@@ -177,12 +184,12 @@ export default async function Estadisticas() {
         )}
       </Seccion>
       <Seccion titulo="Estado del acervo">
-        {ejemplares.length === 0 ? (
+        {ejemplares === 0 ? (
           <Vacio>Aún no hay ejemplares registrados.</Vacio>
         ) : (
           <Grafica
             titulo="Ejemplares por estado"
-            nota={`${ejemplares.length} ejemplares de ${titulos.length} títulos.`}
+            nota={`${ejemplares.toLocaleString("es-MX")} ejemplares de ${acervo.titulos.toLocaleString("es-MX")} títulos.`}
           >
             <ul className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
               {porEstado.map(([estado, cantidad]) => (

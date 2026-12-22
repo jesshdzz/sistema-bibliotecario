@@ -92,10 +92,14 @@ export type Usuario = {
   id: string;
   nombre: string;
   correo: string;
+  rol: Rol;
+  tipoUsuario: TipoUsuario;
+  /** Distinto de `tipoUsuario` mientras el personal no lo valide; los datos de abajo son los de este tipo. */
+  tipoSolicitado: TipoUsuario;
   matricula: string;
   carrera: string;
-  rol: string;
-  semestre: number;
+  semestre: number | null;
+  numeroTrabajador: string;
 };
 
 export type Prestamo = {
@@ -168,9 +172,21 @@ export const diasRetraso = (
 export const sancion = (m: Multa) =>
   m.motivo === "retraso" ? `${dias(m.dias)} sin préstamo` : "Reponer ejemplar";
 
+/** Título de la pestaña cuando la página no existe. */
+export const NO_ENCONTRADA = "Página no encontrada";
+
 /** Primer valor de un parámetro de búsqueda, que puede llegar repetido. */
 export const uno = (v?: string | string[]) =>
   (Array.isArray(v) ? v[0] : v) ?? "";
+
+/** `ruta` si es de este sitio; si no, `otra`. Evita que un enlace ajeno mande a la persona a otro dominio. */
+export function rutaPropia(ruta: string, otra = "/") {
+  const base = "http://sitio.invalid";
+  // Se resuelve como lo hará el navegador: «//x», «/\\x» y «/.//x» apuntan a otro dominio.
+  const u = ruta.startsWith("/") ? URL.parse(ruta, base) : null;
+  const propia = u?.origin === base ? u.pathname + u.search + u.hash : "//";
+  return propia.startsWith("//") ? otra : propia;
+}
 
 /** Número de página de la URL, acotado para que no desborde el OFFSET de la consulta. */
 export const leerPagina = (v: string) =>

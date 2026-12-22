@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
@@ -9,6 +10,8 @@ import { Vacio } from "@/components/ui/tarjeta";
 import { leerPagina, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
 import { buscarUsuarios } from "@/lib/usuarios";
+
+export const metadata: Metadata = { title: "Usuarios" };
 
 const POR_PAGINA = 50;
 
@@ -104,7 +107,7 @@ export default async function Usuarios({
           >
             {filas.map((u) => (
               <tr key={u.id}>
-                <td className="min-w-48">
+                <td className="min-w-48 wrap-anywhere">
                   <Link
                     href={`/admin/usuarios/${u.id}`}
                     className="link link-hover font-medium"

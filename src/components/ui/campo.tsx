@@ -13,7 +13,7 @@ export function Campo({
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: viene del children
-    <label className="fieldset">
+    <label className="fieldset" data-error={error ? true : undefined}>
       <span className="fieldset-legend">{etiqueta}</span>
       {children}
       {ayuda && <span className="text-sm text-base-content/70">{ayuda}</span>}
@@ -128,7 +128,7 @@ export function Segmentado({
           aria-label={etiqueta}
           checked={valor === undefined ? undefined : valor === v}
           onChange={onChange && (() => onChange(v))}
-          className="join-item btn flex-1"
+          className="join-item btn min-w-0 flex-1 px-1"
         />
       ))}
     </div>

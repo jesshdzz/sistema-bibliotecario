@@ -9,10 +9,13 @@ import { authClient, mensajeError } from "@/lib/auth-client";
 export function FormularioAuth({
   modo,
   boton,
+  destino = "/",
   children,
 }: {
   modo: "entrar" | "registro";
   boton: string;
+  /** Página a la que se va después; ya validada con `rutaPropia`. */
+  destino?: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -55,7 +58,7 @@ export function FormularioAuth({
       setEnviando(false);
       return;
     }
-    router.push("/");
+    router.push(destino);
     router.refresh();
   }
 

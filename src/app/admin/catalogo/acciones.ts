@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { rutaPropia } from "@/lib/biblioteca";
 import * as catalogo from "@/lib/catalogo";
 import { exigir } from "@/lib/sesion";
 
@@ -11,6 +12,8 @@ export type EstadoAccion =
       errores?: Record<string, string>;
       avisos?: { texto: string; href?: string }[];
       mensaje?: string;
+      /** Valor con el que se confirman los avisos; «1» si falta. */
+      confirmar?: string;
     }
   | undefined;
 
@@ -38,6 +41,7 @@ function ejemplares(f: FormData) {
   }));
 }
 
+const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "");
 const confirmado = (f: FormData) => f.get("confirmar") === "1";
 
 function revalidarTitulo(tituloId: string) {
@@ -72,13 +76,15 @@ export async function actualizarTitulo(
   const r = await catalogo.actualizarTitulo({
     id,
     ficha: ficha(f),
-    confirmar: confirmado(f),
+    version: texto(f, "version"),
+    confirmar: texto(f, "confirmar"),
     usuarioId: usuario.id,
   });
   if (!("id" in r)) return r;
   revalidatePath("/admin/catalogo");
   revalidatePath("/catalogo");
-  redirect("/admin/catalogo?aviso=guardado");
+  const volver = rutaPropia(texto(f, "volver"), "/admin/catalogo");
+  redirect(`${volver}${volver.includes("?") ? "&" : "?"}aviso=guardado`);
 }
 
 export async function eliminarTitulo(

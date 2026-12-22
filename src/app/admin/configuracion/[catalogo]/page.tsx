@@ -1,14 +1,27 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CampoAccion } from "@/components/formulario-accion";
 import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
+import { NO_ENCONTRADA } from "@/lib/biblioteca";
 import { CATALOGOS, listarValores } from "@/lib/configuracion";
 import { getParametro } from "@/lib/parametros";
 import { exigir } from "@/lib/sesion";
 import { guardarValor } from "../acciones";
 import { FormularioValor } from "../formulario-valor";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/admin/configuracion/[catalogo]">): Promise<Metadata> {
+  const { catalogo } = await params;
+  return {
+    title: Object.hasOwn(CATALOGOS, catalogo)
+      ? CATALOGOS[catalogo as keyof typeof CATALOGOS].titulo
+      : NO_ENCONTRADA,
+  };
+}
 
 export default async function ValoresCatalogo({
   params,

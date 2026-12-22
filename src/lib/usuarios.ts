@@ -98,7 +98,8 @@ export async function buscarUsuarios({
   pagina: number;
   porPagina?: number;
 }): Promise<{ filas: FilaUsuario[]; total: number }> {
-  const t = q?.trim() ?? "";
+  // PostgreSQL no admite el carácter nulo en un texto.
+  const t = q?.replaceAll("\0", "").trim() ?? "";
   const patron = `%${t.replace(/[\\%_]/g, "\\$&")}%`;
   const donde = and(
     t

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import {
   BusquedaAvanzada,
@@ -19,6 +20,8 @@ import {
   opcionesFiltro,
   rutaBusqueda,
 } from "@/lib/busqueda";
+
+export const metadata: Metadata = { title: "Catálogo" };
 
 const POR_PAGINA = 20;
 

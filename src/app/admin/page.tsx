@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Cifra } from "@/components/ui/tarjeta";
 import { fecha, type Multa, type Prestamo } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Panel de administración" };
 
 export default async function Resumen() {
   await exigir("personal");
