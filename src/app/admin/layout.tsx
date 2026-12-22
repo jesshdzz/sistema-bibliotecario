@@ -1,10 +1,9 @@
-import { redirect } from "next/navigation";
 import { EnlaceNav } from "@/components/enlace-nav";
 import { Footer } from "@/components/footer";
 import { ACTIVO_MENU, Navbar } from "@/components/navbar";
 import { PanelLateral } from "@/components/panel-lateral";
 import { type Permiso, puede } from "@/lib/permisos";
-import { usuarioSesion } from "@/lib/sesion";
+import { exigir } from "@/lib/sesion";
 
 type Enlace = {
   href: string;
@@ -61,11 +60,10 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   // Solo filtra la navegación: un layout no se vuelve a ejecutar al navegar, así que cada página verifica su permiso con exigir().
-  const usuario = await usuarioSesion();
-  if (!puede(usuario?.rol, "informes")) redirect("/iniciar-sesion");
+  const usuario = await exigir("informes");
   const grupos = GRUPOS.map((g) => ({
     ...g,
-    enlaces: g.enlaces.filter((e) => puede(usuario?.rol, e.permiso)),
+    enlaces: g.enlaces.filter((e) => puede(usuario.rol, e.permiso)),
   })).filter((g) => g.enlaces.length > 0);
 
   return (
@@ -80,7 +78,7 @@ export default async function AdminLayout({
               <p className="px-3 text-sm text-base-content/70">
                 Panel del personal
               </p>
-              <p className="px-3 font-semibold">{usuario?.nombre}</p>
+              <p className="px-3 font-semibold">{usuario.nombre}</p>
               <ul className="menu mt-2 w-full gap-0.5 p-0">
                 {grupos.map((grupo) => (
                   <li key={grupo.titulo}>
