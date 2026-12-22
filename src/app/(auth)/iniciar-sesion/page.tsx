@@ -1,10 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
 import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
+import { rutaPropia, uno } from "@/lib/biblioteca";
+import { usuarioSesion } from "@/lib/sesion";
 
-export default function IniciarSesion() {
+export const metadata: Metadata = { title: "Iniciar sesión" };
+
+export default async function IniciarSesion({
+  searchParams,
+}: PageProps<"/iniciar-sesion">) {
+  const destino = rutaPropia(uno((await searchParams).volver));
+  if (await usuarioSesion()) redirect(destino);
   return (
     <>
       <div className="mb-6">
@@ -13,7 +23,7 @@ export default function IniciarSesion() {
           descripcion="Accede con tu cuenta."
         />
       </div>
-      <FormularioAuth modo="entrar" boton="Entrar">
+      <FormularioAuth modo="entrar" boton="Entrar" destino={destino}>
         <Campo etiqueta="Correo electrónico">
           <Entrada
             type="email"

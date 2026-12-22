@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CamposContrasenaNueva } from "@/components/campos-contrasena-nueva";
 import { CamposRegistro } from "@/components/campos-registro";
@@ -7,9 +9,14 @@ import { Campo, Entrada } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
+import { NOMBRE_MAX } from "@/lib/registro";
+import { usuarioSesion } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Crear cuenta" };
 
 export default async function Registro() {
   await connection();
+  if (await usuarioSesion()) redirect("/");
   const dominios = {
     alumno: await getParametro("registro.dominios_alumno"),
     trabajador: await getParametro("registro.dominios_trabajador"),
@@ -24,7 +31,13 @@ export default async function Registro() {
       </div>
       <FormularioAuth modo="registro" boton="Crear cuenta">
         <Campo etiqueta="Nombre completo">
-          <Entrada type="text" name="name" required autoComplete="name" />
+          <Entrada
+            type="text"
+            name="name"
+            required
+            maxLength={NOMBRE_MAX}
+            autoComplete="name"
+          />
         </Campo>
 
         <CamposRegistro dominios={dominios} carreras={await getCarreras()} />

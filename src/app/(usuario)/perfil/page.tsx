@@ -1,5 +1,5 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { BotonCerrarSesion } from "@/components/boton-cerrar-sesion";
 import { Papeleta } from "@/components/papeleta";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
@@ -8,16 +8,24 @@ import { Boton } from "@/components/ui/boton";
 import { Insignia } from "@/components/ui/insignia";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
-import { ESTADOS_VIVOS, type Prestamo, type Titulo } from "@/lib/biblioteca";
+import {
+  ESTADOS_VIVOS,
+  type Prestamo,
+  ROLES,
+  TIPOS_USUARIO,
+  type Titulo,
+} from "@/lib/biblioteca";
 import { getCarreras } from "@/lib/carreras";
-import { usuarioSesion } from "@/lib/sesion";
+import { pedirSesion, usuarioSesion } from "@/lib/sesion";
+
+export const metadata: Metadata = { title: "Mi cuenta" };
 
 export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
   const u = await usuarioSesion();
-  if (!u) redirect("/iniciar-sesion");
+  if (!u) return pedirSesion();
   const [{ solicitud }, carreras] = await Promise.all([
     searchParams,
-    getCarreras(),
+    getCarreras(u.carrera),
   ]);
   // shortcut: sin datos hasta conectar la base
   const titulos: Titulo[] = [];
@@ -44,19 +52,37 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
         <Tarjeta elemento="aside" className="p-6">
           <p className="text-lg font-semibold">{u.nombre}</p>
           <Insignia color="secondary" className="mt-1">
-            {u.rol}
+            {ROLES[u.rol]}
           </Insignia>
           <dl className="space-y-3 mt-6">
-            <Dato etiqueta="Matrícula" mono>
-              {u.matricula}
-            </Dato>
             <Dato etiqueta="Correo">
               <span className="break-all">{u.correo}</span>
             </Dato>
-            <Dato etiqueta="Carrera">
-              {carreras[u.carrera]?.etiqueta ?? u.carrera}
+            <Dato etiqueta="Tipo de cuenta">
+              {TIPOS_USUARIO[u.tipoUsuario]}
+              {u.tipoSolicitado !== u.tipoUsuario && (
+                <span className="block text-sm text-base-content/70">
+                  Te registraste como {TIPOS_USUARIO[u.tipoSolicitado]}: falta
+                  validar tu credencial en ventanilla.
+                </span>
+              )}
             </Dato>
-            <Dato etiqueta="Semestre">{u.semestre}</Dato>
+            {u.tipoSolicitado === "alumno" && (
+              <>
+                <Dato etiqueta="Matrícula" mono>
+                  {u.matricula}
+                </Dato>
+                <Dato etiqueta="Carrera">
+                  {carreras[u.carrera]?.etiqueta ?? u.carrera}
+                </Dato>
+                <Dato etiqueta="Semestre">{u.semestre}</Dato>
+              </>
+            )}
+            {u.tipoSolicitado === "trabajador" && (
+              <Dato etiqueta="Número de trabajador" mono>
+                {u.numeroTrabajador}
+              </Dato>
+            )}
           </dl>
         </Tarjeta>
 

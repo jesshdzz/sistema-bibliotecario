@@ -1,4 +1,5 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { cache } from "react";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
@@ -12,7 +13,7 @@ export type Aviso = { texto: string; href?: string };
 export type Resultado =
   | { id: string }
   | { errores: Errores }
-  | { avisos: Aviso[] };
+  | { avisos: Aviso[]; confirmar?: string };
 
 // ---------- Validación pura (sin BD) ----------
 
@@ -234,8 +235,24 @@ async function bloqueosEjemplares(
   lista: EjemplarDatos[],
   prefijo: (i: number) => string,
   errores: Errores,
-  antes?: { obtencion: string | null },
+  antes?: { id: string; obtencion: string | null },
 ) {
+  const vigentes = await tx
+    .select({ utm: ejemplar.numeroUtm })
+    .from(ejemplar)
+    .where(
+      and(
+        inArray(
+          ejemplar.numeroUtm,
+          lista.map((e) => e.numeroUtm),
+        ),
+        ne(ejemplar.estado, "baja"),
+        antes && ne(ejemplar.id, antes.id),
+      ),
+    );
+  for (const [i, e] of lista.entries())
+    if (vigentes.some((v) => v.utm === e.numeroUtm))
+      errores[`${prefijo(i)}numeroUtm`] = MSG_UTM;
   for (const [i, e] of lista.entries())
     if (
       e.obtencion &&
@@ -434,12 +451,16 @@ export async function crearTitulo({
 export async function actualizarTitulo({
   id,
   ficha,
+  version,
   confirmar,
   usuarioId,
 }: {
   id: string;
   ficha: Record<string, unknown>;
-  confirmar?: boolean;
+  /** `actualizado_en` del título cuando se abrió el formulario. */
+  version: string;
+  /** Vacío, o el `confirmar` que acompañó a los avisos. */
+  confirmar: string;
   usuarioId: string;
 }): Promise<Resultado> {
   const f = validarFicha(
@@ -449,13 +470,28 @@ export async function actualizarTitulo({
   if (Object.keys(f.errores).length) return { errores: f.errores };
 
   return db.transaction(async (tx) => {
+    // De uno en uno: dos personas que guardan a la vez verían la misma versión.
+    await tx
+      .select({ id: titulo.id })
+      .from(titulo)
+      .where(eq(titulo.id, id))
+      .for("no key update");
     const antes = await fichaCompleta(tx, id);
     if (!antes) return form("El título no existe.");
     const errores: Errores = {};
     await bloqueosFicha(tx, f.datos, errores, antes);
     if (Object.keys(errores).length) return { errores };
     const avisos = await avisosTitulo(tx, f.datos, id);
-    if (avisos.length && !confirmar) return { avisos };
+    // Se confirma una versión concreta: aceptar otro aviso no autoriza a pisar un cambio que llegó después.
+    const actual = antes.actualizadoEn.toISOString();
+    const ajeno = version !== actual && confirmar !== actual;
+    if (ajeno)
+      avisos.unshift({
+        texto:
+          "Alguien guardó cambios en este título después de que lo abriste. Si guardas, los tuyos reemplazan a los suyos; los suyos quedan en el historial de cambios.",
+      });
+    if (ajeno || (avisos.length && !confirmar))
+      return { avisos, confirmar: actual };
 
     const { isbns, materias, ...columnas } = f.datos;
     await tx.update(titulo).set(columnas).where(eq(titulo.id, id));
@@ -658,7 +694,8 @@ export async function darDeBajaEjemplar({
 
 const esUuid = (v: unknown): v is string => z.uuid().safeParse(v).success;
 
-export async function obtenerTitulo(id: string) {
+// cache: la página y el título de la pestaña piden lo mismo en una sola petición.
+export const obtenerTitulo = cache(async (id: string) => {
   if (!esUuid(id)) return undefined;
   const [fila] = await db.select().from(titulo).where(eq(titulo.id, id));
   if (!fila) return undefined;
@@ -688,6 +725,17 @@ export async function obtenerTitulo(id: string) {
     materias: materias.map((m) => m.materia),
     ejemplares,
   };
+});
+
+export async function contarAcervo() {
+  const [porEstado, titulos] = await Promise.all([
+    db
+      .select({ estado: ejemplar.estado, total: count() })
+      .from(ejemplar)
+      .groupBy(ejemplar.estado),
+    db.$count(titulo),
+  ]);
+  return { porEstado, titulos };
 }
 
 /** Todos los valores, también los inactivos: los títulos viejos los conservan y hay que poder mostrarlos. */

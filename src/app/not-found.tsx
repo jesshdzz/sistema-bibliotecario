@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
+import { NO_ENCONTRADA } from "@/lib/biblioteca";
+
+export const metadata: Metadata = { title: NO_ENCONTRADA };
 
 export default function NoEncontrado() {
   return (

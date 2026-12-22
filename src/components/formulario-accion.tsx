@@ -136,6 +136,10 @@ export function FormularioAccion({
 
   useEffect(() => {
     if (estado?.mensaje) ref.current?.reset();
+    const campo = ref.current?.querySelector("[data-error]");
+    if (campo instanceof HTMLLabelElement)
+      campo.control?.focus({ preventScroll: true });
+    campo?.scrollIntoView({ block: "nearest" });
   }, [estado]);
 
   return (
@@ -185,7 +189,7 @@ export function FormularioAccion({
                 <Boton
                   type="submit"
                   name="confirmar"
-                  value="1"
+                  value={estado.confirmar ?? "1"}
                   disabled={pending}
                 >
                   {textoConfirmar}
@@ -214,7 +218,13 @@ export function CampoAccion({
 /** Error de un grupo de campos, que no cabe en un solo `CampoAccion`. */
 export function ErrorCampo({ nombre }: { nombre: string }) {
   const error = useEstadoFormulario().errores[nombre];
-  return error && <p className="text-sm text-error">{error}</p>;
+  return (
+    error && (
+      <p data-error className="text-sm text-error">
+        {error}
+      </p>
+    )
+  );
 }
 
 /** Botón submit que se deshabilita mientras la acción corre. */

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Boton } from "@/components/ui/boton";
 import { InsigniaMulta } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -13,6 +14,8 @@ import {
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { CeldaUsuario, Pestanas, TablaPendientes } from "../prestamos/celdas";
+
+export const metadata: Metadata = { title: "Retardos y multas" };
 
 const FILTROS = [
   ["", "Todas"],

@@ -14,8 +14,10 @@ const MENSAJES: Record<string, string> = {
   USER_ALREADY_EXISTS: "Ya existe una cuenta con ese correo.",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya existe una cuenta con ese correo.",
   INVALID_EMAIL: "El correo no es válido.",
-  PASSWORD_TOO_SHORT: `La contraseña debe tener al menos ${CONTRASENA.min} caracteres.`,
-  PASSWORD_TOO_LONG: `La contraseña debe tener como máximo ${CONTRASENA.max} caracteres.`,
+  PASSWORD_TOO_SHORT: "La contraseña debe tener al menos 8 caracteres.",
+  PASSWORD_TOO_LONG: "La contraseña admite hasta 128 caracteres.",
+  VALIDATION_ERROR:
+    "El correo no es válido. Revisa que esté completo, como nombre@dominio.com.",
 };
 
 export function mensajeError(error: ErrorAuth) {

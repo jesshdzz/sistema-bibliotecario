@@ -6,7 +6,10 @@ import { db, schema } from "@/db";
 import { getCarreras } from "./carreras";
 import { CONTRASENA, errorContrasena } from "./contrasena";
 import { getParametro } from "./parametros";
-import { datosRegistro } from "./registro";
+import { datosRegistro, nombreRegistro } from "./registro";
+
+const registroInvalido = (message?: string) =>
+  new APIError("BAD_REQUEST", { message, code: "REGISTRO_INVALIDO" });
 
 // Endpoints que fijan una contraseña nueva y el campo del cuerpo que la trae
 const CAMPO_CONTRASENA_NUEVA: Record<string, string> = {
@@ -79,6 +82,8 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
+          const n = nombreRegistro(user.name);
+          if ("error" in n) throw registroInvalido(n.error);
           const r = datosRegistro(user, {
             dominios: {
               alumno: await getParametro("registro.dominios_alumno"),
@@ -86,15 +91,12 @@ export const auth = betterAuth({
             },
             carreras: await getCarreras(),
           });
-          if ("error" in r)
-            throw new APIError("BAD_REQUEST", {
-              message: r.error,
-              code: "REGISTRO_INVALIDO",
-            });
+          if ("error" in r) throw registroInvalido(r.error);
           return {
             data: {
               ...user,
               ...r.datos,
+              name: n.nombre,
               rol: "usuario",
               tipoUsuario: "publico",
             },

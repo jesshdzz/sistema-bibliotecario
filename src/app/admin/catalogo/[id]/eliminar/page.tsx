@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { BotonEnviar, FormularioAccion } from "@/components/formulario-accion";
@@ -9,6 +10,8 @@ import { Tarjeta } from "@/components/ui/tarjeta";
 import { obtenerTitulo } from "@/lib/catalogo";
 import { exigir } from "@/lib/sesion";
 import { eliminarTitulo } from "../../acciones";
+
+export const metadata: Metadata = { title: "Eliminar título" };
 
 /** Confirmación previa a eliminar un título: una página, sin estado de modal. */
 export default async function EliminarTitulo({

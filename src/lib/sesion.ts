@@ -13,16 +13,29 @@ export const usuarioSesion = cache(async (): Promise<Usuario | undefined> => {
     id: user.id,
     nombre: user.name,
     correo: user.email,
+    rol: user.rol,
+    tipoUsuario: user.tipoUsuario,
+    tipoSolicitado: user.tipoSolicitado ?? "publico",
     matricula: user.matricula ?? "",
     carrera: user.carrera ?? "",
-    rol: user.rol,
-    semestre: user.semestre ?? 0,
+    semestre: user.semestre ?? null,
+    numeroTrabajador: user.numeroTrabajador ?? "",
   };
 });
 
+/** Lleva a «Iniciar sesión» y de ahí de vuelta a la página pedida, que `proxy.ts` deja en la cabecera. */
+export async function pedirSesion(): Promise<never> {
+  const ruta = (await headers()).get("x-ruta");
+  redirect(
+    ruta
+      ? `/iniciar-sesion?${new URLSearchParams({ volver: ruta })}`
+      : "/iniciar-sesion",
+  );
+}
+
 export async function exigir(permiso: Permiso): Promise<Usuario> {
   const usuario = await usuarioSesion();
-  if (!usuario) redirect("/iniciar-sesion");
+  if (!usuario) return pedirSesion();
   if (!puede(usuario.rol, permiso)) notFound();
   return usuario;
 }

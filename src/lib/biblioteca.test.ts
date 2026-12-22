@@ -8,6 +8,7 @@ import {
   leerPagina,
   normalizar,
   pieDeImprenta,
+  rutaPropia,
 } from "./biblioteca";
 
 test("normaliza acentos, mayúsculas y espacios", () => {
@@ -76,4 +77,22 @@ test("filasEjemplares: una fila por tomo y copia; el dato único queda vacío", 
   ]);
   expect(filasEjemplares(0, 3)).toEqual([]);
   expect(filasEjemplares(200, 200)).toHaveLength(200);
+});
+
+test("rutaPropia solo acepta rutas del propio sitio", () => {
+  for (const ruta of ["/admin", "/admin/catalogo?q=a%20b&pagina=3", "/a#b"])
+    expect(rutaPropia(ruta)).toBe(ruta);
+  for (const ajena of [
+    "",
+    "admin",
+    "https://otro.mx",
+    "//otro.mx",
+    "/\\otro.mx",
+    "/\t/otro.mx",
+    "/.//otro.mx",
+    "/a/..//otro.mx",
+    "javascript:alert(1)",
+  ])
+    expect(rutaPropia(ajena)).toBe("/");
+  expect(rutaPropia("//otro.mx", "/admin/catalogo")).toBe("/admin/catalogo");
 });

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   BotonEnviar,
   CampoAccion,
@@ -21,6 +22,8 @@ import {
 } from "@/lib/parametros";
 import { exigir } from "@/lib/sesion";
 import { guardarParametros } from "./acciones";
+
+export const metadata: Metadata = { title: "Configuración" };
 
 const SIN_PRESTAMOS =
   "Se aplicarán cuando el sistema registre préstamos; mientras tanto, ya puedes dejarlos listos.";

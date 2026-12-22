@@ -22,7 +22,7 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 10 | Pie de imprenta | `pie_imprenta` | Bibliotecario | 260 verificado ($a lugar, $b editorial, $c fecha); ver Q17 |
 | 11 | Descripción física (páginas, volumen, dimensiones…) | `descripcion_fisica` (texto) | Bibliotecario | 300 verificado |
 | 12 | Colección o serie | `coleccion_serie` | Bibliotecario | 490 / 830 por verificar |
-| 13 | Checkbox "es tesis" | `es_tesis` (booleano) | Bibliotecario | Se relaciona con 502; al marcarla, la categoría pasa a Tesis (Q05) |
+| 13 | Checkbox "es tesis" | `es_tesis` (booleano) | Bibliotecario | Se relaciona con 502; al marcarla, la categoría pasa a Tesis (Q05); al desmarcarla, vuelve a la que tenía |
 | 14 | Notas generales | `notas_generales` | Bibliotecario | 500 verificado |
 | 15 | Notas de contenido | `notas_contenido` | Bibliotecario | 505 / 520 por verificar |
 | 16 | Notas de tesis | `notas_tesis` (visible si `es_tesis`) | Bibliotecario | 502 verificado (nota de disertación) |
@@ -43,6 +43,7 @@ Reglas:
 - Validar ISBN-10 e ISBN-13 con su dígito verificador; aceptar títulos sin ISBN (captura manual obligatoria, P28).
 - Autocompletar por ISBN con Open Library (adaptador propio, caché) solo rellena lo que encuentre; el bibliotecario revisa y completa. Nunca sobrescribas lo que ya capturó.
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
+- Si alguien más guardó el título mientras se editaba, el sistema lo avisa y pide confirmar antes de reemplazar sus cambios (2026-12-16).
 - Eliminar un título solo corrige un alta por error y solo sin historial; retirarlo del acervo es **baja** de sus ejemplares, con motivo. Los títulos migrados del sistema heredado no se pueden eliminar hasta la fase 2 de la migración: su historial de préstamos sigue en el sistema anterior y no se puede comprobar (decisión del 2026-12-02).
 
 ### Validaciones de captura y edición

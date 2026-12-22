@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Project
 
 University library loan system, built as a social-service project at the vice-rectorate (2 developers, 3 librarians). The client's official name is "Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería" (the site name stays as is). Students request books from their own devices and pick them up at the desk within 30 minutes; librarians manage the catalogue (MARC 21 structure, LCC classification), the desk, sanctions and reports. Users register and sign in with email and password, like on any website; people outside the university can register too (Google-only access is not confirmed and is not a requirement). A new account is `publico`; librarians promote it to student or staff after validating the credential.
@@ -11,44 +9,26 @@ University library loan system, built as a social-service project at the vice-re
 ## Commands
 
 ```bash
-pnpm dev        # start dev server (Turbopack)
-pnpm build      # production build
-pnpm lint       # biome check
-pnpm format     # biome format --write
-pnpm typecheck  # next typegen && tsc --noEmit
-pnpm test       # vitest run (src/**/*.test.ts, scripts/**/*.test.ts); pass a path to filter, e.g. pnpm test scripts/migracion
-pnpm db:generate  # create a migration in drizzle/ after editing src/db/schema
-pnpm db:migrate   # apply migrations
 pnpm migracion:libros <dump> [--reemplazar] [--excluir=<file>]  # legacy library migration, phase 1 (books); loads the dump into schema `legacy`, then fills titulo/ejemplar and writes <dump>.conflictos.csv next to the dump. --excluir: one ficha number per line to leave out (Q36)
 pnpm cuenta:administrador <email>  # promote a registered account to administrador (initial staff account; logs to bitacora)
 ```
 
-Tests: vitest (`vitest.config.mts`) with unit tests next to the code they cover: pure helpers in `src/lib/` (ISBN, LCC, publication date, permissions, catalogue, sign-up and password validation, search criteria, parameter forms, date and text helpers) and the migration's parsing in `scripts/migracion/` (`dump.ts`, `texto.ts`), plus `acciones.test.ts` next to the server actions in `src/app/admin/*/`, which mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
+Tests: vitest, unit tests next to the code they cover. `acciones.test.ts`, next to the server actions in `src/app/admin/*/`, mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
 
 Drizzle: after changing `src/db/schema/`, run `pnpm db:generate` and commit the SQL in `drizzle/`. Never edit an applied migration. CI fails if schema and migrations differ.
 
 ## Stack
 
 - Next.js 16 (App Router) — read `node_modules/next/dist/docs/` before writing Next.js code; this version may differ from training data
-- React 19, TypeScript, Tailwind CSS 4 + DaisyUI 5
-- Drizzle ORM + `pg` (PostgreSQL)
-- better-auth for authentication with email and password sign-up/sign-in (user, session, account, verification tables in `src/db/schema/auth.ts`; `account.password` already exists); configured in `src/lib/auth.ts` (client in `src/lib/auth-client.ts`, session helper in `src/lib/sesion.ts`). Google is not required (spec Q24)
-- Biome for linting and formatting (2-space indent, double quotes — Biome defaults)
-- `output: 'standalone'` in `next.config.ts` — containerized deploy
 
 ## Architecture
 
 **Database** (`src/db/`):
 
-- `src/db/index.ts`: Drizzle client with singleton pool (reused in dev via `globalThis`)
-- `src/db/schema/auth.ts`: better-auth tables + relations, plus the domain columns on `user`; edit by hand (the better-auth CLI is not installed) and keep it in sync with `additionalFields`
-- `src/db/schema/dominio.ts`: library domain per `docs/spec/01-dominio.md`: categoria and catalogo_valor (editable catalogues), titulo (22-field MARC-style record, immutable system-generated `numero_ficha`, LCC with a sort key, plus the 10 "datos anexos" columns listed in `DATOS_ANEXOS` of `src/lib/biblioteca.ts`: one text field per role, several people separated by `;`) with titulo_materia, titulo_busqueda (derived search text per title; only the triggers write it, so a new searchable field must be added to `refrescar_busqueda` in a new migration), ejemplar (copies, `numero_utm` unique among non-`baja` copies via partial index, baja metadata checked), prestamo (loans with `folio`, partial unique index: one live loan per user), prestamoItem (copies in a loan, partial unique index: one live item per copy, return condition), parametro (config), bitacora (audit log). Sanctions are not modelled yet
-- `src/db/schema/auth.ts`: besides the better-auth tables, `user` carries the domain columns (`rol`, `tipo_usuario`, `tipo_solicitado`, `matricula`, `carrera`, `semestre`, `numero_trabajador`, `estatus`), declared as `user.additionalFields` in `src/lib/auth.ts`; there is no `perfil_usuario` table
-- Enums: tipoMaterial, estadoEjemplar, modalidadPrestamo, estadoPrestamo, tipoAutor, condicionDevolucion (domain); rolUsuario, tipoUsuario, estatusPadron (in `auth.ts`, next to `user`)
+- `src/db/schema/auth.ts`: edit by hand (the better-auth CLI is not installed) and keep it in sync with `user.additionalFields` in `src/lib/auth.ts`
+- `src/db/schema/dominio.ts`: the "datos anexos" columns of titulo (`DATOS_ANEXOS` in `src/lib/biblioteca.ts`) are one text field per role, several people separated by `;`. Only the triggers write `titulo_busqueda`, so a new searchable field must be added to `refrescar_busqueda` in a new migration
 
-**App** (`src/app/`): Next.js App Router, mostly scaffolded.
-
-**Env**: `.env` (gitignored). `.env.example` (dev) and `.env.prod.example` (production) are templates—keep in sync when adding vars. Requires `DATABASE_URL`.
+**Env**: `.env.example` (dev) and `.env.prod.example` (production) are templates: keep them in sync when adding vars.
 
 ## Specification (read before building)
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Identificadores } from "@/components/identificadores";
 import { AvisoGuardado } from "@/components/ui/alerta";
@@ -5,13 +6,28 @@ import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
-import { fecha, fechaHora, uno } from "@/lib/biblioteca";
+import {
+  fecha,
+  fechaHora,
+  NO_ENCONTRADA,
+  rutaPropia,
+  uno,
+} from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { FichaTitulo } from "./ficha-titulo";
 import { FormularioTitulo } from "./formulario-titulo";
 import { AltaEjemplar } from "./formularios-ejemplar";
+import { HistorialTitulo } from "./historial-titulo";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/admin/catalogo/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (id === "nuevo") return { title: "Nuevo título" };
+  return { title: (await obtenerTitulo(id))?.titulo ?? NO_ENCONTRADA };
+}
 
 const AVISOS: Record<string, string> = {
   ejemplar_actualizado: "Ejemplar actualizado.",
@@ -26,7 +42,9 @@ export default async function EditarTitulo({
   const usuario = await exigir("catalogo");
   const edita = puede(usuario.rol, "gestion");
   const { id } = await params;
-  const aviso = AVISOS[uno((await searchParams).aviso)];
+  const sp = await searchParams;
+  const aviso = AVISOS[uno(sp.aviso)];
+  const volver = rutaPropia(uno(sp.volver), "/admin/catalogo");
   const nuevo = id === "nuevo";
   const [titulo, opciones] = await Promise.all([
     nuevo ? undefined : obtenerTitulo(id),
@@ -87,6 +105,7 @@ export default async function EditarTitulo({
           titulo={titulo}
           opciones={opciones}
           fechaCaptura={fechaCaptura}
+          volver={volver}
         />
       ) : (
         <FormularioTitulo
@@ -94,6 +113,7 @@ export default async function EditarTitulo({
           opciones={opciones}
           nuevo={nuevo}
           fechaCaptura={fechaCaptura}
+          volver={volver}
         />
       )}
 
@@ -151,6 +171,12 @@ export default async function EditarTitulo({
             tituloId={titulo.id}
             obtenciones={opciones.obtenciones}
           />
+        </Seccion>
+      )}
+
+      {titulo && (
+        <Seccion titulo="Historial de cambios">
+          <HistorialTitulo id={titulo.id} opciones={opciones} />
         </Seccion>
       )}
     </>
