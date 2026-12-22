@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import { Boton } from "@/components/ui/boton";
 import { Campo, Entrada } from "@/components/ui/campo";
@@ -18,6 +19,8 @@ import {
   CeldaUsuario,
   TablaPendientes,
 } from "../prestamos/celdas";
+
+export const metadata: Metadata = { title: "Devoluciones" };
 
 export default async function Devoluciones({
   searchParams,

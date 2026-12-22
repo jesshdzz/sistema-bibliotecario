@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { TarjetaTitulo } from "@/components/tarjeta-titulo";
@@ -17,6 +18,8 @@ import { Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Cifra, Tarjeta, Vacio } from "@/components/ui/tarjeta";
 import type { FilaTitulo } from "@/lib/busqueda";
+
+export const metadata: Metadata = { title: "Estilos" };
 
 // shortcut: sin datos hasta conectar la base (paso 4 de docs/spec/README.md)
 const titulos: FilaTitulo[] = [];

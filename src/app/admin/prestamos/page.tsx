@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Form from "next/form";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Boton } from "@/components/ui/boton";
@@ -6,6 +7,8 @@ import { Encabezado } from "@/components/ui/pagina";
 import { normalizar, type Prestamo, uno } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
 import { Pestanas } from "./celdas";
+
+export const metadata: Metadata = { title: "Préstamos" };
 
 const FILTROS = [
   ["", "Todos"],

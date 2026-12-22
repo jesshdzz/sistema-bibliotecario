@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Boton } from "@/components/ui/boton";
 import { Opcion } from "@/components/ui/campo";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -6,6 +7,8 @@ import { listarCategorias } from "@/lib/configuracion";
 import { exigir } from "@/lib/sesion";
 import { guardarCategoria } from "../acciones";
 import { FormularioValor } from "../formulario-valor";
+
+export const metadata: Metadata = { title: "Categorías" };
 
 const Permisos = ({
   domicilio,

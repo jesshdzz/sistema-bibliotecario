@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Alerta, AvisoGuardado } from "@/components/ui/alerta";
@@ -10,6 +11,8 @@ import type { Carreras } from "@/lib/registro";
 import { exigir } from "@/lib/sesion";
 import { type DetalleUsuario as Detalle, obtenerUsuario } from "@/lib/usuarios";
 import { CambiarRol, ValidarTipo } from "./formularios-usuario";
+
+export const metadata: Metadata = { title: "Detalle de usuario" };
 
 const AVISOS: Record<string, string> = {
   tipo_validado: "Tipo validado.",
