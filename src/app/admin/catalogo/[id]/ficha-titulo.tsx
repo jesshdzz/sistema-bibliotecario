@@ -16,10 +16,12 @@ export function FichaTitulo({
   titulo: t,
   opciones,
   fechaCaptura,
+  volver,
 }: {
   titulo: NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>;
   opciones: Awaited<ReturnType<typeof opcionesCatalogo>>;
   fechaCaptura: string;
+  volver: string;
 }) {
   const etiqueta = (
     lista: { codigo: string; etiqueta: string }[],
@@ -126,7 +128,7 @@ export function FichaTitulo({
           );
         })}
         <div className="flex justify-end">
-          <Boton href="/admin/catalogo" variante="texto">
+          <Boton href={volver} variante="texto">
             Volver
           </Boton>
         </div>

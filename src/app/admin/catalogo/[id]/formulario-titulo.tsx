@@ -104,18 +104,23 @@ export function FormularioTitulo({
   opciones,
   nuevo,
   fechaCaptura,
+  volver,
 }: {
   inicial?: Inicial;
   opciones: Listas;
   nuevo: boolean;
   /** Ya con formato: el servidor y el navegador no siempre escriben igual la hora. */
   fechaCaptura: string;
+  /** Búsqueda de la que se vino, para regresar a ella. */
+  volver: string;
 }) {
   const t = inicial;
   const [esTesis, setEsTesis] = useState(t?.esTesis ?? false);
   const [categoriaId, setCategoriaId] = useState(t?.categoriaId ?? "");
   const isbns = useFilas(t?.isbns ?? []);
   const materias = useFilas(t?.materias ?? []);
+  // Fija la versión que se abrió: si la página se refresca, lo escrito sigue partiendo de esta.
+  const [version] = useState(t?.actualizadoEn.toISOString());
   const [libros, setLibros] = useState(1);
   const [copias, setCopias] = useState(1);
 
@@ -135,9 +140,16 @@ export function FormularioTitulo({
     <FormularioAccion
       accion={nuevo ? crearTitulo : actualizarTitulo}
       avisarSinGuardar
-      className="tarjeta p-6"
+      // scroll-mt: al ir a un campo con error, que no quede debajo de la barra fija con la ficha y los UTM.
+      className="tarjeta p-6 **:scroll-mt-40"
     >
-      {t && <input type="hidden" name="id" value={t.id} />}
+      {t && (
+        <>
+          <input type="hidden" name="id" value={t.id} />
+          <input type="hidden" name="version" value={version} />
+          <input type="hidden" name="volver" value={volver} />
+        </>
+      )}
       {/* La fila va dentro: los mensajes de FormularioAccion quedan debajo, a todo el ancho */}
       <div className="flex flex-col gap-x-6 gap-y-4 sm:flex-row">
         {t?.clasificacionLcc && <EtiquetaLomo signatura={t.clasificacionLcc} />}
@@ -490,7 +502,7 @@ export function FormularioTitulo({
           )}
 
           <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <Boton href="/admin/catalogo" variante="texto">
+            <Boton href={volver} variante="texto">
               Cancelar
             </Boton>
             <BotonEnviar>
