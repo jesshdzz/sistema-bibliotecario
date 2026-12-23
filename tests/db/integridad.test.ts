@@ -7,6 +7,8 @@ import {
   agregarEjemplar,
   crearTitulo,
   eliminarTitulo,
+  revisarFicha,
+  revisarUtms,
 } from "@/lib/catalogo";
 import {
   fichasDisponibles,
@@ -581,6 +583,83 @@ describe("avisos de UTM", () => {
     expect(await crear(["7", "6", "8"])).toHaveProperty("id");
     expect(await crear(["4"])).toEqual(CONFLICTO);
     expect(await crear(["4"], ["utm-conflicto:4"])).toHaveProperty("id");
+  });
+});
+
+describe("revisar un número antes de guardar", () => {
+  const LIBRE = { avisos: [] };
+  const OCUPADO = {
+    error: "Ese número UTM ya lo tiene otro ejemplar vigente.",
+    avisos: [],
+  };
+  const salto = (utm: number, siguiente: number) => ({
+    avisos: [
+      `El UTM ${utm} se salta la numeración: el siguiente es ${siguiente}.`,
+    ],
+  });
+
+  it("ficha: vacía, siguiente, ocupada, hueco, en conflicto, saltada y de relleno", async () => {
+    for (let i = 0; i < 4; i++) await nuevoTitulo();
+    await db.delete(titulo).where(inArray(titulo.numeroFicha, [2, 3]));
+    await db
+      .insert(numeroApartado)
+      .values({ tipo: "ficha", numero: 3, motivo: "«X», duplicada" });
+    expect(await revisarFicha(" ")).toBeUndefined();
+    expect(await revisarFicha("5")).toEqual(LIBRE);
+    expect(await revisarFicha("1")).toEqual({
+      error: "Esa ficha ya la tiene otro título.",
+      avisos: [],
+    });
+    expect(await revisarFicha("2")).toEqual(LIBRE);
+    expect(await revisarFicha("3")).toEqual({
+      avisos: [
+        "La ficha 3 ya existía en el sistema anterior: «X», duplicada. Confirma que es la de este título.",
+      ],
+    });
+    expect(await revisarFicha("6")).toEqual({
+      error: "La siguiente ficha es 5: deja el campo vacío para tomarla.",
+      avisos: [],
+    });
+    expect(await revisarFicha("0")).toHaveProperty(
+      "error",
+      "Escribe un número de ficha válido.",
+    );
+  });
+
+  it("UTM: cada fila con lo suyo, y las vacías sin nada", async () => {
+    await conUtm("5");
+    await conUtm("3", true);
+    expect(await revisarUtms(["", "5", "005", "2", "3", "2"])).toEqual([
+      undefined,
+      OCUPADO,
+      OCUPADO,
+      LIBRE,
+      {
+        avisos: [
+          "El UTM 3 perteneció a un ejemplar dado de baja: confirma que se quitó su etiqueta.",
+        ],
+      },
+      { error: "Número UTM repetido en el formulario.", avisos: [] },
+    ]);
+  });
+
+  it("UTM: los seguidos no se saltan la numeración, y no confunde 6 con 66", async () => {
+    await conUtm("5");
+    expect(await revisarUtms(["7", "6", "8"])).toEqual([LIBRE, LIBRE, LIBRE]);
+    expect(await revisarUtms(["6", "66"])).toEqual([LIBRE, salto(66, 7)]);
+  });
+
+  it("UTM: al editar, el suyo no se revisa aunque lleve ceros", async () => {
+    await conUtm("5");
+    const [e] = await db
+      .insert(ejemplar)
+      .values({ tituloId: (await nuevoTitulo()).id, numeroUtm: "500" })
+      .returning();
+    expect(await revisarUtms(["500"], e.id)).toEqual([undefined]);
+    expect(await revisarUtms(["0500"], e.id)).toEqual([undefined]);
+    expect(await revisarUtms(["500"])).toEqual([OCUPADO]);
+    expect(await revisarUtms(["5"], e.id)).toEqual([OCUPADO]);
+    expect(await revisarUtms(["4"], e.id)).toEqual([LIBRE]);
   });
 });
 

@@ -33,4 +33,10 @@ describe("acciones del catálogo", () => {
       "exigir:catalogo",
     );
   });
+
+  it("revisarNumeros exige catalogo", async () => {
+    await expect(acciones.revisarNumeros("utm", ["1"])).rejects.toThrow(
+      "exigir:catalogo",
+    );
+  });
 });
