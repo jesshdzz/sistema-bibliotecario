@@ -5,7 +5,13 @@ import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Alerta } from "@/components/ui/alerta";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { type Prestamo, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
+import {
+  esTrabajador,
+  type Prestamo,
+  ROLES,
+  TIPOS_USUARIO,
+  uno,
+} from "@/lib/biblioteca";
 import { getCarreras } from "@/lib/carreras";
 import { puede } from "@/lib/permisos";
 import type { Carreras } from "@/lib/registro";
@@ -29,7 +35,7 @@ function resumen(u: Detalle, carreras: Carreras) {
       u.carrera && (carreras.get(u.carrera)?.etiqueta ?? u.carrera),
       u.semestre && `${u.semestre}.º semestre`,
     );
-  if (u.tipoSolicitado === "trabajador")
+  if (esTrabajador(u.tipoSolicitado))
     partes.push(u.numeroTrabajador && `Nº ${u.numeroTrabajador}`);
   return partes.filter(Boolean).join(" · ");
 }

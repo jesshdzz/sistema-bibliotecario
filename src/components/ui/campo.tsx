@@ -149,7 +149,7 @@ export function Segmentado({
           aria-label={etiqueta}
           checked={valor === undefined ? undefined : valor === v}
           onChange={onChange && (() => onChange(v))}
-          className="join-item btn min-w-0 flex-1 px-1"
+          className="join-item btn min-w-0 flex-auto px-1"
         />
       ))}
     </div>

@@ -9,6 +9,7 @@ import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
 import {
   ESTADOS_VIVOS,
+  esTrabajador,
   type Prestamo,
   ROLES,
   TIPOS_USUARIO,
@@ -76,7 +77,7 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
                 <Dato etiqueta="Semestre">{u.semestre}</Dato>
               </>
             )}
-            {u.tipoSolicitado === "trabajador" && (
+            {esTrabajador(u.tipoSolicitado) && (
               <Dato etiqueta="Número de trabajador" mono>
                 {u.numeroTrabajador}
               </Dato>
