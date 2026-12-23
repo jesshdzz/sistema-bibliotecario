@@ -19,13 +19,16 @@ export default function AuthLayout({
           className="-z-10 object-cover"
         />
         <span className="absolute inset-0 -z-10 bg-primary/85" />
-        <Link href="/" className="self-start leading-tight">
-          <span className="block text-lg font-semibold">Biblioteca</span>
-          <span className="block text-xs text-primary-content/80">
-            Universidad Tecnológica de la Mixteca
+        <Link href="/" className="flex items-center gap-3 self-start">
+          <Image src="/master-1024.png" alt="" width={40} height={40} />
+          <span className="leading-tight">
+            <span className="block text-xl font-semibold">Biblioteca</span>
+            <span className="block text-xs text-primary-content/80">
+              Universidad Tecnológica de la Mixteca
+            </span>
           </span>
         </Link>
-        <p className="hidden max-w-[16ch] text-4xl font-bold leading-tight lg:block">
+        <p className="hidden max-w-[16ch] font-serif text-4xl font-bold leading-tight lg:block">
           Consulta el acervo y gestiona tus préstamos
         </p>
         <p className="hidden text-sm text-primary-content/80 lg:block">

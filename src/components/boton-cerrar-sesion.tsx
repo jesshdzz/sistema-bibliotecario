@@ -17,13 +17,7 @@ export function BotonCerrarSesion({ className }: { className?: string }) {
       Cerrar sesión
     </button>
   ) : (
-    <Boton
-      data-salida
-      variante="contorno"
-      color="neutral"
-      tamano="sm"
-      onClick={salir}
-    >
+    <Boton data-salida variante="contorno" color="neutral" onClick={salir}>
       Cerrar sesión
     </Boton>
   );

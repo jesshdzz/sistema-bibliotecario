@@ -35,6 +35,7 @@ export default async function EliminarTitulo({
       <Encabezado
         titulo="Eliminar título"
         descripcion="Se quitará del catálogo la ficha junto con todos sus ejemplares. Esta acción no se puede deshacer."
+        volver="/admin/catalogo"
       />
       <Tarjeta className="max-w-2xl space-y-6 p-6">
         <div className="flex gap-4">

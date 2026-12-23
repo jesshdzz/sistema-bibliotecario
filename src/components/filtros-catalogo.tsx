@@ -1,6 +1,6 @@
 import Form from "next/form";
 import Link from "next/link";
-import { Boton } from "@/components/ui/boton";
+import { Boton, clasesBoton } from "@/components/ui/boton";
 import { Campo, Entrada, Selector } from "@/components/ui/campo";
 import { Desplegable } from "@/components/ui/desplegable";
 import {
@@ -116,7 +116,7 @@ function BusquedaAvanzada({
       <summary className="w-fit cursor-pointer py-3 text-sm font-semibold">
         Búsqueda avanzada
       </summary>
-      <div className="tarjeta p-5 text-base-content">
+      <div className={b.interno ? "py-3" : "tarjeta p-5 text-base-content"}>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
           <Bloque etiqueta="Obra">
             {texto("titulo")}
@@ -165,26 +165,42 @@ function BusquedaAvanzada({
   );
 }
 
+// El público va sobre la banda oscura de la portada; el del personal, en tarjeta como los demás buscadores del panel.
+const ASPECTO = {
+  publico: {
+    form: "",
+    fila: "flex flex-col gap-2 sm:flex-row",
+    entrada: "w-full min-w-0 text-base-content sm:flex-1",
+    color: "secondary",
+    tamano: "lg",
+  },
+  interno: {
+    form: "tarjeta px-4 pt-4 pb-1",
+    fila: "flex flex-wrap gap-3",
+    entrada: "min-w-0 grow basis-64",
+    color: "primary",
+    tamano: "md",
+  },
+} as const;
+
 /** Caja de búsqueda con la avanzada debajo. */
 export function Buscador({
   base,
   b,
   opciones,
   placeholder,
-  color = "primary",
 }: {
   /** Ruta de la página de resultados. */
   base: string;
   b: Busqueda;
   opciones: Opciones;
   placeholder: string;
-  /** `secondary` sobre fondo oscuro. */
-  color?: "primary" | "secondary";
 }) {
+  const aspecto = ASPECTO[b.interno ? "interno" : "publico"];
   return (
     // key: al cambiar la búsqueda se vuelve a montar y los campos coinciden con la URL
     <div key={JSON.stringify(b)}>
-      <Form action={base}>
+      <Form action={base} className={aspecto.form}>
         {/* Se eligen fuera del formulario: van ocultos para que una búsqueda nueva los conserve. */}
         {(["categoria", "disponibles", "orden"] as const).map(
           (c) =>
@@ -192,17 +208,17 @@ export function Buscador({
               <input key={c} type="hidden" name={c} defaultValue={b[c]} />
             ),
         )}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className={aspecto.fila}>
           <Entrada
             type="search"
             name="q"
-            tamano="lg"
+            tamano={aspecto.tamano}
             aria-label="Buscar"
             defaultValue={b.q}
             placeholder={placeholder}
-            className="w-full min-w-0 text-base-content sm:flex-1"
+            className={aspecto.entrada}
           />
-          <Boton type="submit" color={color} tamano="lg">
+          <Boton type="submit" color={aspecto.color} tamano={aspecto.tamano}>
             Buscar
           </Boton>
         </div>
@@ -288,11 +304,11 @@ export function BarraResultados({
           {b.q && ` para «${b.q}»`}
         </p>
         {hayFiltros(b) && (
-          <Boton href={base} variante="texto" tamano="sm">
-            Limpiar búsqueda
+          <Boton href={base} variante="texto">
+            Limpiar
           </Boton>
         )}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex w-full flex-wrap gap-3 sm:ml-auto sm:w-auto">
           {!b.disponibles && (
             <Boton
               href={con({ disponibles: "1" })}
@@ -305,12 +321,16 @@ export function BarraResultados({
           {/* key: al elegir otro orden se cierra */}
           <Desplegable
             key={orden}
+            className="grow"
+            control={clasesBoton({
+              variante: "contorno",
+              color: "neutral",
+              className: "w-full whitespace-nowrap",
+            })}
             etiqueta={
               <>
                 Orden: {ordenes[orden]}
-                <span aria-hidden="true" className="ml-2">
-                  ▾
-                </span>
+                <span aria-hidden="true">▾</span>
               </>
             }
           >

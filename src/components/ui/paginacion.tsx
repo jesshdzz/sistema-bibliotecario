@@ -30,11 +30,12 @@ export function Paginacion({
   return (
     <nav
       aria-label="Paginación"
-      className="mt-4 flex items-center justify-between gap-3"
+      className="mt-4 flex items-center justify-between gap-2"
     >
       {paso("Anterior", pagina - 1)}
       <Mono>
-        Página {pagina} de {paginas}
+        <span className="max-sm:sr-only">Página </span>
+        {pagina} de {paginas}
       </Mono>
       {paso("Siguiente", pagina + 1)}
     </nav>

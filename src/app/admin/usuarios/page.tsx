@@ -90,8 +90,11 @@ export default async function Usuarios({
       </Form>
 
       <div>
-        <p className="mb-3 text-sm text-base-content/70">
-          {total} {total === 1 ? "usuario" : "usuarios"}
+        <p className="mb-3">
+          <strong className="font-semibold">
+            {total.toLocaleString("es-MX")}
+          </strong>{" "}
+          {total === 1 ? "usuario" : "usuarios"}
         </p>
         {filas.length === 0 ? (
           <Vacio>No se encontraron usuarios con esos criterios.</Vacio>

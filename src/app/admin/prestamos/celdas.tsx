@@ -20,7 +20,7 @@ export function Pestanas({
     return `?${params}`;
   };
   return (
-    <div className="overflow-x-auto">
+    <div className="-mx-3 overflow-x-auto">
       <div role="tablist" className="tabs tabs-border w-max flex-nowrap">
         {filtros.map(({ valor, etiqueta, total }) => (
           <Link
@@ -29,7 +29,7 @@ export function Pestanas({
             aria-selected={activo === valor}
             href={href(valor)}
             scroll={false}
-            className={`tab gap-2 ${activo === valor ? "tab-active font-semibold before:bg-primary!" : ""}`}
+            className={`tab gap-2 ${activo === valor ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
           >
             {etiqueta}
             <span className="text-base-content/70">

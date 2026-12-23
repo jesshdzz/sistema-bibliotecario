@@ -137,7 +137,7 @@ export default async function Inicio() {
                   {i + 1}
                 </span>
                 <div>
-                  <h3 className="font-semibold">{titulo}</h3>
+                  <h3 className="text-lg font-semibold">{titulo}</h3>
                   <p className="mt-1 text-sm text-base-content/70">{texto}</p>
                 </div>
               </li>

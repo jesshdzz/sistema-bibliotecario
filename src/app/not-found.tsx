@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
+import { Boton } from "@/components/ui/boton";
 import { NO_ENCONTRADA } from "@/lib/biblioteca";
 
 export const metadata: Metadata = { title: NO_ENCONTRADA };
@@ -25,12 +25,10 @@ export default function NoEncontrado() {
             Quizá la dirección cambió o se escribió mal.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link href="/catalogo" className="btn btn-primary">
-              Buscar en el catálogo
-            </Link>
-            <Link href="/" className="btn btn-ghost">
+            <Boton href="/catalogo">Buscar en el catálogo</Boton>
+            <Boton href="/" variante="texto">
               Ir al inicio
-            </Link>
+            </Boton>
           </div>
         </div>
       </main>

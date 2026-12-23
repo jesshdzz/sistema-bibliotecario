@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Encabezado } from "@/components/ui/pagina";
+import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
@@ -37,16 +37,17 @@ export default async function EditarEjemplar({
           />
         </Tarjeta>
       )}
-      <Tarjeta className="p-6">
-        <div id="baja" className="scroll-mt-6">
-          <h2 className="text-lg font-semibold">Dar de baja</h2>
-          <p className="mb-4 text-sm text-base-content/70">
-            El ejemplar no se borra y su número UTM queda libre para
-            reutilizarse.
-          </p>
-          <BajaEjemplar tituloId={titulo.id} id={ejemplar.id} />
-        </div>
-      </Tarjeta>
+      <div id="baja" className="scroll-mt-6">
+        <Seccion titulo="Dar de baja">
+          <Tarjeta className="p-6">
+            <p className="mb-4 text-sm text-base-content/70">
+              El ejemplar no se borra y su número UTM queda libre para
+              reutilizarse.
+            </p>
+            <BajaEjemplar tituloId={titulo.id} id={ejemplar.id} />
+          </Tarjeta>
+        </Seccion>
+      </div>
     </>
   );
 }

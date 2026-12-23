@@ -54,7 +54,7 @@ export default async function Devoluciones({
       <Form
         key={q}
         action="/admin/devoluciones"
-        className="tarjeta flex flex-wrap items-end gap-x-3 gap-y-2 p-5"
+        className="tarjeta flex flex-wrap items-end gap-x-3 gap-y-2 p-4"
       >
         <div className="min-w-0 grow basis-64">
           <Campo etiqueta="Código de barras o folio">
@@ -72,7 +72,7 @@ export default async function Devoluciones({
           <Boton type="submit">Buscar</Boton>
           {q && (
             <Boton href="/admin/devoluciones" variante="texto">
-              Ver todos
+              Limpiar
             </Boton>
           )}
         </div>
