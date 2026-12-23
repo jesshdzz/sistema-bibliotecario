@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CampoAccion } from "@/components/formulario-accion";
-import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
@@ -37,6 +36,23 @@ export default async function ValoresCatalogo({
     getParametro("registro.semestre_max"),
   ]);
 
+  const codigo = (actual?: string) =>
+    esCarrera && (
+      <CampoAccion nombre="codigo" etiqueta="Código" obligatorio>
+        <Entrada
+          mono
+          name="codigo"
+          required
+          inputMode="numeric"
+          maxLength={10}
+          // Un código anterior con letras se acepta mientras no se cambie.
+          pattern={["[0-9]+", actual].filter(Boolean).join("|")}
+          title="Solo números"
+          defaultValue={actual}
+          className="w-full sm:w-28"
+        />
+      </CampoAccion>
+    );
   const semestre = (actual?: number) =>
     esCarrera && (
       <CampoAccion nombre="semestreMax" etiqueta="Semestres">
@@ -57,37 +73,22 @@ export default async function ValoresCatalogo({
       <Encabezado
         titulo={titulo}
         descripcion={descripcion}
-        accion={
-          <Boton href="/admin/configuracion" variante="texto">
-            Volver
-          </Boton>
-        }
+        volver="/admin/configuracion"
       />
       <Seccion titulo="Agregar">
         <Tarjeta>
           <FormularioValor
             accion={guardarValor}
             catalogo={catalogo}
-            codigo={
-              esCarrera && (
-                <CampoAccion nombre="codigo" etiqueta="Código">
-                  <Entrada
-                    mono
-                    name="codigo"
-                    required
-                    maxLength={10}
-                    className="w-full uppercase sm:w-28"
-                  />
-                </CampoAccion>
-              )
-            }
+            codigo={codigo()}
           >
             {semestre()}
           </FormularioValor>
         </Tarjeta>
         {esCarrera && (
           <p className="mt-3 text-sm text-base-content/70">
-            El código ya no se puede cambiar. Sin semestres, se usa el máximo
+            El código lleva solo números; si lo cambias, se actualiza en las
+            tesis y las cuentas que lo tienen. Sin semestres, se usa el máximo
             general ({semestres.por_defecto}).
           </p>
         )}
@@ -107,18 +108,7 @@ export default async function ValoresCatalogo({
                 accion={guardarValor}
                 catalogo={catalogo}
                 valor={v}
-                codigo={
-                  esCarrera && (
-                    <CampoAccion nombre="codigo" etiqueta="Código">
-                      <Entrada
-                        mono
-                        disabled
-                        defaultValue={v.codigo}
-                        className="w-full sm:w-28"
-                      />
-                    </CampoAccion>
-                  )
-                }
+                codigo={codigo(v.codigo)}
               >
                 {semestre(semestres.por_carrera[v.codigo])}
               </FormularioValor>
