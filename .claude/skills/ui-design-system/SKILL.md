@@ -58,7 +58,7 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 - **Max Container Width:** `max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8`.
 - **Prose / Reading Width:** `max-w-[68ch]` for library regulations, thesis abstracts, and institutional history.
 - **Navbar:** `bg-primary text-primary-content border-b-2 border-secondary min-h-[72px]`.
-- **Catalog Search Layout:** Two-column grid on desktop (`lg:grid-cols-[280px_1fr] gap-6`). Left sidebar (`280px`) holds faceted filters using DaisyUI `checkbox checkbox-primary checkbox-sm`; collapsible into a DaisyUI `drawer` on mobile.
+- **Catalog Search Layout:** no sidebar. `Buscador` on top (`lg` search box, advanced search in a `<details>` below it; on the public page, over the `bg-hero-background` band of the home hero), then `BarraResultados` (category tabs, result count, one-click filters, sort menu, removable active filters) and the results. Both live in `src/components/filtros-catalogo.tsx` and are shared by `/catalogo` and `/admin/catalogo`.
 - **Buttons & Inputs Alignment:** Standard interactive controls must use default `md` sizing (`h-10` / `40px`). Hero OPAC search bar uses `input-lg` + `btn-lg` (`h-12` / `48px`).
 
 ## 5. Component Usage
