@@ -87,7 +87,7 @@ export function CamposRegistro({
               onChange={(e) => setSemestre(e.target.value)}
             >
               <option value="" disabled>
-                Elige tu semestre
+                {carrera ? "Elige tu semestre" : "Elige primero tu carrera"}
               </option>
               {Array.from({ length: semestreMax }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>

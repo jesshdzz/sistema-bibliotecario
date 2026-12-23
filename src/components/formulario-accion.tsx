@@ -23,8 +23,8 @@ const Contexto = createContext<{
   estado: EstadoAccion;
   errores: Record<string, string>;
   pending: boolean;
-  /** Hay cambios que guardar y no falta ningún campo obligatorio. */
-  listo: boolean;
+  /** Por qué no se puede enviar todavía. */
+  bloqueo?: string;
   obligatorios: string[];
   /** Quita el error de un campo, o los de un grupo de campos. */
   corregir: (campo: string) => void;
@@ -32,7 +32,6 @@ const Contexto = createContext<{
   estado: undefined,
   errores: {},
   pending: false,
-  listo: false,
   obligatorios: [],
   corregir: () => {},
 });
@@ -194,6 +193,11 @@ export function FormularioAccion({
   // Lleno mientras no se revise: así el aviso de que falta algo no parpadea al abrir.
   const [lleno, setLleno] = useState(true);
   const porEnviar = cambio || !exigirCambios;
+  const bloqueo = !lleno
+    ? "Faltan campos obligatorios."
+    : porEnviar
+      ? undefined
+      : "No hay cambios que guardar.";
   const inicio = useRef<{ controles: Control[]; valores: string }>(null);
   const revisar = () => {
     const form = ref.current;
@@ -234,7 +238,7 @@ export function FormularioAccion({
         estado,
         errores,
         pending,
-        listo: porEnviar && lleno,
+        bloqueo,
         obligatorios,
         corregir,
       }}
@@ -303,7 +307,8 @@ export function FormularioAccion({
                 <Boton
                   type="submit"
                   name="confirmar"
-                  disabled={pending || !(porEnviar && lleno)}
+                  disabled={pending}
+                  bloqueo={bloqueo}
                 >
                   {textoConfirmar}
                 </Boton>
@@ -344,7 +349,7 @@ export function ErrorCampo({ nombre }: { nombre: string }) {
   );
 }
 
-/** Botón submit: se deshabilita mientras la acción corre, si falta un campo obligatorio o si no hay cambios. */
+/** Botón submit: se deshabilita mientras la acción corre, y se bloquea, diciendo por qué, si falta un campo obligatorio o no hay cambios. */
 export function BotonEnviar({
   children,
   ...estilo
@@ -355,9 +360,9 @@ export function BotonEnviar({
   tamano?: "xs" | "sm" | "md";
   className?: string;
 }) {
-  const { pending, listo } = useEstadoFormulario();
+  const { pending, bloqueo } = useEstadoFormulario();
   return (
-    <Boton {...estilo} type="submit" disabled={pending || !listo}>
+    <Boton {...estilo} type="submit" disabled={pending} bloqueo={bloqueo}>
       {children}
     </Boton>
   );
