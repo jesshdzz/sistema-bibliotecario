@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Boton } from "@/components/ui/boton";
+import { Boton, clasesBoton } from "@/components/ui/boton";
 import { Desplegable } from "@/components/ui/desplegable";
 import { puede } from "@/lib/permisos";
 import { usuarioSesion } from "@/lib/sesion";
@@ -8,13 +8,13 @@ import { BotonCerrarSesion } from "./boton-cerrar-sesion";
 import { EnlaceNav } from "./enlace-nav";
 
 export const ACTIVO_MENU =
-  "aria-[current=page]:bg-primary aria-[current=page]:text-primary-content";
+  "aria-[current=page]:bg-primary aria-[current=page]:text-primary-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-base-content focus-visible:outline-solid";
 
 export async function Navbar() {
   const usuario = await usuarioSesion();
   const enlaces = [
     ["/catalogo", "Catálogo"],
-    ...(usuario ? [["/perfil", "Mis préstamos"]] : []),
+    ...(usuario ? [["/perfil", "Mi cuenta"]] : []),
     ...(puede(usuario?.rol, "informes")
       ? [
           [
@@ -27,6 +27,16 @@ export async function Navbar() {
 
   return (
     <header className="border-b-2 border-secondary bg-primary text-primary-content">
+      <a
+        href="#contenido"
+        className={clasesBoton({
+          color: "secondary",
+          className:
+            "absolute top-4 left-4 z-30 -translate-y-24 focus:translate-y-0",
+        })}
+      >
+        Saltar al contenido
+      </a>
       <div className="contenedor flex min-h-18 items-center gap-3">
         <Link href="/" className="flex items-center gap-3">
           {/*<svg

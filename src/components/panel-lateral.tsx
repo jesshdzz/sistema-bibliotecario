@@ -19,6 +19,19 @@ export function PanelLateral({
   return (
     <div className="drawer lg:drawer-open">
       <input key={ruta} id={id} type="checkbox" className="drawer-toggle" />
+      <div className="drawer-side z-20 lg:top-8 lg:h-auto lg:self-start">
+        <label
+          htmlFor={id}
+          aria-label="Cerrar panel"
+          className="drawer-overlay"
+        />
+        <Tarjeta
+          elemento="aside"
+          className="w-70 min-h-full p-4 max-lg:rounded-none lg:min-h-0"
+        >
+          {lateral}
+        </Tarjeta>
+      </div>
       <div className="drawer-content min-w-0 lg:pl-6">
         <label
           htmlFor={id}
@@ -32,19 +45,6 @@ export function PanelLateral({
           {etiqueta}
         </label>
         {children}
-      </div>
-      <div className="drawer-side z-20 lg:h-auto">
-        <label
-          htmlFor={id}
-          aria-label="Cerrar panel"
-          className="drawer-overlay"
-        />
-        <Tarjeta
-          elemento="aside"
-          className="w-70 min-h-full p-4 max-lg:rounded-none lg:min-h-0"
-        >
-          {lateral}
-        </Tarjeta>
       </div>
     </div>
   );

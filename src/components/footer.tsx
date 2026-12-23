@@ -22,7 +22,7 @@ export function Footer() {
             </li>
             <li>
               <Link href="/perfil" className="link link-hover">
-                Mis préstamos
+                Mi cuenta
               </Link>
             </li>
           </ul>

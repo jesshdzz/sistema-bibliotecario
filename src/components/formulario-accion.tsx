@@ -100,7 +100,7 @@ function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
     const alHacerClic = (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const salida = (e.target as Element).closest<HTMLElement>(
-        "a[href], [data-salida]",
+        "a[href]:not([href^='#']), [data-salida]",
       );
       if (!salida || !hayCambios()) return;
       e.preventDefault();
