@@ -1,19 +1,31 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { db, schema } from "@/db";
 import { getCarreras } from "./carreras";
+import { CONTRASENA, errorContrasena } from "./contrasena";
 import { getParametro } from "./parametros";
 import { datosRegistro, nombreRegistro } from "./registro";
 
 const registroInvalido = (message?: string) =>
   new APIError("BAD_REQUEST", { message, code: "REGISTRO_INVALIDO" });
 
+// Endpoints que fijan una contraseña nueva y el campo del cuerpo que la trae
+const CAMPO_CONTRASENA_NUEVA: Record<string, string> = {
+  "/sign-up/email": "password",
+  "/reset-password": "newPassword",
+  "/change-password": "newPassword",
+};
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
   // Sin verificación de correo: no hay SMTP
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: CONTRASENA.min,
+    maxPasswordLength: CONTRASENA.max,
+  },
   rateLimit: {
     // shortcut: rate limit en memoria, por instancia; pasar a storage "database" si se escala a varias réplicas
     customRules: {
@@ -48,6 +60,24 @@ export const auth = betterAuth({
   },
   // No hay UI para editar el perfil; así nadie cambia lo declarado ni el tipo.
   disabledPaths: ["/update-user"],
+  // Reglas de src/lib/contrasena.ts (better-auth solo valida la longitud).
+  // Las cuentas existentes siguen entrando con su contraseña.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const campo = CAMPO_CONTRASENA_NUEVA[ctx.path];
+      if (!campo) return;
+      const contrasena: unknown = ctx.body?.[campo];
+      const error =
+        typeof contrasena === "string"
+          ? errorContrasena(contrasena)
+          : undefined;
+      if (error)
+        throw new APIError("BAD_REQUEST", {
+          message: error,
+          code: "CONTRASENA_DEBIL",
+        });
+    }),
+  },
   databaseHooks: {
     user: {
       create: {

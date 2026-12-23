@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FormularioAuth } from "@/components/formulario-auth";
 import { Campo, Entrada } from "@/components/ui/campo";
+import { EntradaContrasena } from "@/components/ui/entrada-contrasena";
 import { Encabezado } from "@/components/ui/pagina";
 import { rutaPropia, uno } from "@/lib/biblioteca";
 import { usuarioSesion } from "@/lib/sesion";
@@ -33,9 +34,9 @@ export default async function IniciarSesion({
           />
         </Campo>
         <Campo etiqueta="Contraseña">
-          <Entrada
-            type="password"
+          <EntradaContrasena
             name="password"
+            aria-label="Contraseña"
             required
             autoComplete="current-password"
           />
