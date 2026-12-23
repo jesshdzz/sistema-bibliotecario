@@ -3,6 +3,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { CATEGORIA_TESIS, normalizar } from "./biblioteca";
 import type { Errores } from "./catalogo";
+import { admite } from "./formatos";
 import {
   type Cambios,
   type Clave,
@@ -66,6 +67,8 @@ export function validarValor(
   if (!etiqueta) errores.etiqueta = "Escribe un nombre.";
   else if (etiqueta.length > 120)
     errores.etiqueta = "Usa 120 caracteres como máximo.";
+  else if (catalogo !== "categoria" && !admite("nombre", etiqueta))
+    errores.etiqueta = "Usa solo letras, sin números ni símbolos.";
   return {
     datos: {
       etiqueta,

@@ -1,17 +1,36 @@
-import { and, eq, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, schema } from "@/db";
-import { agregarEjemplar, eliminarTitulo } from "@/lib/catalogo";
+import {
+  actualizarEjemplar,
+  actualizarTitulo,
+  agregarEjemplar,
+  crearTitulo,
+  eliminarTitulo,
+} from "@/lib/catalogo";
+import {
+  fichasDisponibles,
+  siguienteUtm,
+  utmsDisponibles,
+} from "@/lib/numeracion";
 import { cambiarRol } from "@/lib/usuarios";
 
-const { categoria, ejemplar, prestamo, prestamoItem, titulo, user } = schema;
+const {
+  categoria,
+  ejemplar,
+  numeroApartado,
+  prestamo,
+  prestamoItem,
+  titulo,
+  user,
+} = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Prestamo = typeof prestamo.$inferInsert;
 type Estado = NonNullable<Prestamo["estado"]>;
 
 beforeEach(async () => {
   await db.execute(
-    sql`truncate prestamo_item, prestamo, ejemplar, titulo, bitacora, "user" cascade`,
+    sql`truncate prestamo_item, prestamo, ejemplar, titulo, numero_apartado, bitacora, "user" restart identity cascade`,
   );
 });
 afterAll(() => db.$client.end());
@@ -49,6 +68,17 @@ async function nuevoEjemplar(tituloId?: string) {
 }
 
 const AHORA = new Date();
+
+/** Un ejemplar con ese UTM, vigente o dado de baja, en un título nuevo. */
+async function conUtm(numeroUtm: string, baja = false) {
+  const { id: tituloId } = await nuevoTitulo();
+  await db.insert(ejemplar).values({
+    tituloId,
+    numeroUtm,
+    ...(baja && { estado: "baja", bajaEn: AHORA, motivoBaja: "Perdido" }),
+  });
+}
+
 /** Las fechas que exige cada estado, y ninguna otra. */
 const FECHAS = {
   pre_prestamo: { limiteRecogida: AHORA },
@@ -160,7 +190,7 @@ describe("catálogo", () => {
     const alta = () =>
       agregarEjemplar({
         tituloId: t.id,
-        ejemplar: { numeroUtm: "12345" },
+        ejemplar: { numeroUtm: "1" },
         confirmar: [],
         usuarioId,
       });
@@ -173,7 +203,7 @@ describe("catálogo", () => {
     expect(r.find((x) => "errores" in x)).toEqual({
       errores: { numeroUtm: expect.stringContaining("ya lo tiene otro") },
     });
-    expect(await db.$count(ejemplar, eq(ejemplar.numeroUtm, "12345"))).toBe(1);
+    expect(await db.$count(ejemplar, eq(ejemplar.numeroUtm, "1"))).toBe(1);
   });
 
   it("no elimina un título con historial, y sí uno sin él", async () => {
@@ -217,6 +247,340 @@ describe("catálogo", () => {
     );
     const [despues] = await db.select().from(titulo).where(eq(titulo.id, t.id));
     expect(despues.numeroFicha).toBe(t.numeroFicha);
+  });
+});
+
+const libre = (numero: number, deBaja = false) => ({ numero, deBaja });
+
+describe("numeración", () => {
+  it("fichas: ofrece los huecos y el siguiente, sin las que están en conflicto", async () => {
+    for (let i = 0; i < 4; i++) await nuevoTitulo();
+    await db.delete(titulo).where(inArray(titulo.numeroFicha, [2, 3, 4]));
+    await db
+      .insert(numeroApartado)
+      .values({ tipo: "ficha", numero: 3, motivo: "x" });
+    expect(await fichasDisponibles()).toEqual({
+      siguiente: 5,
+      libres: [libre(2), libre(4)],
+    });
+  });
+
+  it("UTM: marca los de baja y no cuenta letras ni un ISBN escaneado", async () => {
+    for (const u of ["1", "6", "B-7", "9786071234567"]) await conUtm(u);
+    await conUtm("3", true);
+    await db
+      .insert(numeroApartado)
+      .values({ tipo: "utm", numero: 4, motivo: "x" });
+    expect(await utmsDisponibles()).toEqual({
+      siguiente: 7,
+      libres: [libre(2), libre(3, true), libre(5)],
+    });
+  });
+
+  it("dar de baja el UTM más alto no hace retroceder el siguiente", async () => {
+    await conUtm("1");
+    await conUtm("2", true);
+    expect(await utmsDisponibles()).toEqual({
+      siguiente: 3,
+      libres: [libre(2, true)],
+    });
+  });
+
+  it("un UTM que se saltó la numeración deja de contar al darlo de baja", async () => {
+    await conUtm("5");
+    await conUtm("6", true);
+    await conUtm("230070", true);
+    expect(await siguienteUtm()).toBe(7);
+  });
+
+  it("la lista se corta en los 500 libres más bajos", async () => {
+    await conUtm("1000");
+    const { siguiente, libres } = await utmsDisponibles();
+    expect([siguiente, libres.length, libres[499]]).toEqual([
+      1001,
+      500,
+      libre(500),
+    ]);
+  });
+
+  it("base vacía: empieza en 1", async () => {
+    const vacia = { siguiente: 1, libres: [] };
+    expect(await fichasDisponibles()).toEqual(vacia);
+    expect(await utmsDisponibles()).toEqual(vacia);
+  });
+});
+
+describe("ficha elegida al crear un título", () => {
+  const OCUPADA = {
+    errores: { numeroFicha: "Esa ficha ya la tiene otro título." },
+  };
+
+  async function alta(
+    numeroFicha = "",
+    confirmar: string[] = [],
+    numeroUtm?: string,
+  ) {
+    const [cat] = await db
+      .select({ id: categoria.id })
+      .from(categoria)
+      .limit(1);
+    return crearTitulo({
+      ficha: { titulo: "Prueba", categoriaId: cat.id, numeroFicha },
+      ejemplares: [{ numeroUtm: numeroUtm ?? String(await siguienteUtm()) }],
+      confirmar,
+      usuarioId: await nuevoUsuario(),
+    });
+  }
+  const creado = (ficha: number) => ({ id: expect.any(String), ficha });
+  const borrar = (ficha: number) =>
+    db.delete(titulo).where(eq(titulo.numeroFicha, ficha));
+  /** Títulos sin ejemplares, para poder borrarlos y dejar huecos. */
+  const conFichas = async (cuantas: number) => {
+    for (let i = 0; i < cuantas; i++) await nuevoTitulo();
+  };
+
+  it("sin número toma la siguiente", async () => {
+    expect(await alta()).toEqual(creado(1));
+  });
+
+  it("reutiliza un hueco y la numeración sigue donde iba", async () => {
+    await conFichas(3);
+    await borrar(2);
+    expect(await alta("2")).toEqual(creado(2));
+    expect(await alta()).toEqual(creado(4));
+  });
+
+  it("escribir la siguiente no hace chocar la próxima alta", async () => {
+    expect(await alta("1")).toEqual(creado(1));
+    expect(await alta()).toEqual(creado(2));
+  });
+
+  it("no deja saltarse números", async () => {
+    expect(await alta("5")).toEqual({
+      errores: {
+        numeroFicha:
+          "La siguiente ficha es 1: deja el campo vacío para tomarla.",
+      },
+    });
+  });
+
+  it("rechaza una ficha ocupada", async () => {
+    await alta();
+    expect(await alta("1")).toEqual(OCUPADA);
+  });
+
+  it("avisa si la ficha fue de un título eliminado", async () => {
+    await conFichas(2);
+    const [t] = await db.select().from(titulo).where(eq(titulo.numeroFicha, 1));
+    await eliminarTitulo({ id: t.id, usuarioId: await nuevoUsuario() });
+    expect(await alta("1")).toEqual({
+      avisos: [
+        {
+          clave: "ficha-eliminada:1",
+          texto: expect.stringContaining("fue de «Prueba», eliminado el "),
+        },
+      ],
+    });
+    expect(await alta("1", ["ficha-eliminada:1"])).toEqual(creado(1));
+  });
+
+  it("avisa si la ficha está en conflicto, también si se usó y el título se eliminó", async () => {
+    await conFichas(2);
+    await borrar(1);
+    await db
+      .insert(numeroApartado)
+      .values({ tipo: "ficha", numero: 1, motivo: "«X», duplicada" });
+    expect(await alta("1")).toEqual({
+      avisos: [
+        {
+          clave: "ficha-conflicto:1",
+          texto:
+            "La ficha 1 ya existía en el sistema anterior: «X», duplicada. Confirma que es la de este título.",
+        },
+      ],
+    });
+    const r = await alta("1", ["ficha-conflicto:1"]);
+    expect(r).toEqual(creado(1));
+    // Otra persona que vio el mismo aviso y confirmó después.
+    expect(await alta("1", ["ficha-conflicto:1"])).toEqual(OCUPADA);
+
+    const { id } = r as { id: string };
+    await eliminarTitulo({ id, usuarioId: await nuevoUsuario() });
+    expect((await fichasDisponibles()).libres).toEqual([]);
+    expect(await alta("1")).toMatchObject({
+      avisos: [
+        { clave: "ficha-conflicto:1" },
+        { clave: "ficha-eliminada:1" },
+        { clave: "utm-eliminado:1" },
+      ],
+    });
+  });
+
+  it("de dos altas simultáneas con la misma ficha solo entra una", async () => {
+    await conFichas(2);
+    await borrar(1);
+    const r = await aLaVez(
+      sql`select 1 from categoria for update`,
+      () => alta("1", [], "1"),
+      () => alta("1", ["utm-salto:2"], "2"),
+    );
+    expect(r).toContainEqual(creado(1));
+    expect(r).toContainEqual(OCUPADA);
+  });
+
+  it("quien escribió la ficha siguiente no se queda con otra si alguien se adelanta", async () => {
+    const r = await aLaVez(
+      sql`select 1 from categoria for update`,
+      () => alta("1", [], "1"),
+      () => alta("1", ["utm-salto:2"], "2"),
+    );
+    expect(r).toContainEqual(creado(1));
+    expect(r).toContainEqual(OCUPADA);
+    expect(await db.$count(titulo)).toBe(1);
+  });
+});
+
+it("el lugar de publicación no lleva números, salvo el que ya los traía", async () => {
+  const t = await nuevoTitulo();
+  await db
+    .update(titulo)
+    .set({ lugarPublicacion: "224 P." })
+    .where(eq(titulo.id, t.id));
+  const [{ version }] = await db
+    .select({ version: titulo.actualizadoEn })
+    .from(titulo)
+    .where(eq(titulo.id, t.id));
+  const guardar = async (lugarPublicacion: string) =>
+    actualizarTitulo({
+      id: t.id,
+      ficha: { titulo: "Prueba", categoriaId: t.categoriaId, lugarPublicacion },
+      version: version.toISOString(),
+      confirmar: [],
+      usuarioId: await nuevoUsuario(),
+    });
+  expect(await guardar("0axaca")).toEqual({
+    errores: { lugarPublicacion: "El lugar no lleva números." },
+  });
+  expect(await guardar("224 P.")).toEqual({ id: t.id });
+});
+
+describe("avisos de UTM", () => {
+  const OK = { id: expect.any(String) };
+
+  async function agregar(numeroUtm: string, confirmar: string[] = []) {
+    return agregarEjemplar({
+      tituloId: (await nuevoTitulo()).id,
+      ejemplar: { numeroUtm },
+      confirmar,
+      usuarioId: await nuevoUsuario(),
+    });
+  }
+  /** El 5 está vigente y el 4 está en conflicto. */
+  async function con4EnConflicto() {
+    await conUtm("5");
+    await db
+      .insert(numeroApartado)
+      .values({ tipo: "utm", numero: 4, motivo: "«X» (ficha 9)" });
+  }
+  const CONFLICTO = {
+    avisos: [
+      {
+        clave: "utm-conflicto:4",
+        texto:
+          "El UTM 4 ya existía en el sistema anterior: «X» (ficha 9). Confirma que es el de este libro.",
+      },
+    ],
+  };
+
+  it("avisa si está en conflicto y no lo ofrece como libre", async () => {
+    await con4EnConflicto();
+    expect(await agregar("4")).toEqual(CONFLICTO);
+    expect(await agregar("4", ["utm-conflicto:4"])).toEqual(OK);
+    expect((await utmsDisponibles()).libres.map((l) => l.numero)).toEqual([
+      1, 2, 3,
+    ]);
+  });
+
+  it("avisa si se salta la numeración", async () => {
+    expect(await agregar("230070")).toEqual({
+      avisos: [
+        {
+          clave: "utm-salto:230070",
+          texto: "El UTM 230070 se salta la numeración: el siguiente es 1.",
+        },
+      ],
+    });
+    expect(await agregar("230070", ["utm-salto:230070"])).toEqual(OK);
+  });
+
+  it("avisa si fue de un título eliminado: el libro puede seguir con su etiqueta", async () => {
+    const [cat] = await db
+      .select({ id: categoria.id })
+      .from(categoria)
+      .limit(1);
+    const usuarioId = await nuevoUsuario();
+    const r = await crearTitulo({
+      ficha: { titulo: "Rayuela", categoriaId: cat.id },
+      ejemplares: [{ numeroUtm: "1" }, { numeroUtm: "2" }],
+      confirmar: [],
+      usuarioId,
+    });
+    await eliminarTitulo({ id: (r as { id: string }).id, usuarioId });
+    expect(await agregar("1")).toEqual({
+      avisos: [
+        {
+          clave: "utm-eliminado:1",
+          texto: expect.stringMatching(
+            /^El UTM 1 fue de «Rayuela», eliminado el .+: confirma que es el de este libro\.$/,
+          ),
+        },
+      ],
+    });
+    expect(await agregar("1", ["utm-eliminado:1"])).toEqual(OK);
+  });
+
+  it("al editar solo avisa si cambia el UTM", async () => {
+    await con4EnConflicto();
+    const [e] = await db
+      .insert(ejemplar)
+      .values({ tituloId: (await nuevoTitulo()).id, numeroUtm: "500" })
+      .returning();
+    const usuarioId = await nuevoUsuario();
+    const editar = (numeroUtm: string, confirmar: string[] = []) =>
+      actualizarEjemplar({
+        id: e.id,
+        ejemplar: { numeroUtm, copia: "2" },
+        confirmar,
+        usuarioId,
+      });
+    expect(await editar("500")).toEqual({ id: e.id });
+    expect(await editar("4")).toEqual(CONFLICTO);
+    expect(await editar("4", ["utm-conflicto:4"])).toEqual({ id: e.id });
+    // Fue un error y se corrige: el 4 sigue siendo de otro libro.
+    expect(await editar("6")).toEqual({ id: e.id });
+    expect((await utmsDisponibles()).libres.map((l) => l.numero)).toEqual([
+      1, 2, 3,
+    ]);
+    expect(await agregar("4")).toEqual(CONFLICTO);
+  });
+
+  it("al crear un título, los UTM seguidos no avisan y los que están en conflicto sí", async () => {
+    await con4EnConflicto();
+    const [cat] = await db
+      .select({ id: categoria.id })
+      .from(categoria)
+      .limit(1);
+    const usuarioId = await nuevoUsuario();
+    const crear = (utms: string[], confirmar: string[] = []) =>
+      crearTitulo({
+        ficha: { titulo: "Prueba", categoriaId: cat.id },
+        ejemplares: utms.map((numeroUtm) => ({ numeroUtm })),
+        confirmar,
+        usuarioId,
+      });
+    expect(await crear(["7", "6", "8"])).toHaveProperty("id");
+    expect(await crear(["4"])).toEqual(CONFLICTO);
+    expect(await crear(["4"], ["utm-conflicto:4"])).toHaveProperty("id");
   });
 });
 

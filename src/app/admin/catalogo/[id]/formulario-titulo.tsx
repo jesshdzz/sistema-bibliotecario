@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { CampoFicha } from "@/components/campo-ficha";
+import { EntradaNumero } from "@/components/entrada-numero";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import {
   BotonEnviar,
@@ -11,6 +13,7 @@ import {
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { PestanasFormulario } from "@/components/pestanas-formulario";
+import { ConPlancha } from "@/components/plancha-etiquetas";
 import { Boton } from "@/components/ui/boton";
 import {
   AreaTexto,
@@ -19,6 +22,7 @@ import {
   Obligatorio,
   Selector,
 } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import {
   CATEGORIA_TESIS,
@@ -31,6 +35,7 @@ import {
   TIPOS_AUTOR,
 } from "@/lib/biblioteca";
 import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import type { Disponibles } from "@/lib/numeracion";
 import { actualizarTitulo, crearTitulo } from "../acciones";
 
 type Inicial = Omit<
@@ -44,6 +49,24 @@ const NAME_GRUPO: Record<string, string> = {
   materias: "materia",
   ejemplares: "numeroUtm",
 };
+
+/** «la copia 2»; con un solo ejemplar no hace falta nombrarlo. */
+function nombreEjemplar({
+  volumen,
+  copia,
+}: {
+  volumen: string;
+  copia: string;
+}) {
+  if (volumen && copia)
+    return {
+      largo: `el tomo ${volumen}, copia ${copia}`,
+      corto: `t${volumen} c${copia}`,
+    };
+  if (volumen) return { largo: `el tomo ${volumen}`, corto: `tomo ${volumen}` };
+  if (copia) return { largo: `la copia ${copia}`, corto: `copia ${copia}` };
+  return { largo: "", corto: "puesta" };
+}
 
 /** Filas repetibles con clave estable: quitar una no altera los campos de las demás. */
 function useFilas<T>(inicial: T[]) {
@@ -92,7 +115,8 @@ function Cantidad({
   return (
     // nombre: al cambiar las filas se quitan sus errores, que van por posición.
     <Campo etiqueta={etiqueta} nombre="ejemplares" obligatorio>
-      <Entrada
+      <EntradaRestringida
+        admite="digitos"
         type="number"
         required
         min={min}
@@ -115,6 +139,7 @@ export function FormularioTitulo({
   fechaCaptura,
   volver,
   obligatorios,
+  numeros,
 }: {
   inicial?: Inicial;
   opciones: Listas;
@@ -125,6 +150,8 @@ export function FormularioTitulo({
   volver: string;
   /** Campos que exige la configuración; siempre trae título y categoría. */
   obligatorios: string[];
+  /** Solo en el alta: después la ficha no cambia y los ejemplares se agregan aparte. */
+  numeros?: { fichas: Disponibles; utms: Disponibles };
 }) {
   const t = inicial;
   const [categoriaId, setCategoriaId] = useState(t?.categoriaId ?? "");
@@ -146,6 +173,11 @@ export function FormularioTitulo({
   const [copias, setCopias] = useState(1);
   // Lo escrito en cada fila, por si vuelve: al cambiar «3» por «12» se pasa por «1», que quita filas ya capturadas.
   const escrito = useRef<Record<string, Record<string, string>>>({});
+  const filas = filasEjemplares(libros, copias).map((fila, i) => ({
+    ...fila,
+    // Clave por posición de tomo y copia: al cambiar los números, cada fila conserva lo escrito.
+    clave: `${Math.floor(i / copias)}-${i % copias}`,
+  }));
 
   // Los grupos se exigen por el `name` de sus filas; los ejemplares solo se capturan aquí en el alta.
   const exigidos = obligatorios
@@ -157,6 +189,11 @@ export function FormularioTitulo({
       etiqueta: "Ficha",
       contenido: (
         <div className="grid gap-x-4 sm:grid-cols-2">
+          {numeros && (
+            <div className="sm:col-span-2">
+              <CampoFicha disponibles={numeros.fichas} />
+            </div>
+          )}
           <div className="sm:col-span-2">
             <CampoAccion nombre="titulo" etiqueta="Título">
               <Entrada name="titulo" required defaultValue={t?.titulo} />
@@ -269,7 +306,8 @@ export function FormularioTitulo({
             nombre="lugarPublicacion"
             etiqueta="Lugar de publicación"
           >
-            <Entrada
+            <EntradaRestringida
+              admite="sinDigitos"
               name="lugarPublicacion"
               defaultValue={t?.lugarPublicacion ?? ""}
             />
@@ -295,7 +333,8 @@ export function FormularioTitulo({
             etiqueta="Fecha de publicación"
             ayuda="Año de 4 dígitos, «c1991» o «s.f.»"
           >
-            <Entrada
+            <EntradaRestringida
+              admite="anio"
               name="fechaPublicacion"
               defaultValue={t?.fechaPublicacion ?? ""}
             />
@@ -333,7 +372,12 @@ export function FormularioTitulo({
             <div key={key} className="flex flex-wrap items-start gap-x-4">
               <div className="min-w-48 flex-1">
                 <CampoAccion nombre={`isbns.${i}.isbn`} etiqueta="ISBN">
-                  <Entrada mono name="isbn" defaultValue={valor.isbn} />
+                  <EntradaRestringida
+                    admite="isbn"
+                    mono
+                    name="isbn"
+                    defaultValue={valor.isbn}
+                  />
                 </CampoAccion>
               </div>
               <div className="min-w-48 flex-1">
@@ -436,7 +480,7 @@ export function FormularioTitulo({
         </div>
       ),
     },
-    ...(nuevo
+    ...(numeros
       ? [
           {
             etiqueta: "Ejemplares",
@@ -462,10 +506,11 @@ export function FormularioTitulo({
                   Una fila por ejemplar, hasta {MAX_EJEMPLARES}. Puedes corregir
                   el tomo y la copia de cada una.
                 </p>
-                {filasEjemplares(libros, copias).map(
-                  ({ volumen, copia }, i) => {
-                    // Clave por posición de tomo y copia: al cambiar los números, cada fila conserva lo escrito.
-                    const clave = `${Math.floor(i / copias)}-${i % copias}`;
+                <ConPlancha
+                  disponibles={numeros.utms}
+                  nombres={filas.map(nombreEjemplar)}
+                >
+                  {filas.map(({ volumen, copia, clave }, i) => {
                     const previo = escrito.current[clave];
                     return (
                       <div
@@ -485,10 +530,10 @@ export function FormularioTitulo({
                             etiqueta="Número UTM"
                             obligatorio
                           >
-                            <Entrada
-                              mono
+                            <EntradaNumero
                               required
                               name="numeroUtm"
+                              aria-label="Número UTM"
                               defaultValue={previo?.numeroUtm}
                             />
                           </CampoAccion>
@@ -499,9 +544,12 @@ export function FormularioTitulo({
                             etiqueta="Tomo o volumen"
                           >
                             {/* key: un campo ya montado con valor ignora el cambio de defaultValue */}
-                            <Entrada
+                            <EntradaRestringida
                               key={volumen}
+                              admite="digitos"
                               name="volumen"
+                              pattern="[0-9]{1,4}"
+                              title="Solo dígitos, 4 como máximo"
                               defaultValue={previo?.volumen ?? volumen}
                             />
                           </CampoAccion>
@@ -511,9 +559,12 @@ export function FormularioTitulo({
                             nombre={`ejemplares.${i}.copia`}
                             etiqueta="Copia"
                           >
-                            <Entrada
+                            <EntradaRestringida
                               key={copia}
+                              admite="digitos"
                               name="copia"
+                              pattern="[0-9]{1,4}"
+                              title="Solo dígitos, 4 como máximo"
                               defaultValue={previo?.copia ?? copia}
                             />
                           </CampoAccion>
@@ -533,8 +584,8 @@ export function FormularioTitulo({
                         </div>
                       </div>
                     );
-                  },
-                )}
+                  })}
+                </ConPlancha>
               </>
             ),
           },

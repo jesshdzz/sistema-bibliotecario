@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { CamposContrasenaNueva } from "@/components/campos-contrasena-nueva";
 import { CamposRegistro } from "@/components/campos-registro";
 import { FormularioAuth } from "@/components/formulario-auth";
-import { Campo, Entrada } from "@/components/ui/campo";
+import { Campo } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Encabezado } from "@/components/ui/pagina";
 import { getCarreras } from "@/lib/carreras";
 import { getParametro } from "@/lib/parametros";
@@ -31,7 +32,8 @@ export default async function Registro() {
       </div>
       <FormularioAuth modo="registro" boton="Crear cuenta">
         <Campo etiqueta="Nombre completo">
-          <Entrada
+          <EntradaRestringida
+            admite="nombre"
             type="text"
             name="name"
             required

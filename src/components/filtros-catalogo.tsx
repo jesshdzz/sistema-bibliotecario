@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Boton, clasesBoton } from "@/components/ui/boton";
 import { Campo, Entrada, Selector } from "@/components/ui/campo";
 import { Desplegable } from "@/components/ui/desplegable";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Indicador } from "@/components/ui/movimiento";
 import {
   type Busqueda,
@@ -13,6 +14,7 @@ import {
   ordenEfectivo,
   rutaBusqueda,
 } from "@/lib/busqueda";
+import type { Admite } from "@/lib/formatos";
 
 type Opciones = Awaited<ReturnType<typeof opcionesFiltro>>;
 type Valores = { id: string; nombre: string }[];
@@ -103,6 +105,21 @@ function BusquedaAvanzada({
       <Entrada name={campo} defaultValue={b[campo]} {...props} />
     </Campo>
   );
+  const restringido = (
+    campo: Avanzado,
+    admite: Admite,
+    etiqueta: string,
+    props: React.ComponentProps<typeof Entrada>,
+  ) => (
+    <Campo etiqueta={etiqueta}>
+      <EntradaRestringida
+        admite={admite}
+        name={campo}
+        defaultValue={b[campo]}
+        {...props}
+      />
+    </Campo>
+  );
   const lista = (campo: Avanzado, vacia: string, valores: Valores) =>
     valores.length > 0 && (
       <Campo etiqueta={AVANZADOS[campo]}>
@@ -126,10 +143,12 @@ function BusquedaAvanzada({
           </Bloque>
           <Bloque etiqueta="Códigos">
             {texto("lcc", undefined, { mono: true, placeholder: "QA76.73" })}
-            {texto("isbn", undefined, { mono: true })}
-            {texto("utm", "Número UTM", { mono: true })}
+            {restringido("isbn", "isbn", "ISBN", { mono: true })}
+            {restringido("utm", "digitos", "Número UTM", { mono: true })}
             {b.interno &&
-              texto("ficha", "Número de ficha", { mono: true, type: "number" })}
+              restringido("ficha", "digitos", "Número de ficha", {
+                mono: true,
+              })}
           </Bloque>
           <Bloque etiqueta="Personas" doble>
             {texto("autor")}
@@ -145,8 +164,8 @@ function BusquedaAvanzada({
             </Campo>
           </Bloque>
           <Bloque etiqueta="Publicación" doble>
-            {texto("desde", "Desde", anio)}
-            {texto("hasta", "Hasta", anio)}
+            {restringido("desde", "digitos", "Desde", anio)}
+            {restringido("hasta", "digitos", "Hasta", anio)}
             {lista("idioma", "Todos", opciones.idiomas)}
             {lista("pais", "Todos", opciones.paises)}
           </Bloque>

@@ -6,6 +6,7 @@ import {
   FormularioAccion,
 } from "@/components/formulario-accion";
 import { AreaTexto, Entrada, Grupo, Opcion } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Cifra, Tarjeta } from "@/components/ui/tarjeta";
 import { opcionesCatalogo } from "@/lib/catalogo";
@@ -130,11 +131,20 @@ function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
           required
           defaultValue={valor.join("\n")}
         />
+      ) : typeof valor === "number" ? (
+        <EntradaRestringida
+          admite="digitos"
+          type="number"
+          name={clave}
+          min={1}
+          required
+          defaultValue={valor}
+          className="w-36"
+        />
       ) : (
         <Entrada
-          type={typeof valor === "number" ? "number" : "time"}
+          type="time"
           name={clave}
-          min={typeof valor === "number" ? 1 : undefined}
           required
           defaultValue={valor}
           className="w-36"

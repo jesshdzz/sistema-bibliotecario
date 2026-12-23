@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aNombre,
   aOracion,
+  apartadosDe,
   carreraDe,
   categoriaDe,
   fichasDe,
@@ -134,6 +135,8 @@ describe("obtencionDe", () => {
     expect(obtencionDe("NONADO")).toBe("donacion");
     expect(obtencionDe("COMRA")).toBe("compra");
     expect(obtencionDe("REPOSICION")).toBe("reposicion");
+    // Así llegan tres ejemplares, en la columna de la copia.
+    expect(obtencionDe("COM")).toBe("compra");
     expect(obtencionDe("OTRO")).toBeNull();
     expect(obtencionDe(null)).toBeNull();
   });
@@ -280,4 +283,39 @@ it.each([
   [".", null],
 ])("separarPersonas(%s)", (texto, esperado) => {
   expect(separarPersonas(texto)).toBe(esperado);
+});
+
+it("apartadosDe: los números que siguen en el estante, una vez cada uno", () => {
+  const migradas = new Set([10, 20]);
+  expect(
+    apartadosDe(
+      [
+        ["ficha_excluida", "30", "", "", "C", "…"],
+        ["ficha_duplicada", "31", "", "", "D", "…"],
+        ["titulo_omitido", "32", "", "", "", "…"],
+        ["isbn_invalido", "10", "", "123", "A", "…"],
+        ["utm_repetido", "10", "7", "", "A", "…"],
+        ["utm_repetido", "20", "7", "", "B", "…"],
+        ["ejemplar_excluido", "30", "8", "", "", "…"],
+        ["utm_repetido", "33", "9", "", "", "…"],
+        // Folios mal capturados: apartarlos haría saltar la numeración.
+        ["utm_repetido", "99289", "9", "", "", "…"],
+        ["ejemplar_sin_ficha", "", "11", "", "", "…"],
+        ["ejemplar_sin_ficha", "0", "12", "", "", "…"],
+      ],
+      migradas,
+      50,
+    ),
+  ).toEqual([
+    ["ficha", 30, "«C», excluida de la migración"],
+    ["ficha", 31, "«D», duplicada"],
+    ["ficha", 32, "no tenía título"],
+    ["utm", 7, "«A» (ficha 10); «B» (ficha 20)"],
+    // El CSV no repite el título en el ejemplar: sale de su ficha.
+    ["utm", 8, "«C» (ficha 30)"],
+    ["ficha", 33, "tenía ejemplares, pero no título"],
+    ["utm", 9, "ficha 33; ficha 99289"],
+    ["utm", 11, "sin ficha"],
+    ["utm", 12, "ficha 0"],
+  ]);
 });

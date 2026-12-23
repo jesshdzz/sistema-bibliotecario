@@ -12,6 +12,7 @@ import { leerFila, type Valor } from "./dump.ts";
 import {
   aNombre,
   aOracion,
+  apartadosDe,
   carreraDe,
   categoriaDe,
   fichasDe,
@@ -324,6 +325,7 @@ async function transformar(
       await db.query("DELETE FROM ejemplar");
       await db.query("DELETE FROM titulo");
     }
+    await db.query("DELETE FROM numero_apartado");
 
     const { rows: cats } = await db.query<{ id: string; nombre: string }>(
       "SELECT id, nombre FROM categoria",
@@ -557,6 +559,7 @@ async function transformar(
 
     const { rows: ejemplares } = await db.query<{
       titulo_id: string;
+      folio: string;
       utm: string;
       copia: Valor;
       volumen: Valor;
@@ -564,7 +567,7 @@ async function transformar(
       obtencion_titulo: Valor;
       creado_en: Date;
     }>(`
-      SELECT t.id AS titulo_id, e.utm, e.copia, e.volumen, e.obtencion, d.obtencion AS obtencion_titulo, t.creado_en
+      SELECT t.id AS titulo_id, e.folio, e.utm, e.copia, e.volumen, e.obtencion, d.obtencion AS obtencion_titulo, t.creado_en
       FROM legacy.ejemplares e
       JOIN titulo t ON t.numero_ficha = e.folio::int
       LEFT JOIN (SELECT DISTINCT ON (folio) folio, obtencion FROM legacy.datos_anexos ORDER BY folio, ctid) d ON d.folio = e.folio
@@ -572,8 +575,21 @@ async function transformar(
         AND e.utm NOT IN (SELECT utm FROM legacy.ejemplares WHERE utm IS NOT NULL GROUP BY utm HAVING count(*) > 1)`);
     const porObtencion: Record<string, number> = {};
     const filasEjemplar = ejemplares.map((e) => {
+      const copiaValida = !e.copia || /^\d+$/.test(e.copia);
+      if (!copiaValida)
+        conflictos.push([
+          "copia_invalida",
+          e.folio,
+          e.utm,
+          "",
+          tituloDe.get(Number(e.folio)) ?? "",
+          `copia heredada «${e.copia}»; se migró sin número de copia`,
+        ]);
       const obtencion =
-        obtencionDe(e.obtencion) ?? obtencionDe(e.obtencion_titulo);
+        obtencionDe(e.obtencion) ??
+        // «COM» y «DON» se capturaron en la columna de la copia.
+        (copiaValida ? null : obtencionDe(e.copia)) ??
+        obtencionDe(e.obtencion_titulo);
       const clave = obtencion ?? "sin dato";
       porObtencion[clave] = (porObtencion[clave] ?? 0) + 1;
       return [
@@ -581,7 +597,7 @@ async function transformar(
         e.titulo_id,
         e.utm,
         e.volumen && e.volumen !== "0" ? e.volumen : null,
-        e.copia && e.copia !== "0" ? e.copia : null,
+        copiaValida && e.copia && e.copia !== "0" ? e.copia : null,
         obtencion,
         e.creado_en,
         e.creado_en,
@@ -624,10 +640,24 @@ async function transformar(
           : "no tiene ejemplares en el sistema anterior",
       ]);
 
-    // Las fichas excluidas conservan su número: la secuencia no debe reutilizarlo
+    // El catálogo no ofrece como libres los números que se quedaron fuera
+    const apartados = apartadosDe(
+      conflictos,
+      tituloDe,
+      fichas.reduce((mayor, f) => Math.max(mayor, f.folio), 0),
+    );
+    await insertar(
+      db,
+      "numero_apartado",
+      ["tipo", "numero", "motivo"],
+      apartados,
+    );
+    const deTipo = (tipo: string) => apartados.filter(([t]) => t === tipo);
+
+    // Las fichas que no se migraron conservan su número: la secuencia no debe reutilizarlo
     await db.query(
       "SELECT setval(pg_get_serial_sequence('titulo', 'numero_ficha'), GREATEST(max(numero_ficha), $1)) FROM titulo",
-      [Math.max(0, ...excluir)],
+      [Math.max(0, ...excluir, ...deTipo("ficha").map(([, n]) => n))],
     );
 
     // Cuentas en la base: las fichas duplicadas ya se borraron
@@ -657,6 +687,10 @@ async function transformar(
           conflictos.filter((c) => c[0] === tipo).length,
         ]),
       ),
+      numerosApartados: {
+        ficha: deTipo("ficha").length,
+        utm: deTipo("utm").length,
+      },
       archivoConflictos: rutaCsv,
     };
     await db.query(

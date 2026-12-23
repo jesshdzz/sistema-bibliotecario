@@ -35,6 +35,8 @@ export default async function Libros({
   const sp = await searchParams;
   const b = leerBusqueda(sp, true);
   const aviso = uno(sp.aviso);
+  // La ficha que quedó al registrar un título: si no se eligió, es la primera vez que se ve.
+  const ficha = /^ficha_(\d+)$/.exec(aviso)?.[1];
   const [{ filas, total, aproximada, patron }, opciones] = await Promise.all([
     buscarTitulos(b, POR_PAGINA),
     opcionesFiltro(true),
@@ -58,9 +60,13 @@ export default async function Libros({
         }
       />
 
-      {(aviso === "guardado" || aviso === "eliminado") && (
+      {(ficha || aviso === "guardado" || aviso === "eliminado") && (
         <AvisoGuardado>
-          {aviso === "guardado" ? "Título guardado." : "Título eliminado."}
+          {ficha
+            ? `Título guardado con la ficha ${ficha}.`
+            : aviso === "guardado"
+              ? "Título guardado."
+              : "Título eliminado."}
         </AvisoGuardado>
       )}
 

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rutaPropia } from "@/lib/biblioteca";
@@ -41,6 +41,16 @@ function ejemplares(f: FormData) {
 const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "");
 const confirmados = (f: FormData) => f.getAll("confirmar").map(String);
 
+/** Si un número ya estaba ocupado, trae la lista al día: si no, lo seguiría ofreciendo. */
+function rechazo(r: Exclude<catalogo.Resultado, { id: string }>) {
+  if (
+    "errores" in r &&
+    Object.keys(r.errores).some((c) => /numero(Ficha|Utm)$/.test(c))
+  )
+    refresh();
+  return r;
+}
+
 function revalidarTitulo(tituloId: string) {
   revalidatePath(`/admin/catalogo/${tituloId}`);
   revalidatePath("/catalogo");
@@ -57,10 +67,11 @@ export async function crearTitulo(
     confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
-  if (!("id" in r)) return r;
+  if (!("id" in r)) return rechazo(r);
   revalidatePath("/admin/catalogo");
   revalidatePath("/catalogo");
-  redirect("/admin/catalogo?aviso=guardado");
+  // Dentro de `aviso` y no como `ficha=`, que es un filtro de la búsqueda.
+  redirect(`/admin/catalogo?aviso=ficha_${r.ficha}`);
 }
 
 export async function actualizarTitulo(
@@ -111,7 +122,7 @@ export async function agregarEjemplar(
     confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
-  if (!("id" in r)) return r;
+  if (!("id" in r)) return rechazo(r);
   revalidarTitulo(tituloId);
   return { mensaje: "Ejemplar agregado." };
 }
@@ -136,7 +147,7 @@ export async function actualizarEjemplar(
     confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
-  if (!("id" in r)) return r;
+  if (!("id" in r)) return rechazo(r);
   revalidarTitulo(tituloId);
   redirect(`/admin/catalogo/${tituloId}?aviso=ejemplar_actualizado`);
 }

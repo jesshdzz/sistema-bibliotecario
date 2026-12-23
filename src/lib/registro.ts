@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { admite } from "./formatos";
 
 const texto = (mensaje: string) =>
   z.string({ error: mensaje }).trim().min(1, mensaje);
@@ -7,7 +8,11 @@ export const NOMBRE_MAX = 120;
 
 const nombreSchema = texto("El nombre es obligatorio.")
   .max(NOMBRE_MAX, `El nombre admite hasta ${NOMBRE_MAX} caracteres.`)
-  .regex(/\p{L}/u, "El nombre es obligatorio.");
+  .regex(/\p{L}/u, "El nombre es obligatorio.")
+  .refine(
+    (n) => admite("nombre", n),
+    "El nombre solo lleva letras, sin números ni símbolos.",
+  );
 
 export function nombreRegistro(nombre: unknown) {
   const r = nombreSchema.safeParse(nombre);
@@ -28,7 +33,10 @@ const registroSchema = z.discriminatedUnion("tipoSolicitado", [
   }),
   z.object({
     tipoSolicitado: z.literal("trabajador"),
-    numeroTrabajador: texto("El número de trabajador es obligatorio."),
+    numeroTrabajador: texto("El número de trabajador es obligatorio.").refine(
+      (n) => admite("digitos", n),
+      "El número de trabajador solo lleva dígitos.",
+    ),
   }),
   z.object({ tipoSolicitado: z.literal("publico") }),
 ]);

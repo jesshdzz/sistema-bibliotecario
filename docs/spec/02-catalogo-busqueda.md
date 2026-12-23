@@ -10,7 +10,7 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 
 | # | Campo del cliente | Columna propuesta | Quién lo escribe | MARC 21 |
 |---|---|---|---|---|
-| 1 | Número de ficha | `titulo.numero_ficha` | Sistema; no se modifica nunca | 001 número de control (verificado como campo; el uso es propuesta) |
+| 1 | Número de ficha | `titulo.numero_ficha` | Sistema, o el bibliotecario elige una libre al crear el título; después no se modifica nunca | 001 número de control (verificado como campo; el uso es propuesta) |
 | 2 | Número UTM | `ejemplar.numero_utm` | Bibliotecario; **sí se modifica** | Campo local, sin etiqueta estándar; es el código de barras del ejemplar (Q01) |
 | 3 | Autor principal, corporativo o de congreso | `autor_principal` + `tipo_autor` (personal, corporativo, congreso) | Bibliotecario | 100 verificado; 110 y 111 por verificar |
 | 4 | Título y mención de responsabilidad | `titulo` + `mencion_responsabilidad` | Bibliotecario | 245 verificado ($a título, $c responsabilidad) |
@@ -39,7 +39,7 @@ Además, de forma automática: `creado_en` (fecha de captura) y `actualizado_en`
 La lista del cliente terminaba con un renglón vacío: confirmar si faltaba un campo (Q10). No se sabe qué campos son obligatorios (Q10): hazlo configurable (`formulario.campos_obligatorios`) y por defecto exige solo título, categoría y al menos un ejemplar.
 
 Reglas:
-- `numero_ficha` lo genera la base de datos (columna de identidad). Ninguna ruta, acción de servidor ni formulario puede modificarlo; si se puede, agrega un disparador que lo impida.
+- `numero_ficha`: al crear el título se puede elegir una ficha libre; si se deja vacío, la base de datos asigna la siguiente (columna de identidad) y el aviso de guardado dice cuál fue (2026-12-22). Después ninguna ruta, acción de servidor ni formulario puede modificarlo: lo impide un disparador.
 - Validar ISBN-10 e ISBN-13 con su dígito verificador; aceptar títulos sin ISBN (captura manual obligatoria, P28).
 - Autocompletar por ISBN con Open Library (adaptador propio, caché) solo rellena lo que encuentre; el bibliotecario revisa y completa. Nunca sobrescribas lo que ya capturó.
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
@@ -56,14 +56,23 @@ Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sist
 | ISBN | ISBN-10 o ISBN-13 con dígito verificador; se guarda sin guiones. Un ISBN impreso inválido va a notas generales | Bloqueo | 525 fichas con ISBN inválido o ilegible (Q36) |
 | ISBN | Ya existe en otro título | Aviso (se repite legítimamente entre ediciones y colecciones) | — |
 | Título | Otro título con el mismo título, edición e ISBN | Aviso, con enlace al existente | 5 grupos de fichas duplicadas (Q36) |
-| UTM | Único entre ejemplares vigentes (índice parcial) y con el formato de `utm.*` | Bloqueo | 73 UTM repetidos en 146 ejemplares (Q27) |
+| Ficha | Al crear: libre y no mayor que la siguiente | Bloqueo | — |
+| Ficha | Está en conflicto (`numero_apartado`) o fue de un título eliminado | Aviso | 29 fichas que no se migraron (Q36) |
+| UTM | Único entre ejemplares vigentes (índice parcial) | Bloqueo | 73 UTM repetidos en 146 ejemplares (Q27) |
+| UTM | Está en conflicto (`numero_apartado`) | Aviso | 107 UTM que no se migraron (Q27, Q36) |
+| UTM | Se salta la numeración: es mayor que el siguiente | Aviso | — |
 | UTM | Perteneció a un ejemplar dado de baja | Aviso (sección 3) | — |
+| UTM | Fue de un título eliminado: el libro puede seguir en el estante con esa etiqueta | Aviso | — |
+| Ficha, UTM, tomo y copia | Solo dígitos: 9 como máximo en ficha y UTM, 4 en tomo y copia | Bloqueo | 3 ejemplares con «COM» o «DON» en la copia: era la forma de obtención, y así se migran |
+| Lugar de publicación | Sin números; los migrados que ya los traían se conservan mientras no se cambien | Bloqueo | 6 lugares como `mexic0` o `224 P.` |
 | Categoría, obtención, idioma, país, carrera | Solo valores activos de su catálogo, nunca texto libre | Bloqueo | Variantes con errores como `COMRA`, `DOMACION` o `NONADO` |
 | Clasificación LCC | Validación laxa: letras de clase y número (Q09); la categoría va en su propio campo, nunca como prefijo | Aviso si no parsea | Prefijos de categoría (`T`, `I`, `C`, `P`, `CD`) mezclados en la clasificación |
 | Fecha de publicación | Un año de 4 dígitos no posterior al siguiente (admite «c1991») o «s.f.» | Bloqueo | — |
 | Tema | Repetido en el mismo título, aunque cambien las mayúsculas («Redes» y «redes») | Se guarda una sola vez, como se escribió primero | — |
 | Textos | Se recortan espacios; vacío se guarda como nulo; se rechazan rellenos (`0`, `.`, `NINGUNO`); no se fuerzan mayúsculas | Bloqueo | Rellenos en `volumen`, `copia` y `adicional`; texto todo en mayúsculas |
 | Baja de ejemplar | Motivo obligatorio; el ejemplar no se borra | Bloqueo | Bajas sin registrar: 671 préstamos apuntan a UTM que ya no existen (Q28) |
+
+Los campos descartan al escribir o pegar lo que no admiten (2026-12-22, `src/lib/formatos.ts`), y el servidor lo vuelve a comprobar. Los nombres de países, idiomas, carreras y formas de obtención llevan solo letras y signos de nombre; las categorías sí admiten números. Autor, datos anexos, editorial, edición, tema y LCC no se restringen: 174 autores migrados llevan números legítimos («Congreso… (6a. : 2007)»).
 
 ## 2. Clasificación LCC
 
@@ -77,14 +86,14 @@ La biblioteca usa Library of Congress Classification, asignada a mano con las ta
 ## 3. Ejemplares y número UTM
 
 - Un título tiene un solo número de ficha y uno o más ejemplares. Cada libro, copia, ejemplar o volumen tiene su propio UTM. Al dar de alta un título, el bibliotecario indica el número de libros (tomos) y las copias de cada uno; el formulario genera una fila por ejemplar (`volumen`, que en pantalla es «Tomo o volumen», y `copia`, opcionales) y pide su UTM (Q03 y Q04, resueltas). Esos dos números no se guardan: los totales se cuentan de los ejemplares.
-- El **UTM es el código de barras** que asignan los bibliotecarios (Q01, resuelta): obligatorio, único entre ejemplares vigentes y editable. Su formato no se conoce: texto libre hasta que se defina.
-- Automatización (Q02, resuelta): al cargar un libro el sistema **sugiere** un UTM, **lista los UTM disponibles** y permite **reutilizar los libres**.
-  1. **Libre** = número que ningún ejemplar vigente (estado distinto de `baja`) tiene: huecos de la numeración y números de ejemplares dados de baja.
+- El **UTM es el código de barras** que asignan los bibliotecarios (Q01, resuelta): obligatorio, único entre ejemplares vigentes y editable. Los migrados son números sin prefijo ni ceros a la izquierda; solo se aceptan dígitos, 9 como máximo, y los ceros a la izquierda se quitan: `0084` y `84` son el mismo (2026-12-22).
+- Automatización (Q02, resuelta): al cargar un libro el sistema **lista los UTM disponibles**, primero el siguiente y luego los libres, para que el bibliotecario elija o escriba el de la etiqueta (2026-12-22). El campo empieza vacío. Se muestran como una plancha de etiquetas bajo los ejemplares, con los números seguidos unidos en tiras (sirven para los tomos de una obra) y la opción de poner los siguientes en todos los ejemplares de una vez; las fichas vacías, como tarjetas junto al campo.
+  1. **Libre** = número que ningún ejemplar vigente (estado distinto de `baja`) tiene: huecos de la numeración y números de ejemplares dados de baja, que se marcan en la lista. No son libres los que están en `numero_apartado`.
   2. Unicidad con índice único **parcial** sobre `ejemplar(numero_utm) WHERE estado <> 'baja'`. Los ejemplares dados de baja se conservan con su número como historial, y el historial de préstamos referencia `ejemplar.id`, nunca el número.
-  3. Sugerencia: con `utm.reutilizar_libres = true` (por defecto) propone el menor libre; con `false`, el máximo existente más uno. Solo aplica si el UTM es numérico; prefijo y longitud en `parametro` (`utm.*`).
+  3. **Siguiente** = el mayor número vigente o en conflicto, más uno, saltando los de bajas. Una baja muy por encima no cuenta, para poder deshacer un número mal tecleado. La lista muestra hasta 500 libres, de menor a mayor. Un número en conflicto o que se salta la numeración se puede usar después de confirmar un aviso.
   4. Si el UTM elegido perteneció a un ejemplar dado de baja, avisar al bibliotecario (la etiqueta del libro retirado debió quitarse).
-  5. Pantalla de UTM disponibles e informe de huecos y retirados.
-  La sugerencia debe tolerar concurrencia (dos bibliotecarios capturando a la vez): la unicidad la garantiza la base de datos, no la sugerencia.
+  5. Informe de huecos y retirados.
+  La lista debe tolerar concurrencia (dos bibliotecarios capturando a la vez): la unicidad la garantiza la base de datos, no la lista. La ficha funciona igual (`src/lib/numeracion.ts`).
 - Consulta no sale a domicilio (`categoria.permite_domicilio = false`), pero el ejemplar existe, tiene UTM, se presta en sala y se puede fotocopiar porque la fotocopiadora está dentro de la biblioteca (`categoria.permite_fotocopia = true`; Q06, resuelta).
 
 ### Categoría, tipo de material y tesis

@@ -2,11 +2,13 @@ import { expect, test } from "vitest";
 import {
   cita,
   diasRetraso,
+  enTiras,
   erroresVigentes,
   fecha,
   fechaHora,
   filasEjemplares,
   leerPagina,
+  losQueSiguen,
   normalizar,
   pieDeImprenta,
   rutaPropia,
@@ -112,4 +114,24 @@ test("corregir un campo quita su error y el de su grupo, no los demás", () => {
   expect(quedan("isbns.1.isbn")).toEqual(["isbns.10.isbn", "titulo", "form"]);
   expect(quedan("isbns")).toEqual(["titulo", "form"]);
   expect(quedan("titulo", "")).not.toContain("titulo");
+});
+
+test("los números libres seguidos salen en una tira", () => {
+  const libres = [84, 187, 188, 15730, 15731, 15732, 15740].map((numero) => ({
+    numero,
+    deBaja: numero === 188,
+  }));
+  expect(enTiras(libres).map((t) => t.map((x) => x.numero))).toEqual([
+    [84],
+    [187, 188],
+    [15730, 15731, 15732],
+    [15740],
+  ]);
+  expect(enTiras(libres)[1][1].deBaja).toBe(true);
+  expect(enTiras([])).toEqual([]);
+});
+
+test("los que siguen se saltan los ya puestos en el formulario", () => {
+  expect(losQueSiguen(10, 3, [])).toEqual(["10", "11", "12"]);
+  expect(losQueSiguen(10, 2, ["10", "12", ""])).toEqual(["11", "13"]);
 });

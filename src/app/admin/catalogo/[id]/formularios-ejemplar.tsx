@@ -1,15 +1,19 @@
 "use client";
 
+import { EntradaNumero } from "@/components/entrada-numero";
 import {
   BotonEnviar,
   CampoAccion,
   FormularioAccion,
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
+import { ConPlancha } from "@/components/plancha-etiquetas";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Selector } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import type { EstadoEjemplar } from "@/lib/biblioteca";
+import type { Disponibles } from "@/lib/numeracion";
 import {
   actualizarEjemplar,
   agregarEjemplar,
@@ -53,24 +57,30 @@ function CamposEjemplar({
   return (
     <>
       <CampoAccion nombre="numeroUtm" etiqueta="Número UTM" obligatorio>
-        <Entrada
-          mono
+        <EntradaNumero
           required
           name="numeroUtm"
+          aria-label="Número UTM"
           defaultValue={ejemplar?.numeroUtm}
           className="w-44"
         />
       </CampoAccion>
       <CampoAccion nombre="volumen" etiqueta="Tomo o volumen">
-        <Entrada
+        <EntradaRestringida
+          admite="digitos"
           name="volumen"
+          pattern="[0-9]{1,4}"
+          title="Solo dígitos, 4 como máximo"
           defaultValue={ejemplar?.volumen ?? ""}
           className="w-32"
         />
       </CampoAccion>
       <CampoAccion nombre="copia" etiqueta="Copia">
-        <Entrada
+        <EntradaRestringida
+          admite="digitos"
           name="copia"
+          pattern="[0-9]{1,4}"
+          title="Solo dígitos, 4 como máximo"
           defaultValue={ejemplar?.copia ?? ""}
           className="w-32"
         />
@@ -83,9 +93,11 @@ function CamposEjemplar({
 export function AltaEjemplar({
   tituloId,
   obtenciones,
+  utms,
 }: {
   tituloId: string;
   obtenciones: Obtenciones;
+  utms: Disponibles;
 }) {
   return (
     <FormularioAccion
@@ -94,10 +106,14 @@ export function AltaEjemplar({
       className="mt-4 flex flex-wrap items-start gap-3"
     >
       <input type="hidden" name="tituloId" value={tituloId} />
-      <CamposEjemplar obtenciones={obtenciones} />
-      <div className="mt-10">
-        <BotonEnviar variante="contorno">Agregar ejemplar</BotonEnviar>
-      </div>
+      <ConPlancha disponibles={utms}>
+        <div className="flex flex-wrap items-start gap-3">
+          <CamposEjemplar obtenciones={obtenciones} />
+          <div className="mt-10">
+            <BotonEnviar variante="contorno">Agregar ejemplar</BotonEnviar>
+          </div>
+        </div>
+      </ConPlancha>
     </FormularioAccion>
   );
 }
@@ -106,10 +122,12 @@ export function EdicionEjemplar({
   tituloId,
   ejemplar,
   obtenciones,
+  utms,
 }: {
   tituloId: string;
   ejemplar: Datos;
   obtenciones: Obtenciones;
+  utms: Disponibles;
 }) {
   const editable =
     ejemplar.estado === "disponible" || ejemplar.estado === "no_disponible";
@@ -122,35 +140,37 @@ export function EdicionEjemplar({
     >
       <input type="hidden" name="id" value={ejemplar.id} />
       <input type="hidden" name="tituloId" value={tituloId} />
-      <div className="flex flex-wrap items-start gap-3">
-        <CamposEjemplar obtenciones={obtenciones} ejemplar={ejemplar} />
-        {editable ? (
-          <CampoAccion
-            nombre="estado"
-            etiqueta="Estado"
-            ayuda="«No disponible»: en reparación o revisión"
-          >
-            <Selector
-              name="estado"
-              defaultValue={ejemplar.estado}
-              className="w-44"
+      <ConPlancha disponibles={utms}>
+        <div className="flex flex-wrap items-start gap-3">
+          <CamposEjemplar obtenciones={obtenciones} ejemplar={ejemplar} />
+          {editable ? (
+            <CampoAccion
+              nombre="estado"
+              etiqueta="Estado"
+              ayuda="«No disponible»: en reparación o revisión"
             >
-              <option value="disponible">Disponible</option>
-              <option value="no_disponible">No disponible</option>
-            </Selector>
-          </CampoAccion>
-        ) : (
-          <CampoAccion
-            nombre="estado"
-            etiqueta="Estado"
-            ayuda="Lo cambia la circulación"
-          >
-            <span>
-              <InsigniaEstado estado={ejemplar.estado} />
-            </span>
-          </CampoAccion>
-        )}
-      </div>
+              <Selector
+                name="estado"
+                defaultValue={ejemplar.estado}
+                className="w-44"
+              >
+                <option value="disponible">Disponible</option>
+                <option value="no_disponible">No disponible</option>
+              </Selector>
+            </CampoAccion>
+          ) : (
+            <CampoAccion
+              nombre="estado"
+              etiqueta="Estado"
+              ayuda="Lo cambia la circulación"
+            >
+              <span>
+                <InsigniaEstado estado={ejemplar.estado} />
+              </span>
+            </CampoAccion>
+          )}
+        </div>
+      </ConPlancha>
       <div className="flex flex-wrap justify-end gap-3">
         <Boton href={`/admin/catalogo/${tituloId}`} variante="texto">
           Cancelar

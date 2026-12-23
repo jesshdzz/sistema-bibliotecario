@@ -6,7 +6,8 @@ import {
   CampoAccion,
   FormularioAccion,
 } from "@/components/formulario-accion";
-import { Entrada, Grupo, Opcion, Selector } from "@/components/ui/campo";
+import { Grupo, Opcion, Selector } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { ROLES, TIPOS_USUARIO } from "@/lib/biblioteca";
 import type { Carreras } from "@/lib/registro";
 import type { DetalleUsuario, Rol, TipoUsuario } from "@/lib/usuarios";
@@ -48,12 +49,12 @@ export function ValidarTipo({
       {tipo === "alumno" && (
         <div className="grid gap-x-4 sm:grid-cols-3">
           <CampoAccion nombre="matricula" etiqueta="Matrícula" obligatorio>
-            <Entrada
+            <EntradaRestringida
+              admite="digitos"
               mono
               name="matricula"
               required
-              inputMode="numeric"
-              pattern="\s*[0-9]{10}\s*"
+              pattern="[0-9]{10}"
               title="10 dígitos"
               defaultValue={usuario.matricula ?? ""}
             />
@@ -73,7 +74,8 @@ export function ValidarTipo({
             </Selector>
           </CampoAccion>
           <CampoAccion nombre="semestre" etiqueta="Semestre" obligatorio>
-            <Entrada
+            <EntradaRestringida
+              admite="digitos"
               name="semestre"
               required
               type="number"
@@ -89,7 +91,8 @@ export function ValidarTipo({
           etiqueta="Número de trabajador"
           obligatorio
         >
-          <Entrada
+          <EntradaRestringida
+            admite="digitos"
             mono
             name="numeroTrabajador"
             required

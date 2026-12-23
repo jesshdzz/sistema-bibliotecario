@@ -39,7 +39,7 @@ Reglas de implementación:
 
 Valores por defecto tomados de las respuestas de la universidad. "Por definir" significa que no hay dato: crea la clave, no un valor inventado.
 
-Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `biblioteca.dias_no_habiles` y `usuarios.modalidades_por_tipo` (circulación), `sancion.tabla` (cuando se tenga el reglamento), `utm.*` (RF-46) e `informes.encabezado` (informes).
+Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `biblioteca.dias_no_habiles` y `usuarios.modalidades_por_tipo` (circulación), `sancion.tabla` (cuando se tenga el reglamento) e `informes.encabezado` (informes).
 
 | Clave | Valor inicial | Origen |
 |---|---|---|
@@ -56,7 +56,6 @@ Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.
 | `biblioteca.horario` | `{ dias: [1, 2, 3, 4, 5], abre: "07:00", cierra: "20:00" }` (1 es lunes); un mismo horario para todos los días abiertos; se muestra en el inicio | P3 |
 | `biblioteca.dias_no_habiles` | calendario por definir (suspensiones, feriados) | P7 |
 | `usuarios.modalidades_por_tipo` | alumno, trabajador: casa, fotocopia, sala; público: sala y fotocopia | P1 |
-| `utm.prefijo`, `utm.longitud`, `utm.reutilizar_libres` | formato por definir; `reutilizar_libres` = verdadero | Q01, Q02 |
 | `formulario.campos_obligatorios` | título, categoría y un ejemplar (propuesta) | Q10 |
 | `informes.encabezado` | nombre: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial, 2026-11-30); logotipo por definir | Q13 |
 

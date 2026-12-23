@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -7,10 +7,13 @@ import {
   CATEGORIA_TESIS,
   DATOS_ANEXOS,
   type DatoAnexo,
+  fecha,
 } from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
+import { admite } from "./formatos";
 import { isbnValido } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
+import { saltosUtm, siguienteFicha, siguienteUtm } from "./numeracion";
 import { getParametro } from "./parametros";
 
 export type Errores = Record<string, string>;
@@ -21,9 +24,8 @@ export type Aviso = {
   clave?: string;
 };
 export type Resultado =
-  | { id: string }
-  | { errores: Errores }
-  | { avisos: Aviso[] };
+  /** `ficha`: la que quedó, al crear un título. */
+  { id: string; ficha?: number } | { errores: Errores } | { avisos: Aviso[] };
 
 // ---------- Validación pura (sin BD) ----------
 
@@ -163,6 +165,18 @@ export function validarFicha(
   return { datos, errores };
 }
 
+/** Ficha elegida al crear un título; vacía, la asigna la base. */
+export function validarNumeroFicha(valor: unknown): {
+  numero: number | null;
+  error?: string;
+} {
+  const t = typeof valor === "string" ? valor.trim() : "";
+  if (!t) return { numero: null };
+  if (!/^\d{1,9}$/.test(t) || Number(t) === 0)
+    return { numero: null, error: "Escribe un número de ficha válido." };
+  return { numero: Number(t) };
+}
+
 export type EjemplarDatos = {
   numeroUtm: string;
   volumen: string | null;
@@ -179,16 +193,24 @@ export function validarEjemplares(
   const vistos = new Set<string>();
   const datos = lista.map((e, i) => {
     const t = (c: string) => texto(e[c], `${prefijo(i)}${c}`, errores);
-    const numeroUtm = t("numeroUtm");
+    const digitos = (c: string, max: number) => {
+      const v = t(c);
+      if (v && (!admite("digitos", v) || v.length > max || !Number(v)))
+        errores[`${prefijo(i)}${c}`] =
+          `Escribe solo dígitos, ${max} como máximo.`;
+      return v;
+    };
+    // Sin ceros a la izquierda: 0084 y 84 son el mismo número.
+    const numeroUtm = digitos("numeroUtm", 9)?.replace(/^0+/, "");
     const ruta = `${prefijo(i)}numeroUtm`;
     if (!numeroUtm) errores[ruta] ||= "El número UTM es obligatorio.";
-    else if (vistos.has(numeroUtm))
+    else if (!errores[ruta] && vistos.has(numeroUtm))
       errores[ruta] = "Número UTM repetido en el formulario.";
     vistos.add(numeroUtm ?? "");
     return {
       numeroUtm: numeroUtm ?? "",
-      volumen: t("volumen"),
-      copia: t("copia"),
+      volumen: digitos("volumen", 4),
+      copia: digitos("copia", 4),
       obtencion: t("obtencion"),
     };
   });
@@ -202,9 +224,19 @@ export const faltaConfirmar = (avisos: Aviso[], aceptados: string[]) =>
 // ---------- Servicio (BD) ----------
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-const { titulo, tituloIsbn, tituloMateria, ejemplar, prestamoItem } = schema;
+const {
+  titulo,
+  tituloIsbn,
+  tituloMateria,
+  ejemplar,
+  numeroApartado,
+  prestamoItem,
+} = schema;
 
 const MSG_UTM = "Ese número UTM ya lo tiene otro ejemplar vigente.";
+const MSG_FICHA = "Esa ficha ya la tiene otro título.";
+/** Deshace el alta de quien escribió una ficha y la perdió por un instante. */
+const FICHA_TOMADA = new Error(MSG_FICHA);
 const form = (msg: string) => ({ errores: { form: msg } });
 
 async function enCatalogo(tx: Tx, catalogo: string, codigo: string) {
@@ -251,6 +283,14 @@ async function bloqueosFicha(
     if (v && v !== antes?.[campo] && !(await enCatalogo(tx, catalogo, v)))
       errores[campo] = "Elige un valor de la lista.";
   }
+  const lugar = f.lugarPublicacion;
+  // Algunos migrados traen números: se conservan mientras no se cambien.
+  if (
+    lugar &&
+    lugar !== antes?.lugarPublicacion &&
+    !admite("sinDigitos", lugar)
+  )
+    errores.lugarPublicacion = "El lugar no lleva números.";
 }
 
 async function bloqueosEjemplares(
@@ -339,29 +379,110 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
   return avisos;
 }
 
+/** Filas de `numero_apartado` de esos números; los que llevan letras nunca están ahí. */
+const esApartado = (tipo: "ficha" | "utm", numeros: string[]) =>
+  and(
+    eq(numeroApartado.tipo, tipo),
+    inArray(
+      numeroApartado.numero,
+      numeros.filter((x) => /^\d{1,9}$/.test(x)).map(Number),
+    ),
+  );
+
 async function avisosUtm(tx: Tx, utms: string[]): Promise<Aviso[]> {
   if (!utms.length) return [];
   const filas = await tx
     .select({ utm: ejemplar.numeroUtm })
     .from(ejemplar)
     .where(and(inArray(ejemplar.numeroUtm, utms), eq(ejemplar.estado, "baja")));
-  return [...new Set(filas.map((x) => x.utm))].map((utm) => ({
-    texto: `El UTM ${utm} perteneció a un ejemplar dado de baja: confirma que se quitó su etiqueta.`,
-  }));
+  const conflictos = await tx
+    .select({ numero: numeroApartado.numero, motivo: numeroApartado.motivo })
+    .from(numeroApartado)
+    .where(esApartado("utm", utms))
+    .orderBy(numeroApartado.numero);
+  // Lo eliminado ya no está en la base, pero el libro puede seguir en el estante con su etiqueta.
+  const { rows: eliminados } = await tx.execute<{
+    utm: string;
+    titulo: string;
+    el: string;
+  }>(sql`
+    select distinct on (utm) e->>'numeroUtm' as utm, antes->>'titulo' as titulo,
+      to_json(creado_en)#>>'{}' as el
+    from bitacora, jsonb_array_elements(antes->'ejemplares') e
+    where entidad = 'titulo' and accion = 'eliminar'
+      and e->>'numeroUtm' in ${utms}
+    order by utm, creado_en desc`);
+  return [
+    ...[...new Set(filas.map((x) => x.utm))].map((utm) => ({
+      texto: `El UTM ${utm} perteneció a un ejemplar dado de baja: confirma que se quitó su etiqueta.`,
+    })),
+    ...conflictos.map(({ numero, motivo }) => ({
+      clave: `utm-conflicto:${numero}`,
+      texto: `El UTM ${numero} ya existía en el sistema anterior: ${motivo}. Confirma que es el de este libro.`,
+    })),
+    ...eliminados.map((x) => ({
+      clave: `utm-eliminado:${x.utm}`,
+      texto: `El UTM ${x.utm} fue de «${x.titulo}», eliminado el ${fecha(x.el)}: confirma que es el de este libro.`,
+    })),
+    ...saltosUtm(utms, await siguienteUtm(tx)).map(({ utm, siguiente }) => ({
+      clave: `utm-salto:${utm}`,
+      texto: `El UTM ${utm} se salta la numeración: el siguiente es ${siguiente}.`,
+    })),
+  ];
 }
 
-// Convierte la violación del índice ejemplar_utm_vigente en error del campo; relanza lo demás.
-function errorUtm(
+/** Error de la ficha elegida, o `undefined` si se puede usar. */
+async function bloqueoFicha(tx: Tx, numero: number, siguiente: number) {
+  if (numero > siguiente)
+    return `La siguiente ficha es ${siguiente}: deja el campo vacío para tomarla.`;
+  if (await tx.$count(titulo, eq(titulo.numeroFicha, numero))) return MSG_FICHA;
+}
+
+async function avisosNumeroFicha(tx: Tx, numero: number): Promise<Aviso[]> {
+  const conflictos = await tx
+    .select({ motivo: numeroApartado.motivo })
+    .from(numeroApartado)
+    .where(esApartado("ficha", [String(numero)]));
+  const { antes, creadoEn, entidad, accion } = schema.bitacora;
+  const eliminados = await tx
+    .select({ titulo: sql<string>`${antes}->>'titulo'`, el: creadoEn })
+    .from(schema.bitacora)
+    .where(
+      and(
+        eq(entidad, "titulo"),
+        eq(accion, "eliminar"),
+        sql`${antes}->>'numeroFicha' = ${String(numero)}`,
+      ),
+    )
+    .orderBy(desc(creadoEn))
+    .limit(1);
+  return [
+    ...conflictos.map(({ motivo }) => ({
+      clave: `ficha-conflicto:${numero}`,
+      texto: `La ficha ${numero} ya existía en el sistema anterior: ${motivo}. Confirma que es la de este título.`,
+    })),
+    ...eliminados.map((e) => ({
+      clave: `ficha-eliminada:${numero}`,
+      texto: `La ficha ${numero} fue de «${e.titulo}», eliminado el ${fecha(e.el.toISOString())}.`,
+    })),
+  ];
+}
+
+// Convierte en error del campo el choque con un UTM vigente o con una ficha ocupada; relanza lo demás.
+function errorNumero(
   e: unknown,
   utms: string[],
   ruta: (i: number) => string,
 ): { errores: Errores } {
+  if (e === FICHA_TOMADA) return { errores: { numeroFicha: MSG_FICHA } };
   // Drizzle envuelve el error de pg en DrizzleQueryError (.cause).
   const c = ((e as { cause?: unknown })?.cause ?? e) as {
     code?: string;
     constraint?: string;
     detail?: string;
   };
+  if (c.code === "23505" && c.constraint === "titulo_numero_ficha_unique")
+    return { errores: { numeroFicha: MSG_FICHA } };
   if (c.code !== "23505" || c.constraint !== "ejemplar_utm_vigente") throw e;
   const i = Math.max(
     0,
@@ -425,6 +546,8 @@ export async function crearTitulo({
   const f = validarFicha(await conTesis(ficha), obligatorios);
   const e = validarEjemplares(ejemplares);
   const errores = { ...f.errores, ...e.errores };
+  const elegida = validarNumeroFicha(ficha.numeroFicha);
+  if (elegida.error) errores.numeroFicha = elegida.error;
   if (obligatorios.includes("ejemplares") && ejemplares.length === 0)
     errores.ejemplares = "Captura al menos un ejemplar.";
   if (Object.keys(errores).length) return { errores };
@@ -434,8 +557,14 @@ export async function crearTitulo({
     return await db.transaction(async (tx) => {
       await bloqueosFicha(tx, f.datos, errores);
       await bloqueosEjemplares(tx, e.datos, (i) => `ejemplares.${i}.`, errores);
+      const siguiente = await siguienteFicha(tx);
+      // La siguiente la pone la secuencia: insertarla a mano la haría chocar en la próxima alta.
+      const numero = elegida.numero === siguiente ? null : elegida.numero;
+      const bloqueo = numero && (await bloqueoFicha(tx, numero, siguiente));
+      if (bloqueo) errores.numeroFicha = bloqueo;
       if (Object.keys(errores).length) return { errores };
       const avisos = [
+        ...(numero ? await avisosNumeroFicha(tx, numero) : []),
         ...(await avisosTitulo(tx, f.datos)),
         ...(await avisosUtm(
           tx,
@@ -447,8 +576,15 @@ export async function crearTitulo({
       const { isbns, materias, ...columnas } = f.datos;
       const [nuevo] = await tx
         .insert(titulo)
-        .values({ ...columnas, capturadoPor: usuarioId })
-        .returning({ id: titulo.id });
+        // La columna es de identidad: sin esto PostgreSQL rechaza un número elegido. Sin número, lo pone ella.
+        .overridingSystemValue()
+        .values({
+          ...columnas,
+          numeroFicha: numero ?? undefined,
+          capturadoPor: usuarioId,
+        })
+        .returning({ id: titulo.id, ficha: titulo.numeroFicha });
+      if (elegida.numero && elegida.numero !== nuevo.ficha) throw FICHA_TOMADA;
       await guardarHijos(tx, nuevo.id, f.datos);
       if (e.datos.length)
         await tx.insert(ejemplar).values(
@@ -463,10 +599,10 @@ export async function crearTitulo({
         ejemplares: e.datos,
       };
       await bitacora(tx, usuarioId, "crear", "titulo", nuevo.id, null, despues);
-      return { id: nuevo.id };
+      return nuevo;
     });
   } catch (err) {
-    return errorUtm(
+    return errorNumero(
       err,
       e.datos.map((x) => x.numeroUtm),
       ruta,
@@ -610,7 +746,7 @@ export async function agregarEjemplar({
       return { id: nuevo.id };
     });
   } catch (err) {
-    return errorUtm(err, [datos.numeroUtm], () => "numeroUtm");
+    return errorNumero(err, [datos.numeroUtm], () => "numeroUtm");
   }
 }
 
@@ -668,7 +804,7 @@ export async function actualizarEjemplar({
       return { id };
     });
   } catch (err) {
-    return errorUtm(err, [datos.numeroUtm], () => "numeroUtm");
+    return errorNumero(err, [datos.numeroUtm], () => "numeroUtm");
   }
 }
 
