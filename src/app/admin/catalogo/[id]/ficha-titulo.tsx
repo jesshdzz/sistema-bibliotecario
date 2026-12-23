@@ -103,7 +103,9 @@ export function FichaTitulo({
 
   return (
     <Tarjeta className="flex flex-col gap-6 p-6 sm:flex-row">
-      {t.clasificacionLcc && <EtiquetaLomo signatura={t.clasificacionLcc} />}
+      {t.clasificacionLcc && (
+        <EtiquetaLomo titulo={t.id} signatura={t.clasificacionLcc} />
+      )}
       <div className="min-w-0 flex-1 space-y-6">
         {secciones.map(([nombre, campos]) => {
           const conDato = campos.filter(([, valor]) => valor);

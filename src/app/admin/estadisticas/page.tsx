@@ -104,7 +104,7 @@ function Barra({
       </div>
       <div
         aria-hidden="true"
-        className="mt-1.5 h-2.5 rounded-r bg-primary"
+        className="mt-1.5 h-2.5 rounded-r bg-primary transition-[width] duration-500 ease-suave"
         style={{ width: `${(valor / max) * 100}%` }}
       />
     </li>
@@ -167,7 +167,7 @@ function Columnas({ filas }: { filas: Fila[] }) {
               </span>
               <div
                 aria-hidden="true"
-                className={`rounded-t bg-primary ${compacta ? "w-3" : "w-5"}`}
+                className={`rounded-t bg-primary transition-[height] duration-500 ease-suave ${compacta ? "w-3" : "w-5"}`}
                 style={{ height: (total / max) * 200 }}
               />
               <span

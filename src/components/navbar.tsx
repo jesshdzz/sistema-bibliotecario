@@ -77,7 +77,11 @@ export async function Navbar() {
             <EnlaceNav
               key={href}
               href={href}
-              className="border-b-2 border-transparent px-3 py-2 text-sm font-medium hover:border-primary-content/50 aria-[current=page]:border-secondary"
+              className="relative border-b-2 border-transparent px-3 py-2 text-sm font-medium transition-colors hover:border-primary-content/50"
+              indicador={{
+                nombre: "nav-activo",
+                className: "inset-x-0 -bottom-0.5 h-0.5 bg-secondary",
+              }}
             >
               {texto}
             </EnlaceNav>

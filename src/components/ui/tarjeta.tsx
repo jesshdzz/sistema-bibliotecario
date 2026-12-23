@@ -59,7 +59,11 @@ export function Cifra({
     </>
   );
   return href ? (
-    <Link href={href} className="tarjeta block h-full p-4 hover:border-primary">
+    <Link
+      href={href}
+      transitionTypes={["adelante"]}
+      className="tarjeta block h-full p-4 hover:border-primary"
+    >
       {contenido}
     </Link>
   ) : (

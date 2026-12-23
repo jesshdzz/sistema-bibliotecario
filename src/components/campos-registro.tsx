@@ -39,13 +39,13 @@ export function CamposRegistro({
         />
       </Grupo>
       {tipo !== "publico" && (
-        <p className="my-2 text-sm text-base-content/70">
+        <p className="aparece my-2 text-sm text-base-content/70">
           Tus datos se validan en ventanilla, mientras tanto tu cuenta es de
           tipo público (No puedes pedir préstamos para domicilio).
         </p>
       )}
       {tipo === "alumno" && (
-        <>
+        <div className="aparece">
           <Campo etiqueta="Matrícula">
             <Entrada
               type="text"
@@ -96,12 +96,14 @@ export function CamposRegistro({
               ))}
             </Selector>
           </Campo>
-        </>
+        </div>
       )}
       {tipo === "trabajador" && (
-        <Campo etiqueta="Número de trabajador">
-          <Entrada type="text" name="numeroTrabajador" required mono />
-        </Campo>
+        <div className="aparece">
+          <Campo etiqueta="Número de trabajador">
+            <Entrada type="text" name="numeroTrabajador" required mono />
+          </Campo>
+        </div>
       )}
       <Campo
         etiqueta="Correo electrónico"

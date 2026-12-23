@@ -272,7 +272,7 @@ export function FormularioAccion({
       >
         {children}
         {porEnviar && !lleno && (
-          <p className="mt-2 basis-full text-sm text-base-content/70">
+          <p className="aparece mt-2 basis-full text-sm text-base-content/70">
             Para continuar, llena los campos marcados con <Obligatorio />.
           </p>
         )}
@@ -280,7 +280,7 @@ export function FormularioAccion({
           Object.keys(errores).some((k) => k !== "form") ||
           estado?.avisos?.length ||
           mensaje) && (
-          <div className="mt-4 flex flex-col gap-3 basis-full">
+          <div className="aparece mt-4 flex flex-col gap-3 basis-full">
             {errores.form && <Alerta tono="error">{errores.form}</Alerta>}
             {Object.keys(errores).some((k) => k !== "form") && (
               <Alerta tono="error">Revisa los campos marcados.</Alerta>

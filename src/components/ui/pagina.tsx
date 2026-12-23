@@ -12,7 +12,13 @@ function Divisor({ nivel }: { nivel: keyof typeof DIVISORES }) {
 
 export function Volver({ href }: { href: string }) {
   return (
-    <Boton href={href} variante="texto" tamano="sm" className="-ml-3 mb-2">
+    <Boton
+      href={href}
+      transitionTypes={["atras"]}
+      variante="texto"
+      tamano="sm"
+      className="-ml-3 mb-2"
+    >
       <svg
         viewBox="0 0 24 24"
         fill="none"

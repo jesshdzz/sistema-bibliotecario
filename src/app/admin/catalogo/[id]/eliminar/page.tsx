@@ -40,7 +40,7 @@ export default async function EliminarTitulo({
       <Tarjeta className="max-w-2xl space-y-6 p-6">
         <div className="flex gap-4">
           {t.clasificacionLcc && (
-            <EtiquetaLomo signatura={t.clasificacionLcc} />
+            <EtiquetaLomo titulo={t.id} signatura={t.clasificacionLcc} />
           )}
           <div className="min-w-0">
             <p className="text-lg font-semibold leading-snug">{t.titulo}</p>

@@ -35,12 +35,17 @@ export function TarjetaTitulo({
   return (
     <article className="tarjeta flex gap-4 p-4">
       {t.clasificacionLcc && (
-        <EtiquetaLomo signatura={t.clasificacionLcc} patron={patron} />
+        <EtiquetaLomo
+          titulo={t.id}
+          signatura={t.clasificacionLcc}
+          patron={patron}
+        />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="text-lg font-semibold leading-snug wrap-anywhere">
           <Link
             href={`/catalogo/${t.id}?${new URLSearchParams({ volver })}`}
+            transitionTypes={["adelante"]}
             className="link link-hover"
           >
             <Resaltado texto={t.titulo} patron={patron} />
