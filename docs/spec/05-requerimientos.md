@@ -19,7 +19,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
 | RF-09 | Modelo de título y ejemplar: varios ejemplares por título, cada uno con UTM único (el UTM es el código de barras) | M | hecho: `titulo` y `ejemplar`; UTM único entre ejemplares vigentes (índice parcial `ejemplar_utm_vigente`) |
-| RF-10 | Alta con autocompletado por ISBN desde una fuente externa; solo rellena lo que encuentre y permite corregir | M | pendiente |
+| RF-10 | Alta con autocompletado por ISBN desde una fuente externa; solo rellena lo que encuentre y permite corregir | M | hecho (2026-12-23): alta con Open Library; muchos ISBN mexicanos no están (de una muestra de 185, encontró el 40 %) |
 | RF-11 | Alta totalmente manual (sin ISBN o no encontrado); obligatoria (P28) | M | hecho: alta manual en `/admin/catalogo` |
 | RF-12 | Captura rápida e importación masiva desde CSV con los campos de la ficha, para migrar el acervo | M | en curso: la fase 1 de la migración del sistema heredado está hecha (`pnpm migracion:libros`); faltan la captura rápida y la importación por CSV |
 | RF-13 | Validaciones al cargar y modificar libros (`02-catalogo-busqueda.md`, sección 1): ISBN con dígito verificador, UTM duplicados, obligatorios, valores de catálogo, rellenos y títulos duplicados | M | en curso: hechos los bloqueos (ISBN, obligatorios, valores de catálogo, fecha, rellenos, UTM único) y los avisos (ISBN repetido, título duplicado, LCC, UTM de una baja, ficha o UTM en conflicto, ficha de un título eliminado, salto de numeración); falta la importación por CSV (RF-12) |

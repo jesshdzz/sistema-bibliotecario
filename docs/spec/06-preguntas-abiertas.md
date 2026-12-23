@@ -50,6 +50,10 @@ Cada pregunta trae una **propuesta por defecto** para poder avanzar sin inventar
 
 **Q47. ¿Qué formato tiene el número de trabajador (biblioteca)?** Por defecto (propuesta, 2026-12-22): solo dígitos, sin longitud fija; se cambia en un solo lugar (`src/lib/registro.ts`). Si lleva letras, hoy un trabajador no podría registrarse con él.
 
+**Q64. ¿Quiere la biblioteca portadas en el catálogo público?** Es propuesta del equipo de desarrollo; la biblioteca no las ha pedido. Vendrían de Open Library, y cerca del 28 % de los títulos tendría (medido el 2026-12-23 con 300 ISBN del acervo). Por defecto: sin portadas, como dice `02-catalogo-busqueda.md`, sección 5.
+
+**Q65. ¿El servidor de producción puede salir a `openlibrary.org` (TI)?** De eso depende el autocompletado por ISBN (RF-10); también hace falta un correo de contacto para `OPEN_LIBRARY_CONTACTO`. Por defecto (propuesta, 2026-12-23): se supone que sí; sin salida, la búsqueda avisa que no se pudo consultar y se captura a mano.
+
 ## Circulación y sanciones (2026-12-23)
 
 Salen de comparar `fuentes/horarios.csv`, `fuentes/sanciones.csv` y el reglamento de 1999 con las respuestas P, y del sitio anterior (revisado el 2026-12-23). Las reglas y las contradicciones están en `03-circulacion.md`. Todas son para la biblioteca.
