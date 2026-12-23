@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
@@ -27,11 +26,7 @@ export default async function EditarEjemplar({
       <Encabezado
         titulo={`Ejemplar ${ejemplar.numeroUtm}`}
         descripcion={`Ficha ${titulo.numeroFicha} · ${titulo.titulo}`}
-        accion={
-          <Boton href={`/admin/catalogo/${titulo.id}`} variante="texto">
-            Volver
-          </Boton>
-        }
+        volver={`/admin/catalogo/${titulo.id}`}
       />
       {puede(usuario.rol, "gestion") && (
         <Tarjeta className="p-6">

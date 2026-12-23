@@ -23,11 +23,3 @@ export function Alerta({
     </div>
   );
 }
-
-export function AvisoGuardado({ children }: { children: React.ReactNode }) {
-  return (
-    <Alerta tono="success" className="[main:has([role=alert])_&]:hidden">
-      {children}
-    </Alerta>
-  );
-}
