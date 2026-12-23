@@ -1,3 +1,4 @@
+import { Boton } from "./boton";
 import { Mono } from "./tabla";
 
 const DIVISORES = {
@@ -12,15 +13,40 @@ function Divisor({ nivel }: { nivel: keyof typeof DIVISORES }) {
 export function Encabezado({
   titulo,
   descripcion,
+  volver,
   accion,
 }: {
   titulo: string;
   descripcion?: string;
+  /** Página anterior: agrega «← Volver» arriba del título, alineado con el contenido. */
+  volver?: string;
   accion?: React.ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
+        {volver && (
+          <Boton
+            href={volver}
+            variante="texto"
+            tamano="sm"
+            className="-ml-3 mb-2"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="size-4"
+              aria-hidden="true"
+            >
+              <path d="M19 12H5m7-7-7 7 7 7" />
+            </svg>
+            Volver
+          </Boton>
+        )}
         <h1 className="text-3xl font-bold sm:text-4xl">{titulo}</h1>
         <Divisor nivel={1} />
         {descripcion && (
