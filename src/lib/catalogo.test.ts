@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validarEjemplares, validarFicha } from "./catalogo";
+import { faltaConfirmar, validarEjemplares, validarFicha } from "./catalogo";
 
 const CAT = "3f2b8c1e-5d4a-4b6e-9a7c-1d2e3f4a5b6c";
 const base = { titulo: "  Cien años  ", categoriaId: CAT };
@@ -60,6 +60,13 @@ describe("validarFicha", () => {
     expect(
       ficha({ isbns: [{ isbn: "0-8044-2957-x" }] }).datos.isbns[0].isbn,
     ).toBe("080442957X");
+  });
+
+  it("junta las materias que solo cambian en mayúsculas y conserva la primera", () => {
+    expect(
+      ficha({ materias: ["Redes", "redes", "Óptica", "ÓPTICA", "Optica"] })
+        .datos.materias,
+    ).toEqual(["Redes", "Óptica", "Optica"]);
   });
 
   it("normaliza y deduplica materias", () => {
@@ -141,4 +148,16 @@ describe("validarEjemplares", () => {
       "numeroUtm",
     );
   });
+});
+
+it("faltaConfirmar: basta un aviso que no se haya mostrado", () => {
+  const isbn = { texto: "El ISBN ya existe." };
+  const ajeno = { texto: "Alguien guardó cambios.", clave: "version-2" };
+  expect(faltaConfirmar([], [])).toBe(false);
+  expect(faltaConfirmar([isbn], [])).toBe(true);
+  expect(faltaConfirmar([isbn], [isbn.texto])).toBe(false);
+  expect(faltaConfirmar([isbn, ajeno], [isbn.texto])).toBe(true);
+  // Mismo texto, pero de un cambio posterior al que se aceptó.
+  expect(faltaConfirmar([ajeno], [ajeno.texto, "version-1"])).toBe(true);
+  expect(faltaConfirmar([isbn, ajeno], ["version-2", isbn.texto])).toBe(false);
 });
