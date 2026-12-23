@@ -21,10 +21,10 @@ pnpm db:migrate
 pnpm dev            # http://localhost:3000
 ```
 
-Comprobaciones antes de cada Pull Request:
+Comprobaciones antes de cada Pull Request (`test:db` necesita la base levantada y usa su propia base, `biblioteca_test`):
 
 ```bash
-pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm lint && pnpm typecheck && pnpm test && pnpm test:db && pnpm build
 ```
 
 ## Documentación

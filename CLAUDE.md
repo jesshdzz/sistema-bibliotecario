@@ -9,11 +9,12 @@ University library loan system, built as a social-service project at the vice-re
 ## Commands
 
 ```bash
+pnpm test:db  # integration tests against PostgreSQL (needs the compose.yaml container); drops and recreates the `biblioteca_test` database on every run
 pnpm migracion:libros <dump> [--reemplazar] [--excluir=<file>]  # legacy library migration, phase 1 (books); loads the dump into schema `legacy`, then fills titulo/ejemplar and writes <dump>.conflictos.csv next to the dump. --excluir: one ficha number per line to leave out (Q36)
 pnpm cuenta:administrador <email>  # promote a registered account to administrador (initial staff account; logs to bitacora)
 ```
 
-Tests: vitest, unit tests next to the code they cover. `acciones.test.ts`, next to the server actions in `src/app/admin/*/`, mocks `exigir` to check that each action asks for the right permission. No test touches the database; `libros.ts` (the ETL itself) has none. @playwright/test is installed but unconfigured.
+Tests: vitest, unit tests next to the code they cover. `acciones.test.ts`, next to the server actions in `src/app/admin/*/`, mocks `exigir` to check that each action asks for the right permission. `pnpm test` never touches the database. `pnpm test:db` (`tests/db/`, config in `vitest.db.config.mts`) covers what only PostgreSQL can prove: constraints, triggers and concurrent operations. It applies every migration from scratch, ignores `DATABASE_URL` (override with `DATABASE_URL_TEST`) and refuses to run if the database name does not end in `_test`. Add a case there when you add or change a constraint, a trigger or a lock. `libros.ts` (the ETL itself) has no tests. @playwright/test is installed but unconfigured.
 
 Drizzle: after changing `src/db/schema/`, run `pnpm db:generate` and commit the SQL in `drizzle/`. Never edit an applied migration. CI fails if schema and migrations differ.
 

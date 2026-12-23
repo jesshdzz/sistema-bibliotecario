@@ -258,6 +258,13 @@ export const prestamo = pgTable(
       .on(t.usuarioId)
       .where(sql`${t.estado} in ('pre_prestamo', 'activo', 'vencido')`),
     index("prestamo_estado_idx").on(t.estado),
+    // Que un préstamo vivo tenga ítems vivos lo revisan los disparadores de drizzle/0017_prestamo_vivo.sql
+    check(
+      "prestamo_estado_coherente",
+      sql`(${t.estado} <> 'pre_prestamo' or ${t.limiteRecogida} is not null)
+        and (${t.estado} not in ('activo', 'vencido', 'devuelto') or (${t.activadoEn} is not null and ${t.venceEn} is not null))
+        and (${t.estado} in ('devuelto', 'cancelado')) = (${t.cerradoEn} is not null)`,
+    ),
   ],
 );
 

@@ -113,6 +113,20 @@
       "when": 1797449557096,
       "tag": "0015_paises",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797995953703,
+      "tag": "0016_prestamo_estado_coherente",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797995954644,
+      "tag": "0017_prestamo_vivo",
+      "breakpoints": true
     }
   ]
 }

@@ -27,7 +27,7 @@ El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el di
 
 ## Orden de implementación sugerido
 
-1. **Datos y acceso** (en curso; faltan RF-04, RF-56 y el restablecimiento de RF-05): adaptar el esquema inicial, registro e inicio de sesión con correo y contraseña, roles, tipo de usuario y padrón de alumnos (RF-01, RF-03, RF-04, RF-56, RF-57).
+1. **Datos y acceso** (en curso; faltan RF-56 y el restablecimiento de RF-05; RF-04 bajó a prioridad C): adaptar el esquema inicial, registro e inicio de sesión con correo y contraseña, roles, tipo de usuario y padrón de alumnos (RF-01, RF-03, RF-04, RF-56, RF-57).
 2. **Configuración base** (hecha): tabla `parametro` con validación por clave, catálogos y pantalla mínima (RF-26, RF-54). Todo lo siguiente la consume.
 3. **Catálogo** (hecho, salvo la sugerencia de UTM de RF-46): captura con ficha y UTM, ejemplares y categorías (RF-44 a RF-48).
 4. **Búsqueda y ficha bibliográfica** (hechas): RF-49 a RF-51.

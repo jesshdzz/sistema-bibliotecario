@@ -1,0 +1,3 @@
+ALTER TABLE "prestamo" ADD CONSTRAINT "prestamo_estado_coherente" CHECK (("prestamo"."estado" <> 'pre_prestamo' or "prestamo"."limite_recogida" is not null)
+        and ("prestamo"."estado" not in ('activo', 'vencido', 'devuelto') or ("prestamo"."activado_en" is not null and "prestamo"."vence_en" is not null))
+        and ("prestamo"."estado" in ('devuelto', 'cancelado')) = ("prestamo"."cerrado_en" is not null));
