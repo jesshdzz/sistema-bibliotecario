@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { datosTipo, reglaRol } from "./usuarios";
 
-const carreras = {
-  ICO: { etiqueta: "Ingeniería en Computación", semestreMax: 10 },
-};
+const carreras = new Map([
+  ["ICO", { etiqueta: "Ingeniería en Computación", semestreMax: 10 }],
+]);
 
 describe("datosTipo", () => {
   const alumno = {

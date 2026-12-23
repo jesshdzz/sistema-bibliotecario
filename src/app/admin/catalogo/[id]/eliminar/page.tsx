@@ -21,6 +21,8 @@ export default async function EliminarTitulo({
   const { id } = await params;
   const t = await obtenerTitulo(id);
   if (!t) notFound();
+  const vigentes = t.ejemplares.filter((e) => e.estado !== "baja");
+  const bajas = t.ejemplares.length - vigentes.length;
   const fuera = t.ejemplares.filter((e) =>
     ["prestado", "apartado", "en_sala"].includes(e.estado),
   ).length;
@@ -44,12 +46,12 @@ export default async function EliminarTitulo({
             {cita && <p className="text-sm text-base-content/70">{cita}.</p>}
             <p className="mt-3 text-sm">
               Ejemplares que se eliminarán: {t.ejemplares.length}
+              {bajas > 0 &&
+                ` (${bajas} ${bajas === 1 ? "dado" : "dados"} de baja)`}
             </p>
             <Identificadores
               ficha={t.numeroFicha}
-              utms={t.ejemplares
-                .filter((e) => e.estado !== "baja")
-                .map((e) => e.numeroUtm)}
+              utms={vigentes.map((e) => e.numeroUtm)}
             />
           </div>
         </div>
@@ -67,6 +69,7 @@ export default async function EliminarTitulo({
         )}
         <FormularioAccion
           accion={eliminarTitulo}
+          exigirCambios={false}
           className="flex flex-wrap justify-end gap-3"
         >
           <input type="hidden" name="id" value={t.id} />

@@ -17,9 +17,9 @@ export function nombreRegistro(nombre: unknown) {
 const registroSchema = z.discriminatedUnion("tipoSolicitado", [
   z.object({
     tipoSolicitado: z.literal("alumno"),
-    matricula: texto("La matrícula es obligatoria.").length(
-      10,
-      "Matrícula inválida.",
+    matricula: texto("La matrícula es obligatoria.").regex(
+      /^[0-9]{10}$/,
+      "La matrícula debe tener 10 dígitos, sin letras ni espacios.",
     ),
     carrera: texto("La carrera es obligatoria."),
     semestre: z
@@ -41,10 +41,8 @@ const VACIO = {
 };
 
 export type Dominios = { alumno: string[]; trabajador: string[] };
-export type Carreras = Record<
-  string,
-  { etiqueta: string; semestreMax: number }
->;
+/** Por código. Map y no objeto: con códigos numéricos, un objeto los reordena y pierde el orden del catálogo. */
+export type Carreras = Map<string, { etiqueta: string; semestreMax: number }>;
 
 // Valida lo declarado en el registro y descarta lo que no corresponde al tipo.
 // `dominios: null` omite la regla del correo institucional (validación en ventanilla, con la credencial).
@@ -62,9 +60,7 @@ export function datosRegistro(
     return { error: message, campo: String(path[0] ?? "") || undefined };
   }
   if (r.data.tipoSolicitado === "alumno") {
-    const carrera = Object.hasOwn(carreras, r.data.carrera)
-      ? carreras[r.data.carrera]
-      : undefined;
+    const carrera = carreras.get(r.data.carrera);
     if (!carrera)
       return { error: "Elige una carrera válida.", campo: "carrera" };
     if (r.data.semestre < 1 || r.data.semestre > carrera.semestreMax)

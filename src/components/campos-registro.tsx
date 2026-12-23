@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Campo, Entrada, Segmentado, Selector } from "@/components/ui/campo";
+import {
+  Campo,
+  Entrada,
+  Grupo,
+  Segmentado,
+  Selector,
+} from "@/components/ui/campo";
 import type { Carreras, Dominios } from "@/lib/registro";
 
 const TIPOS = [
@@ -20,18 +26,18 @@ export function CamposRegistro({
   const [tipo, setTipo] = useState<(typeof TIPOS)[number][0]>("publico");
   const [carrera, setCarrera] = useState("");
   const [semestre, setSemestre] = useState("");
-  const semestreMax = carreras[carrera]?.semestreMax ?? 0;
+  const semestreMax = carreras.get(carrera)?.semestreMax ?? 0;
 
   return (
     <>
-      <Campo etiqueta="Tipo de cuenta">
+      <Grupo etiqueta="Tipo de cuenta">
         <Segmentado
           name="tipoSolicitado"
           opciones={TIPOS}
           valor={tipo}
           onChange={(v) => setTipo(v as typeof tipo)}
         />
-      </Campo>
+      </Grupo>
       {tipo !== "publico" && (
         <p className="my-2 text-sm text-base-content/70">
           Tus datos se validan en ventanilla, mientras tanto tu cuenta es de
@@ -41,7 +47,15 @@ export function CamposRegistro({
       {tipo === "alumno" && (
         <>
           <Campo etiqueta="Matrícula">
-            <Entrada type="text" name="matricula" required mono />
+            <Entrada
+              type="text"
+              name="matricula"
+              required
+              mono
+              inputMode="numeric"
+              pattern="\s*[0-9]{10}\s*"
+              title="10 dígitos"
+            />
           </Campo>
           <Campo etiqueta="Carrera">
             <Selector
@@ -50,14 +64,14 @@ export function CamposRegistro({
               value={carrera}
               onChange={(e) => {
                 setCarrera(e.target.value);
-                if (Number(semestre) > carreras[e.target.value].semestreMax)
-                  setSemestre("");
+                const max = carreras.get(e.target.value)?.semestreMax ?? 0;
+                if (Number(semestre) > max) setSemestre("");
               }}
             >
               <option value="" disabled>
                 Elige tu carrera
               </option>
-              {Object.entries(carreras).map(([codigo, { etiqueta }]) => (
+              {[...carreras].map(([codigo, { etiqueta }]) => (
                 <option key={codigo} value={codigo}>
                   {etiqueta}
                 </option>

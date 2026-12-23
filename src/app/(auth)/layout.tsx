@@ -14,6 +14,7 @@ export default function AuthLayout({
           src="/biblioteca.jpeg"
           alt=""
           fill
+          preload
           sizes="(min-width: 1024px) 40vw, 100vw"
           className="-z-10 object-cover"
         />

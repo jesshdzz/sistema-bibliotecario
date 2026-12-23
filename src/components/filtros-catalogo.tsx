@@ -1,20 +1,22 @@
-import { Campo, Entrada, Opcion, Selector } from "@/components/ui/campo";
+import Form from "next/form";
+import Link from "next/link";
+import { Boton } from "@/components/ui/boton";
+import { Campo, Entrada, Selector } from "@/components/ui/campo";
+import { Desplegable } from "@/components/ui/desplegable";
 import {
   type Busqueda,
+  hayFiltros,
   ORDENES,
   ORDENES_INTERNOS,
   type opcionesFiltro,
+  ordenEfectivo,
+  rutaBusqueda,
 } from "@/lib/busqueda";
 
 type Opciones = Awaited<ReturnType<typeof opcionesFiltro>>;
+type Valores = { id: string; nombre: string }[];
 
-const Lista = ({
-  vacia,
-  valores,
-}: {
-  vacia: string;
-  valores: { id: string; nombre: string }[];
-}) => (
+const Lista = ({ vacia, valores }: { vacia: string; valores: Valores }) => (
   <>
     <option value="">{vacia}</option>
     {valores.map((v) => (
@@ -29,8 +31,8 @@ export const FiltroCategoria = ({
   b,
   opciones,
 }: {
-  b: Busqueda;
-  opciones: Opciones;
+  b: Pick<Busqueda, "categoria">;
+  opciones: Pick<Opciones, "categorias">;
 }) => (
   <Campo etiqueta="Categoría">
     <Selector name="categoria" defaultValue={b.categoria ?? ""}>
@@ -39,126 +41,319 @@ export const FiltroCategoria = ({
   </Campo>
 );
 
-export const FiltroOrden = ({ b }: { b: Busqueda }) => (
-  <Campo etiqueta="Ordenar por">
-    <Selector name="orden" defaultValue={b.orden ?? "relevancia"}>
-      {Object.entries(
-        b.interno ? { ...ORDENES, ...ORDENES_INTERNOS } : ORDENES,
-      ).map(([valor, etiqueta]) => (
-        <option key={valor} value={valor}>
-          {etiqueta}
-        </option>
-      ))}
-    </Selector>
-  </Campo>
+/** Criterios de la búsqueda avanzada, con el nombre que llevan como filtro activo. */
+const AVANZADOS = {
+  titulo: "Título",
+  materia: "Tema",
+  editorial: "Editorial",
+  autor: "Autor",
+  coautor: "Coautor",
+  traductor: "Traductor",
+  editor: "Editor",
+  coordinador: "Coordinador",
+  colaborador: "Colaborador",
+  lcc: "Clasificación",
+  isbn: "ISBN",
+  utm: "UTM",
+  ficha: "Ficha",
+  desde: "Publicado desde",
+  hasta: "Publicado hasta",
+  idioma: "Idioma",
+  pais: "País",
+  capturadoPor: "Capturado por",
+  capturaDesde: "Capturado desde",
+  capturaHasta: "Capturado hasta",
+} as const;
+type Avanzado = keyof typeof AVANZADOS;
+const CAMPOS = Object.keys(AVANZADOS) as Avanzado[];
+
+const Bloque = ({
+  etiqueta,
+  doble = false,
+  children,
+}: {
+  etiqueta: string;
+  /** Ocupa dos columnas de la búsqueda avanzada. */
+  doble?: boolean;
+  children: React.ReactNode;
+}) => (
+  <fieldset className={`min-w-0 ${doble ? "sm:col-span-2" : ""}`.trim()}>
+    <legend className="font-semibold">{etiqueta}</legend>
+    <div className={`grid gap-x-8 ${doble ? "sm:grid-cols-2" : ""}`.trim()}>
+      {children}
+    </div>
+  </fieldset>
 );
 
-const AVANZADOS = [
-  "titulo",
-  "autor",
-  "coautor",
-  "colaborador",
-  "traductor",
-  "editor",
-  "coordinador",
-  "materia",
-  "editorial",
-  "lcc",
-  "isbn",
-  "utm",
-  "idioma",
-  "pais",
-  "desde",
-  "hasta",
-  "tesis",
-  "ficha",
-  "capturadoPor",
-  "capturaDesde",
-  "capturaHasta",
-] as const;
-
-/** Criterios por campo, que se combinan entre sí; abierta si la búsqueda actual usa alguno. */
-export function BusquedaAvanzada({
+/** Criterios por campo, que se combinan entre sí. Cerrada tras buscar: lo usado se ve en los filtros activos. */
+function BusquedaAvanzada({
   b,
   opciones,
-  className = "",
 }: {
   b: Busqueda;
   opciones: Opciones;
-  /** Sólo layout de los campos. */
-  className?: string;
 }) {
   const texto = (
-    campo: (typeof AVANZADOS)[number],
-    etiqueta: string,
+    campo: Avanzado,
+    etiqueta: string = AVANZADOS[campo],
     props: React.ComponentProps<typeof Entrada> = {},
   ) => (
     <Campo etiqueta={etiqueta}>
       <Entrada name={campo} defaultValue={b[campo]} {...props} />
     </Campo>
   );
-  const anio = { type: "number", min: 1000, max: 2999 };
+  const lista = (campo: Avanzado, vacia: string, valores: Valores) =>
+    valores.length > 0 && (
+      <Campo etiqueta={AVANZADOS[campo]}>
+        <Selector name={campo} defaultValue={b[campo] ?? ""}>
+          <Lista vacia={vacia} valores={valores} />
+        </Selector>
+      </Campo>
+    );
+  const anio = { type: "number", min: 1000, max: 2999, placeholder: "Año" };
   return (
-    <details open={AVANZADOS.some((c) => b[c])}>
-      <summary className="cursor-pointer py-1 text-sm font-semibold">
+    <details>
+      <summary className="w-fit cursor-pointer py-3 text-sm font-semibold">
         Búsqueda avanzada
       </summary>
-      <div className={className}>
-        {texto("titulo", "Título")}
-        {texto("autor", "Autor")}
-        {texto("coautor", "Coautor")}
-        <Campo
-          etiqueta="Colaboradores"
-          ayuda="Compilador, asesor, ilustrador, prólogo, prefacio o introducción"
-        >
-          <Entrada name="colaborador" defaultValue={b.colaborador} />
-        </Campo>
-        {texto("traductor", "Traductor")}
-        {texto("editor", "Editor")}
-        {texto("coordinador", "Coordinador")}
-        {texto("materia", "Materia o tema")}
-        {texto("editorial", "Editorial o pie de imprenta")}
-        {texto("lcc", "Clasificación", { mono: true, placeholder: "QA76.73" })}
-        {texto("isbn", "ISBN", { mono: true })}
-        {texto("utm", "Número UTM", { mono: true })}
-        {texto("desde", "Publicado desde", { ...anio, placeholder: "Año" })}
-        {texto("hasta", "Publicado hasta", { ...anio, placeholder: "Año" })}
-        {opciones.idiomas.length > 0 && (
-          <Campo etiqueta="Idioma">
-            <Selector name="idioma" defaultValue={b.idioma ?? ""}>
-              <Lista vacia="Todos" valores={opciones.idiomas} />
-            </Selector>
-          </Campo>
-        )}
-        {opciones.paises.length > 0 && (
-          <Campo etiqueta="País">
-            <Selector name="pais" defaultValue={b.pais ?? ""}>
-              <Lista vacia="Todos" valores={opciones.paises} />
-            </Selector>
-          </Campo>
-        )}
-        {b.interno && (
-          <>
-            {texto("ficha", "Número de ficha", { mono: true, type: "number" })}
-            <Campo etiqueta="Capturado por">
-              <Selector name="capturadoPor" defaultValue={b.capturadoPor ?? ""}>
-                <Lista vacia="Cualquiera" valores={opciones.capturistas} />
-              </Selector>
+      <div className="tarjeta p-5 text-base-content">
+        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+          <Bloque etiqueta="Obra">
+            {texto("titulo")}
+            {texto("materia", "Materia o tema")}
+            {texto("editorial", "Editorial o pie de imprenta")}
+          </Bloque>
+          <Bloque etiqueta="Códigos">
+            {texto("lcc", undefined, { mono: true, placeholder: "QA76.73" })}
+            {texto("isbn", undefined, { mono: true })}
+            {texto("utm", "Número UTM", { mono: true })}
+            {b.interno &&
+              texto("ficha", "Número de ficha", { mono: true, type: "number" })}
+          </Bloque>
+          <Bloque etiqueta="Personas" doble>
+            {texto("autor")}
+            {texto("coautor")}
+            {texto("traductor")}
+            {texto("editor")}
+            {texto("coordinador")}
+            <Campo
+              etiqueta="Colaboradores"
+              ayuda="Compilador, asesor, ilustrador, prólogo, prefacio o introducción"
+            >
+              <Entrada name="colaborador" defaultValue={b.colaborador} />
             </Campo>
-            {texto("capturaDesde", "Capturado desde", { type: "date" })}
-            {texto("capturaHasta", "Capturado hasta", { type: "date" })}
-          </>
-        )}
-        <div className="self-end pb-2">
-          <Opcion
-            tipo="checkbox"
-            etiqueta="Solo tesis"
-            name="tesis"
-            value="1"
-            defaultChecked={!!b.tesis}
-          />
+          </Bloque>
+          <Bloque etiqueta="Publicación" doble>
+            {texto("desde", "Desde", anio)}
+            {texto("hasta", "Hasta", anio)}
+            {lista("idioma", "Todos", opciones.idiomas)}
+            {lista("pais", "Todos", opciones.paises)}
+          </Bloque>
+          {b.interno && (
+            <Bloque etiqueta="Captura" doble>
+              {texto("capturaDesde", "Desde", { type: "date" })}
+              {texto("capturaHasta", "Hasta", { type: "date" })}
+              {lista("capturadoPor", "Cualquiera", opciones.capturistas)}
+            </Bloque>
+          )}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Boton type="submit">Buscar</Boton>
         </div>
       </div>
     </details>
+  );
+}
+
+/** Caja de búsqueda con la avanzada debajo. */
+export function Buscador({
+  base,
+  b,
+  opciones,
+  placeholder,
+  color = "primary",
+}: {
+  /** Ruta de la página de resultados. */
+  base: string;
+  b: Busqueda;
+  opciones: Opciones;
+  placeholder: string;
+  /** `secondary` sobre fondo oscuro. */
+  color?: "primary" | "secondary";
+}) {
+  return (
+    // key: al cambiar la búsqueda se vuelve a montar y los campos coinciden con la URL
+    <div key={JSON.stringify(b)}>
+      <Form action={base}>
+        {/* Se eligen fuera del formulario: van ocultos para que una búsqueda nueva los conserve. */}
+        {(["categoria", "disponibles", "orden"] as const).map(
+          (c) =>
+            b[c] && (
+              <input key={c} type="hidden" name={c} defaultValue={b[c]} />
+            ),
+        )}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Entrada
+            type="search"
+            name="q"
+            tamano="lg"
+            aria-label="Buscar"
+            defaultValue={b.q}
+            placeholder={placeholder}
+            className="w-full min-w-0 text-base-content sm:flex-1"
+          />
+          <Boton type="submit" color={color} tamano="lg">
+            Buscar
+          </Boton>
+        </div>
+        <BusquedaAvanzada b={b} opciones={opciones} />
+      </Form>
+    </div>
+  );
+}
+
+/** Lo que se ajusta sobre los resultados con un clic: categoría, disponibles, orden y quitar filtros. */
+export function BarraResultados({
+  base,
+  b,
+  opciones,
+  total,
+}: {
+  base: string;
+  b: Busqueda;
+  opciones: Opciones;
+  total: number;
+}) {
+  const con = (cambio: Partial<Busqueda>) =>
+    rutaBusqueda(base, { ...b, ...cambio }, 1);
+
+  // Sin texto no hay relevancia: no se ofrece, y el menú dice qué orden la sustituye.
+  const automatico = ordenEfectivo({ ...b, orden: undefined });
+  const { relevancia, ...fijos } = ORDENES;
+  const ordenes: Record<string, string> = {
+    ...(automatico === "relevancia" && { relevancia }),
+    ...fijos,
+    ...(b.interno && ORDENES_INTERNOS),
+  };
+  const orden = ordenEfectivo(b);
+
+  const nombre = (valores: Valores, id?: string) =>
+    valores.find((v) => v.id === id)?.nombre ?? id;
+  const valorDe = (c: Avanzado) =>
+    c === "idioma"
+      ? nombre(opciones.idiomas, b.idioma)
+      : c === "pais"
+        ? nombre(opciones.paises, b.pais)
+        : c === "capturadoPor"
+          ? nombre(opciones.capturistas, b.capturadoPor)
+          : b[c];
+  const activos: [keyof Busqueda, string][] = [
+    ...(b.disponibles
+      ? [["disponibles", "Solo disponibles"] as [keyof Busqueda, string]]
+      : []),
+    ...CAMPOS.filter((c) => b[c]).map((c): [keyof Busqueda, string] => [
+      c,
+      `${AVANZADOS[c]}: ${valorDe(c)}`,
+    ]),
+  ];
+
+  return (
+    <div className="space-y-4">
+      <nav aria-label="Categoría" className="-mx-3 overflow-x-auto">
+        <div className="tabs tabs-border w-max flex-nowrap">
+          {[{ id: undefined, nombre: "Todas" }, ...opciones.categorias].map(
+            (c) => {
+              const activa = b.categoria === c.id;
+              return (
+                <Link
+                  key={c.nombre}
+                  href={con({ categoria: c.id })}
+                  aria-current={activa || undefined}
+                  className={`tab ${activa ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
+                >
+                  {c.nombre}
+                </Link>
+              );
+            },
+          )}
+        </div>
+      </nav>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="wrap-anywhere">
+          <strong className="font-semibold">
+            {total.toLocaleString("es-MX")}
+          </strong>{" "}
+          {total === 1 ? "título" : "títulos"}
+          {b.q && ` para «${b.q}»`}
+        </p>
+        {hayFiltros(b) && (
+          <Boton href={base} variante="texto" tamano="sm">
+            Limpiar búsqueda
+          </Boton>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          {!b.disponibles && (
+            <Boton
+              href={con({ disponibles: "1" })}
+              variante="contorno"
+              color="neutral"
+            >
+              Solo disponibles
+            </Boton>
+          )}
+          {/* key: al elegir otro orden se cierra */}
+          <Desplegable
+            key={orden}
+            etiqueta={
+              <>
+                Orden: {ordenes[orden]}
+                <span aria-hidden="true" className="ml-2">
+                  ▾
+                </span>
+              </>
+            }
+          >
+            <ul className="menu max-h-[60dvh] w-full flex-nowrap overflow-y-auto p-0">
+              {Object.entries(ordenes).map(([valor, etiqueta]) => (
+                <li key={valor}>
+                  <Link
+                    href={con({
+                      orden: valor === automatico ? undefined : valor,
+                    })}
+                    aria-current={valor === orden || undefined}
+                    className={
+                      valor === orden ? "bg-primary text-primary-content" : ""
+                    }
+                  >
+                    {etiqueta}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Desplegable>
+        </div>
+      </div>
+
+      {activos.length > 0 && (
+        <ul aria-label="Filtros activos" className="flex flex-wrap gap-2">
+          {activos.map(([c, texto]) => (
+            <li key={c} className="max-w-full">
+              <Boton
+                href={con({ [c]: undefined })}
+                variante="contorno"
+                color="neutral"
+                tamano="sm"
+                className="max-w-full flex-nowrap"
+              >
+                <span className="sr-only">Quitar filtro </span>
+                <span className="truncate">{texto}</span>
+                <span aria-hidden="true">✕</span>
+              </Boton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

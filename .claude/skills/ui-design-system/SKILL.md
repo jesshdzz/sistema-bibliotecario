@@ -58,7 +58,7 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 - **Max Container Width:** `max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8`.
 - **Prose / Reading Width:** `max-w-[68ch]` for library regulations, thesis abstracts, and institutional history.
 - **Navbar:** `bg-primary text-primary-content border-b-2 border-secondary min-h-[72px]`.
-- **Catalog Search Layout:** Two-column grid on desktop (`lg:grid-cols-[280px_1fr] gap-6`). Left sidebar (`280px`) holds faceted filters using DaisyUI `checkbox checkbox-primary checkbox-sm`; collapsible into a DaisyUI `drawer` on mobile.
+- **Catalog Search Layout:** no sidebar. `Buscador` on top (`lg` search box, advanced search in a `<details>` below it; on the public page, over the `bg-hero-background` band of the home hero), then `BarraResultados` (category tabs, result count, one-click filters, sort menu, removable active filters) and the results. Both live in `src/components/filtros-catalogo.tsx` and are shared by `/catalogo` and `/admin/catalogo`.
 - **Buttons & Inputs Alignment:** Standard interactive controls must use default `md` sizing (`h-10` / `40px`). Hero OPAC search bar uses `input-lg` + `btn-lg` (`h-12` / `48px`).
 
 ## 5. Component Usage
@@ -66,10 +66,11 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 Views compose the primitives in `src/components/ui/`; they never write DaisyUI control classes (`btn`, `input`, `select`, `textarea`, `badge`, `alert`, `fieldset`, empty-state `tarjeta p-6`) directly.
 
 - `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
-- `Campo` (`ayuda`, `error`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` + `Opcion` (radio/checkbox), `Segmentado`.
+- `Campo` (`ayuda`, `error`, `obligatorio`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` + `Opcion` (radio/checkbox), `Segmentado`.
 - `EntradaContrasena` (client component, `src/components/ui/entrada-contrasena.tsx`): every password field, inside `Campo`; never `Entrada type="password"`. It has a show/hide button and turns off spellcheck, autocapitalize and autocorrect. Setting a new password uses `CamposContrasenaNueva` (`src/components/campos-contrasena-nueva.tsx`): the password and its confirmation, with a live checklist of the rules in `src/lib/contrasena.ts` and of the match.
 - `Alerta` (`tono`), `Insignia` (`color`), `InsigniaEstado`/`InsigniaMulta`, `Tarjeta` (`acento`), `Vacio`, `Cifra`.
-- `Encabezado`, `Seccion`, `Dato`, `Tabla`, `Mono`, `Desplegable`, `Modal` (`ref`, `titulo`, `acciones`; open with `showModal()`, never `window.confirm`).
+- `PestanasFormulario` (`src/components/pestanas-formulario.tsx`): sections of a long `FormularioAccion` as tabs; marks the tabs with missing required fields or errors and opens them when the server rejects something.
+- `Encabezado` (`volver`: "← Volver" above the title, flush with the content; never on the right nor beside the title, which would indent it), `Seccion`, `Dato`, `Tabla`, `Mono`, `Desplegable`, `Modal` (`ref`, `titulo`, `acciones`; open with `showModal()`, never `window.confirm`).
 
 `className` on a primitive is for layout only (margins, width, grid/flex, `join-item`, responsive visibility). Color, size and typography go through props. DaisyUI classes inside primitives are full literal strings in maps (never `btn-${x}`).
 

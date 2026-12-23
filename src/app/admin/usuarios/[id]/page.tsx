@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AvisoGuardado } from "@/components/aviso-guardado";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
-import { Alerta, AvisoGuardado } from "@/components/ui/alerta";
+import { Alerta } from "@/components/ui/alerta";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { type Prestamo, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
@@ -25,7 +26,7 @@ function resumen(u: Detalle, carreras: Carreras) {
   if (u.tipoSolicitado === "alumno")
     partes.push(
       u.matricula,
-      u.carrera && (carreras[u.carrera]?.etiqueta ?? u.carrera),
+      u.carrera && (carreras.get(u.carrera)?.etiqueta ?? u.carrera),
       u.semestre && `${u.semestre}.º semestre`,
     );
   if (u.tipoSolicitado === "trabajador")

@@ -23,7 +23,7 @@ Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documen
 
 ## Punto de partida
 
-El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones y calendario), el registro e inicio de sesión con correo y contraseña (con límite de intentos), la configuración (parámetros y catálogos), la captura de títulos y ejemplares, la búsqueda y la ficha pública, la pantalla de usuarios y la migración de los libros heredados. El panel `/admin` exige rol de personal. Préstamos, devoluciones, sanciones y estadísticas siguen siendo vistas sin datos ni lógica. `01-dominio.md` indica qué falta del esquema.
+El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones y calendario), el registro e inicio de sesión con correo y contraseña (con límite de intentos), la configuración (parámetros y catálogos), la captura de títulos y ejemplares, la búsqueda y la ficha pública, la pantalla de usuarios, las estadísticas del acervo y la migración de los libros heredados. El panel `/admin` exige rol de personal. Préstamos (y sus estadísticas), devoluciones y sanciones siguen siendo vistas sin datos ni lógica. `01-dominio.md` indica qué falta del esquema.
 
 ## Orden de implementación sugerido
 

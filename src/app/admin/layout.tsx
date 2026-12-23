@@ -82,7 +82,9 @@ export default async function AdminLayout({
               <ul className="menu mt-2 w-full gap-0.5 p-0">
                 {grupos.map((grupo) => (
                   <li key={grupo.titulo}>
-                    <p className="menu-title">{grupo.titulo}</p>
+                    <p className="menu-title text-base-content/70">
+                      {grupo.titulo}
+                    </p>
                     <ul>
                       {grupo.enlaces.map(({ texto, permiso: _, ...enlace }) => (
                         <li key={enlace.href}>

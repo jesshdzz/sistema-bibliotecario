@@ -1,19 +1,24 @@
-import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
+import { CATEGORIA_TESIS, DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
 import { isbnValido } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
 import { getParametro } from "./parametros";
 
 export type Errores = Record<string, string>;
-export type Aviso = { texto: string; href?: string };
+export type Aviso = {
+  texto: string;
+  href?: string;
+  /** Lo que se acepta al confirmar, si el texto no basta para distinguirlo de otro aviso. */
+  clave?: string;
+};
 export type Resultado =
   | { id: string }
   | { errores: Errores }
-  | { avisos: Aviso[]; confirmar?: string };
+  | { avisos: Aviso[] };
 
 // ---------- Validación pura (sin BD) ----------
 
@@ -115,13 +120,13 @@ export function validarFicha(
     },
   );
 
-  const materias = [
-    ...new Set(
-      (Array.isArray(entrada.materias) ? entrada.materias : []).flatMap(
-        (m, i) => texto(m, `materias.${i}`, errores) ?? [],
-      ),
-    ),
-  ];
+  // De los repetidos queda el primero, tal como se escribió.
+  const materias = (Array.isArray(entrada.materias) ? entrada.materias : [])
+    .flatMap((m, i) => texto(m, `materias.${i}`, errores) ?? [])
+    .filter(
+      (m, i, todas) =>
+        todas.findIndex((x) => x.toLowerCase() === m.toLowerCase()) === i,
+    );
 
   const lcc = textos.clasificacionLcc;
   const datos: Ficha = {
@@ -185,6 +190,10 @@ export function validarEjemplares(
   return { datos, errores };
 }
 
+/** Si hay algún aviso que la persona no ha visto; `aceptados` son las claves de los que confirmó. */
+export const faltaConfirmar = (avisos: Aviso[], aceptados: string[]) =>
+  avisos.some((a) => !aceptados.includes(a.clave ?? a.texto));
+
 // ---------- Servicio (BD) ----------
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -205,6 +214,15 @@ async function enCatalogo(tx: Tx, catalogo: string, codigo: string) {
       ),
     );
   return !!fila;
+}
+
+/** Es tesis si su categoría es Tesis: no se captura aparte. */
+async function conTesis(ficha: Record<string, unknown>) {
+  const [tesis] = await db
+    .select({ id: schema.categoria.id })
+    .from(schema.categoria)
+    .where(eq(schema.categoria.nombre, CATEGORIA_TESIS));
+  return { ...ficha, esTesis: !!tesis && ficha.categoriaId === tesis.id };
 }
 
 async function bloqueosFicha(
@@ -281,7 +299,9 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
           inArray(tituloIsbn.isbn, isbns),
           excluirId ? ne(titulo.id, excluirId) : undefined,
         ),
-      );
+      )
+      // Orden fijo: el texto del aviso debe salir igual al confirmarlo.
+      .orderBy(titulo.numeroFicha);
     for (const isbn of isbns) {
       const fichas = [
         ...new Set(filas.filter((x) => x.isbn === isbn).map((x) => x.ficha)),
@@ -309,7 +329,7 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
   }
   if (f.clasificacionLcc && !lccParsea(f.clasificacionLcc))
     avisos.push({
-      texto: "La clasificación LCC no parece tener letras de clase y número.",
+      texto: `La clasificación LCC «${f.clasificacionLcc}» no parece tener letras de clase y número.`,
     });
   return avisos;
 }
@@ -392,11 +412,12 @@ export async function crearTitulo({
 }: {
   ficha: Record<string, unknown>;
   ejemplares: Record<string, unknown>[];
-  confirmar?: boolean;
+  /** Claves de los avisos que se confirmaron. */
+  confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
   const obligatorios = await getParametro("formulario.campos_obligatorios");
-  const f = validarFicha(ficha, obligatorios);
+  const f = validarFicha(await conTesis(ficha), obligatorios);
   const e = validarEjemplares(ejemplares);
   const errores = { ...f.errores, ...e.errores };
   if (obligatorios.includes("ejemplares") && ejemplares.length === 0)
@@ -416,7 +437,7 @@ export async function crearTitulo({
           e.datos.map((x) => x.numeroUtm),
         )),
       ];
-      if (avisos.length && !confirmar) return { avisos };
+      if (faltaConfirmar(avisos, confirmar)) return { avisos };
 
       const { isbns, materias, ...columnas } = f.datos;
       const [nuevo] = await tx
@@ -459,12 +480,12 @@ export async function actualizarTitulo({
   ficha: Record<string, unknown>;
   /** `actualizado_en` del título cuando se abrió el formulario. */
   version: string;
-  /** Vacío, o el `confirmar` que acompañó a los avisos. */
-  confirmar: string;
+  /** Claves de los avisos que se confirmaron. */
+  confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
   const f = validarFicha(
-    ficha,
+    await conTesis(ficha),
     await getParametro("formulario.campos_obligatorios"),
   );
   if (Object.keys(f.errores).length) return { errores: f.errores };
@@ -482,16 +503,15 @@ export async function actualizarTitulo({
     await bloqueosFicha(tx, f.datos, errores, antes);
     if (Object.keys(errores).length) return { errores };
     const avisos = await avisosTitulo(tx, f.datos, id);
-    // Se confirma una versión concreta: aceptar otro aviso no autoriza a pisar un cambio que llegó después.
     const actual = antes.actualizadoEn.toISOString();
-    const ajeno = version !== actual && confirmar !== actual;
-    if (ajeno)
+    if (version !== actual)
       avisos.unshift({
+        // Se confirma una versión concreta: no autoriza a pisar un cambio que llegó después.
+        clave: actual,
         texto:
           "Alguien guardó cambios en este título después de que lo abriste. Si guardas, los tuyos reemplazan a los suyos; los suyos quedan en el historial de cambios.",
       });
-    if (ajeno || (avisos.length && !confirmar))
-      return { avisos, confirmar: actual };
+    if (faltaConfirmar(avisos, confirmar)) return { avisos };
 
     const { isbns, materias, ...columnas } = f.datos;
     await tx.update(titulo).set(columnas).where(eq(titulo.id, id));
@@ -556,7 +576,8 @@ export async function agregarEjemplar({
 }: {
   tituloId: string;
   ejemplar: Record<string, unknown>;
-  confirmar?: boolean;
+  /** Claves de los avisos que se confirmaron. */
+  confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
   const v = validarEjemplares([entrada], () => "");
@@ -574,7 +595,7 @@ export async function agregarEjemplar({
       await bloqueosEjemplares(tx, [datos], () => "", errores);
       if (Object.keys(errores).length) return { errores };
       const avisos = await avisosUtm(tx, [datos.numeroUtm]);
-      if (avisos.length && !confirmar) return { avisos };
+      if (faltaConfirmar(avisos, confirmar)) return { avisos };
 
       const [nuevo] = await tx
         .insert(ejemplar)
@@ -600,7 +621,8 @@ export async function actualizarEjemplar({
   id: string;
   ejemplar: Record<string, unknown>;
   estado?: "disponible" | "no_disponible";
-  confirmar?: boolean;
+  /** Claves de los avisos que se confirmaron. */
+  confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
   const v = validarEjemplares([entrada], () => "");
@@ -630,7 +652,7 @@ export async function actualizarEjemplar({
         datos.numeroUtm === antes.numeroUtm
           ? []
           : await avisosUtm(tx, [datos.numeroUtm]);
-      if (avisos.length && !confirmar) return { avisos };
+      if (faltaConfirmar(avisos, confirmar)) return { avisos };
 
       const [despues] = await tx
         .update(ejemplar)
@@ -726,17 +748,6 @@ export const obtenerTitulo = cache(async (id: string) => {
     ejemplares,
   };
 });
-
-export async function contarAcervo() {
-  const [porEstado, titulos] = await Promise.all([
-    db
-      .select({ estado: ejemplar.estado, total: count() })
-      .from(ejemplar)
-      .groupBy(ejemplar.estado),
-    db.$count(titulo),
-  ]);
-  return { porEstado, titulos };
-}
 
 /** Todos los valores, también los inactivos: los títulos viejos los conservan y hay que poder mostrarlos. */
 export async function opcionesCatalogo() {

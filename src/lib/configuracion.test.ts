@@ -42,9 +42,10 @@ describe("validarValor", () => {
 });
 
 describe("codigoDe", () => {
-  it("la carrera usa el código que escribe el personal, en mayúsculas", () => {
-    expect(codigoDe("carrera", { codigo: " ico " })).toBe("ICO");
-    expect(codigoDe("carrera", { codigo: "I C" })).toBeNull();
+  it("la carrera usa el código que escribe el personal, solo con dígitos", () => {
+    expect(codigoDe("carrera", { codigo: " 012 " })).toBe("012");
+    for (const codigo of ["ICO", "1 2", "1.5", "-1", "1".repeat(11), ""])
+      expect(codigoDe("carrera", { codigo })).toBeNull();
     expect(codigoDe("carrera", {})).toBeNull();
   });
 

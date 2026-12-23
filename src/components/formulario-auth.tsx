@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
+import { requeridosLlenos } from "@/components/ui/campo";
 import { authClient, mensajeError } from "@/lib/auth-client";
 
 export function FormularioAuth({
@@ -21,6 +22,17 @@ export function FormularioAuth({
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [enviando, setEnviando] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const [revision, setRevision] = useState(0);
+  // Al entrar siempre está activo: Chrome no deja leer lo que autocompleta hasta que la persona toca la página.
+  const [completo, setCompleto] = useState(modo === "entrar");
+
+  // Después del render: elegir el tipo de cuenta cambia los campos que se piden.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` avisa que algo cambió
+  useEffect(() => {
+    if (modo === "registro" && form.current)
+      setCompleto(requeridosLlenos(form.current));
+  }, [modo, revision]);
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,14 +75,31 @@ export function FormularioAuth({
   }
 
   return (
-    <form onSubmit={enviar} onChange={() => setError(undefined)}>
+    <form
+      ref={form}
+      onSubmit={enviar}
+      onInput={() => {
+        setError(undefined);
+        setRevision((n) => n + 1);
+      }}
+    >
       {children}
       {error && (
         <Alerta tono="error" className="mt-4">
           {error}
         </Alerta>
       )}
-      <Boton type="submit" disabled={enviando} anchoCompleto className="mt-4">
+      {!completo && (
+        <p className="mt-4 text-sm text-base-content/70">
+          Llena todos los campos para crear tu cuenta.
+        </p>
+      )}
+      <Boton
+        type="submit"
+        disabled={enviando || !completo}
+        anchoCompleto
+        className="mt-4"
+      >
         {boton}
       </Boton>
     </form>
