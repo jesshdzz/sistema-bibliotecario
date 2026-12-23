@@ -631,9 +631,6 @@ export function FormularioTitulo({
             </p>
           </div>
         </Tarjeta>
-        <p className="text-sm text-base-content/70">
-          Los campos con <Obligatorio /> son obligatorios.
-        </p>
         <PestanasFormulario etiqueta="Datos del título" secciones={secciones}>
           <Boton href={volver} variante="texto">
             Cancelar
