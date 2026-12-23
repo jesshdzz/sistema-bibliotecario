@@ -20,7 +20,8 @@ export const rolUsuario = pgEnum("rol_usuario", [
 
 export const tipoUsuario = pgEnum("tipo_usuario", [
   "alumno",
-  "trabajador",
+  "empleado",
+  "profesor",
   "publico",
 ]);
 
@@ -54,7 +55,7 @@ export const user = pgTable(
       .where(sql`${table.tipoUsuario} = 'alumno'`),
     uniqueIndex("user_numero_trabajador_uidx")
       .on(table.numeroTrabajador)
-      .where(sql`${table.tipoUsuario} = 'trabajador'`),
+      .where(sql`${table.tipoUsuario} in ('empleado', 'profesor')`),
   ],
 );
 

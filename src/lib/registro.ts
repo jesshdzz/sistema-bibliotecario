@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TIPOS_TRABAJADOR } from "./biblioteca";
 import { admite } from "./formatos";
 
 const texto = (mensaje: string) =>
@@ -32,7 +33,7 @@ const registroSchema = z.discriminatedUnion("tipoSolicitado", [
       .int("El semestre debe ser un número entero."),
   }),
   z.object({
-    tipoSolicitado: z.literal("trabajador"),
+    tipoSolicitado: z.enum(TIPOS_TRABAJADOR),
     numeroTrabajador: texto("El número de trabajador es obligatorio.").refine(
       (n) => admite("digitos", n),
       "El número de trabajador solo lleva dígitos.",
@@ -48,6 +49,7 @@ const VACIO = {
   numeroTrabajador: null,
 };
 
+/** `trabajador` vale para empleados y profesores. */
 export type Dominios = { alumno: string[]; trabajador: string[] };
 /** Por código. Map y no objeto: con códigos numéricos, un objeto los reordena y pierde el orden del catálogo. */
 export type Carreras = Map<string, { etiqueta: string; semestreMax: number }>;
@@ -80,7 +82,7 @@ export function datosRegistro(
   const permitidos =
     !dominios || r.data.tipoSolicitado === "publico"
       ? null
-      : dominios[r.data.tipoSolicitado];
+      : dominios[r.data.tipoSolicitado === "alumno" ? "alumno" : "trabajador"];
   // Dominio exacto tras la última "@": endsWith sin "@" dejaría pasar x@evilgs.utm.mx.
   const dominio = String(entrada.email).split("@").pop()?.toLowerCase() ?? "";
   if (permitidos && !permitidos.includes(dominio))

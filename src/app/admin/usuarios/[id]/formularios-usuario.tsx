@@ -8,7 +8,7 @@ import {
 } from "@/components/formulario-accion";
 import { Grupo, Opcion, Selector } from "@/components/ui/campo";
 import { EntradaRestringida } from "@/components/ui/entrada-restringida";
-import { ROLES, TIPOS_USUARIO } from "@/lib/biblioteca";
+import { esTrabajador, ROLES, TIPOS_USUARIO } from "@/lib/biblioteca";
 import type { Carreras } from "@/lib/registro";
 import type { DetalleUsuario, Rol, TipoUsuario } from "@/lib/usuarios";
 import { cambiarRol, validarTipo } from "../acciones";
@@ -85,7 +85,7 @@ export function ValidarTipo({
           </CampoAccion>
         </div>
       )}
-      {tipo === "trabajador" && (
+      {esTrabajador(tipo) && (
         <CampoAccion
           nombre="numeroTrabajador"
           etiqueta="Número de trabajador"

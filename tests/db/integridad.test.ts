@@ -15,7 +15,7 @@ import {
   siguienteUtm,
   utmsDisponibles,
 } from "@/lib/numeracion";
-import { cambiarRol } from "@/lib/usuarios";
+import { cambiarRol, validarTipo } from "@/lib/usuarios";
 
 const {
   categoria,
@@ -664,6 +664,32 @@ describe("revisar un número antes de guardar", () => {
 });
 
 describe("usuarios", () => {
+  it("un empleado y un profesor no comparten número de trabajador", async () => {
+    const [ana, luis, personal] = [
+      await nuevoUsuario(),
+      await nuevoUsuario(),
+      await nuevoUsuario(),
+    ];
+    const validar = (id: string, tipoSolicitado: string, numero: string) =>
+      validarTipo({
+        id,
+        entrada: { tipoSolicitado, numeroTrabajador: numero },
+        usuarioId: personal,
+      });
+    expect(await validar(ana, "empleado", "109")).toEqual({ id: ana });
+    expect(await validar(luis, "profesor", "109")).toEqual({
+      errores: {
+        numeroTrabajador: `Ya está validada en la cuenta de ${ana} (${ana}@example.com).`,
+      },
+    });
+    expect(await validar(luis, "profesor", "110")).toEqual({ id: luis });
+    // El personal corrige a un profesor que la migración dejó como empleado.
+    expect(await validar(ana, "profesor", "109")).toEqual({ id: ana });
+    expect(await validar(ana, "profesor", "110")).toHaveProperty(
+      "errores.numeroTrabajador",
+    );
+  });
+
   it("si dos administradores se quitan el rol a la vez, queda uno", async () => {
     const a = await nuevoUsuario("administrador");
     const b = await nuevoUsuario("administrador");

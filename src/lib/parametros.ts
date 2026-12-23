@@ -134,7 +134,7 @@ export const PARAMETROS = {
   },
   "registro.dominios_trabajador": {
     grupo: "registro",
-    etiqueta: "Dominios de correo de trabajadores",
+    etiqueta: "Dominios de correo de empleados y profesores",
     defecto: ["gs.utm.mx", "mixteco.utm.mx"],
     esquema: dominios,
   },

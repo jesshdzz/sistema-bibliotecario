@@ -9,11 +9,13 @@ import {
   Selector,
 } from "@/components/ui/campo";
 import { EntradaRestringida } from "@/components/ui/entrada-restringida";
+import { esTrabajador } from "@/lib/biblioteca";
 import type { Carreras, Dominios } from "@/lib/registro";
 
 const TIPOS = [
   ["alumno", "Alumno"],
-  ["trabajador", "Trabajador"],
+  ["empleado", "Empleado"],
+  ["profesor", "Profesor"],
   ["publico", "Externo"],
 ] as const;
 
@@ -99,7 +101,7 @@ export function CamposRegistro({
           </Campo>
         </div>
       )}
-      {tipo === "trabajador" && (
+      {esTrabajador(tipo) && (
         <div className="aparece">
           <Campo etiqueta="Número de trabajador">
             <EntradaRestringida
@@ -116,7 +118,7 @@ export function CamposRegistro({
         etiqueta="Correo electrónico"
         ayuda={
           tipo !== "publico"
-            ? `Usa tu correo institucional (${dominios[tipo].map((d) => `@${d}`).join(" o ")}).`
+            ? `Usa tu correo institucional (${dominios[esTrabajador(tipo) ? "trabajador" : tipo].map((d) => `@${d}`).join(" o ")}).`
             : undefined
         }
       >

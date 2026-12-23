@@ -6,6 +6,7 @@ import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { requeridosLlenos } from "@/components/ui/campo";
 import { authClient, mensajeError } from "@/lib/auth-client";
+import type { TipoUsuario } from "@/lib/usuarios";
 
 export function FormularioAuth({
   modo,
@@ -46,10 +47,7 @@ export function FormularioAuth({
       setEnviando(false);
       return;
     }
-    const tipo = String(d.get("tipoSolicitado")) as
-      | "alumno"
-      | "trabajador"
-      | "publico";
+    const tipo = String(d.get("tipoSolicitado")) as TipoUsuario;
     const texto = (campo: string) =>
       d.has(campo) ? String(d.get(campo)) : undefined;
     const { error } =
