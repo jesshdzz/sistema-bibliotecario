@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { ComponentProps } from "react";
-import { BotonBloqueado } from "./boton-bloqueado";
+import { type ComponentProps, useId } from "react";
+import { Pista } from "./pista";
 
 type Variante = "solido" | "contorno" | "texto";
 type Color = "primary" | "secondary" | "accent" | "error" | "neutral";
@@ -59,6 +59,8 @@ export function clasesBoton({
 }
 
 export type PropsBoton = Estilo & {
+  /** Qué hace, si la etiqueta no basta. */
+  pista?: string;
   /** Por qué no se puede usar ahora: lo deshabilita y lo explica en una pista. */
   bloqueo?: string;
 } & (
@@ -76,22 +78,35 @@ export function Boton({
   anchoCompleto,
   className,
   bloqueo,
+  pista,
   ...props
 }: PropsBoton) {
-  const clases = clasesBoton({
-    variante,
-    color,
-    tamano,
-    anchoCompleto,
-    className,
-  });
-  if (bloqueo)
-    return (
-      <BotonBloqueado motivo={bloqueo} className={clases}>
-        {props.children}
-      </BotonBloqueado>
-    );
-  if (props.href !== undefined) return <Link {...props} className={clases} />;
-  const { type = "button", ...resto } = props;
-  return <button type={type} {...resto} className={clases} />;
+  const id = useId();
+  const texto = bloqueo ?? pista;
+  const comun = {
+    className: clasesBoton({
+      variante,
+      color,
+      tamano,
+      anchoCompleto,
+      className,
+    }),
+    ...(texto && { "aria-describedby": id }),
+  };
+  const control = bloqueo ? (
+    <button type="submit" formMethod="dialog" aria-disabled {...comun}>
+      {props.children}
+    </button>
+  ) : props.href !== undefined ? (
+    <Link {...props} {...comun} />
+  ) : (
+    <button {...props} type={props.type ?? "button"} {...comun} />
+  );
+  return texto ? (
+    <Pista id={id} texto={texto}>
+      {control}
+    </Pista>
+  ) : (
+    control
+  );
 }

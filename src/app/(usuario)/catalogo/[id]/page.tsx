@@ -5,6 +5,7 @@ import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Dato, Encabezado, Seccion, Volver } from "@/components/ui/pagina";
+import { ConPista } from "@/components/ui/pista";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import {
@@ -48,7 +49,14 @@ export default async function DetalleTitulo({
     ["Número de ficha", <Mono key="ficha">{t.numeroFicha}</Mono>],
     [
       "Clasificación",
-      t.clasificacionLcc && <Mono key="lcc">{t.clasificacionLcc}</Mono>,
+      t.clasificacionLcc && (
+        <ConPista
+          key="lcc"
+          texto="Signatura: el código con el que se ubica el libro en la biblioteca."
+        >
+          <Mono>{t.clasificacionLcc}</Mono>
+        </ConPista>
+      ),
     ],
     ["Autor principal", t.autorPrincipal],
     [
@@ -88,7 +96,7 @@ export default async function DetalleTitulo({
       <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-[1fr_320px]">
         <div className="flex min-w-0 items-start gap-5">
           {t.clasificacionLcc && (
-            <EtiquetaLomo signatura={t.clasificacionLcc} />
+            <EtiquetaLomo titulo={t.id} signatura={t.clasificacionLcc} />
           )}
           <div className="min-w-0 flex-1 wrap-anywhere">
             <Encabezado titulo={t.titulo} descripcion={cita(t)} />
