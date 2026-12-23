@@ -8,9 +8,9 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 |---|---|---|---|
 | RF-01 | Registro e inicio de sesión con correo y contraseña, como un sitio web normal; se permiten usuarios externos a la universidad (el acceso solo con Google no está confirmado). Google puede añadirse como método adicional (Q24) | M | hecho |
 | RF-03 | Roles: usuario, bibliotecario (consulta; da de alta y elimina en el catálogo), administrador bibliotecario (además edita libros; configuración), administrador y consulta (solo lectura); el tipo de usuario (alumno, trabajador, público) es aparte | M | hecho (2026-11-30): lista blanca en `src/lib/permisos.ts` y `exigir` en cada página y acción de `/admin`; el administrador asigna los roles en `/admin/usuarios/[id]` (RF-05) y el personal valida el tipo (RF-57) |
-| RF-04 | Importar el padrón de alumnos desde CSV (activo o baja) y actualizarlo cada semestre; lo entrega servicios escolares | M | pendiente |
+| RF-04 | Importar el padrón de alumnos desde CSV (activo o baja) y actualizarlo cada semestre, en una tabla propia con la matrícula como clave, no en `user` (`01-dominio.md`). Es probable que servicios escolares no lo entregue (Q44) | C (baja de M, 2026-12-22) | pendiente |
 | RF-05 | Alta, baja y restablecimiento de cuentas del personal por el administrador | M | en curso: el administrador da y quita roles en `/admin/usuarios/[id]`; el restablecimiento de contraseña queda con RF-56 |
-| RF-56 | Restablecer la contraseña de un usuario: por correo si hay SMTP (Q23); si no, lo hace un bibliotecario en ventanilla | M | pendiente |
+| RF-56 | Restablecer la contraseña de un usuario: por correo si hay SMTP (Q23); si no, lo hace un bibliotecario en ventanilla (propuesta en Q45) | M | pendiente |
 | RF-57 | En el registro la persona elige Alumno, Trabajador o Externo y declara sus datos (matrícula, carrera y semestre; o número de trabajador); la cuenta queda como público con lo declarado pendiente, y el bibliotecario la cambia a alumno o trabajador al validar su credencial o contra el padrón (Q25) | M | hecho: el personal valida y corrige el tipo en `/admin/usuarios/[id]`; nadie valida su propia cuenta |
 | RF-06 | Bitácora de auditoría: préstamos, devoluciones, sanciones, ediciones, bajas y cambios de configuración | M | en curso: se registran en `bitacora` el catálogo (alta, edición, baja y eliminación), la migración, la validación del tipo, los cambios de rol y la configuración; faltan préstamos, devoluciones y sanciones |
 
@@ -105,7 +105,7 @@ Todo el bloque depende de `sancion.multas_activas` (Q20).
 - Integridad: préstamos atómicos; reglas críticas también en la base de datos; cero dobles asignaciones en pruebas de concurrencia.
 - Seguridad: registro e inicio de sesión con contraseña (usar el mecanismo de hash de Better Auth, verificado en su documentación), límite de intentos y de registros por IP, contraseña de 8 a 128 caracteres con al menos una mayúscula y un carácter especial (validada en el servidor; el registro muestra las reglas que ya cumple y si la confirmación coincide mientras se escribe), sin privilegios por autoregistro (el rol y el tipo de usuario los asigna el personal); TOTP para el personal por decidir; sesiones con cookie HttpOnly; protección OWASP Top 10; HTTPS; secretos fuera del repositorio; auditoría de dependencias.
 - Privacidad: sin CURP, aviso de privacidad, acceso por rol; la universidad es pública, el área jurídica confirma la ley aplicable (P19).
-- Respaldo: diario, copia fuera del servidor, restauración probada cada mes; pérdida máxima 24 h, recuperación en 4 h.
+- Respaldo (Q46): diario, copia fuera del servidor, restauración probada cada mes; pérdida máxima 24 h, recuperación en 4 h.
 - Usabilidad: ventanilla con foco permanente en el campo de escaneo y operación con teclado; préstamo en menos de 30 s tras identificar al alumno; WCAG 2.1 AA; español de México.
 - Mantenibilidad: TypeScript estricto, migraciones versionadas, cobertura de al menos 70 % en reglas de negocio.
 - Salida de datos: CSV de importación y exportación; exportación completa en formato abierto.

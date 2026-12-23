@@ -38,9 +38,21 @@ Cada pregunta trae una **propuesta por defecto** para poder avanzar sin inventar
 
 **Q38. ¿Qué hace el rol bibliotecario en ventanilla?** Los bibliotecarios pidieron que el rol bibliotecario solo lea y consulte, y que las operaciones cruciales (carga, baja y actualización de libros, configuración) sean del administrador bibliotecario (2026-11-30), pero no dijeron quién opera la ventanilla. Por defecto: el bibliotecario consulta el catálogo y los informes y opera la ventanilla (activar préstamos, devoluciones, llamados, confirmar sanciones y validar el tipo de usuario, RF-57); condonar o ajustar sanciones (RF-35) es del administrador bibliotecario.
 
+**Q42. Proxy inverso de producción (TI).** ¿Qué IP o CIDR tiene, envía `X-Forwarded-For` y el campus sale a internet por una sola IP? De eso depende que el límite de intentos cuente por persona o para todos juntos. Por defecto (propuesta, 2026-12-22): `TRUSTED_PROXIES` vacía y 30 intentos por IP en inicio de sesión y otros 30 en registro. better-auth reinicia la cuenta solo tras 60 segundos sin intentos admitidos, y los inicios de sesión correctos también cuentan: si el campus comparte IP, un uso continuo puede agotar el cupo aunque nunca haya 30 intentos en un minuto.
+
+**Q43. ¿Puede pedir un libro en mostrador alguien sin cuenta (biblioteca)?** Afecta al préstamo directo (RF-23): `prestamo.usuario_id` es obligatorio. Por defecto (propuesta, 2026-12-22): no; la cuenta es obligatoria y quien no la tenga se registra antes de pedir.
+
+**Q44. ¿Entregará servicios escolares el padrón de alumnos, y con qué columnas?** Según el equipo, es probable que ya no lo entregue (2026-12-22). Por defecto (propuesta): RF-04 baja a prioridad C y no se crea su tabla; el tipo de usuario se valida solo en ventanilla (Q25).
+
+**Q45. ¿Quién restablece contraseñas sin correo, y cómo (RF-56; biblioteca y equipo)?** Por defecto (propuesta, 2026-12-22): el bibliotecario, las de cuentas con rol `usuario`; el administrador, las del personal. Contraseña temporal que se muestra una sola vez, cambio obligatorio al entrar, cierre de las sesiones abiertas y registro en `bitacora` sin la contraseña.
+
+**Q46. ¿Dónde se guarda la copia externa del respaldo y quién la programa (TI)?** Por defecto (propuesta, 2026-12-22): solo un script de `pg_dump` y una guía de restauración; aún no se escriben.
+
 ## Migración del sistema heredado (para la próxima visita)
 
 Base entregada: `biblioteca_20261119.sql` (PostgreSQL 8.2, sin claves ni restricciones, texto Latin-1 en mayúsculas, sin tabla de usuarios). Decisiones del equipo (2026-11-24): la primera fase migra solo libros (títulos, ejemplares, materias, notas, tesis) con un ETL en el repositorio que pasa por un esquema `legacy`; se conserva el folio como `numero_ficha`; el texto se convierte de mayúsculas; `tipo_autor` queda nulo; no se migran credenciales (el personal crea cuenta nueva). Respuestas del cliente (2026-11-30): este dump es el corte (Q34) y una fase posterior migra revistas, artículos, material audiovisual e historial de préstamos (Q29, Q32, Q33). El dump trae datos personales y contraseñas del personal y de usuarios externos: se resguarda fuera del repositorio.
+
+**Indicio de sqlmap en el sistema anterior (2026-12-22).** El dump contiene las tablas `sqlmapfile` y `sqlmapoutput`, que son indicio de uso de sqlmap (herramienta de inyección SQL) contra el sistema anterior; no se sabe si fue un ataque o una auditoría. Las contraseñas del dump se dan por comprometidas: no se migran ni se reutilizan.
 
 **Q27. UTM repetidos: 73 números en 146 ejemplares.** Por defecto: esos ejemplares quedan fuera de la migración y se entrega un CSV de conflictos para que la biblioteca asigne el UTM correcto. Entregado como `utm_repetidos.csv` (2026-11-24); las correcciones llegaron en papel y falta digitalizarlas.
 

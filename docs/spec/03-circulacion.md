@@ -18,6 +18,14 @@ Reglas confirmadas y parámetros en `01-dominio.md`. Todo valor numérico sale d
 
 Toda operación registra automáticamente al bibliotecario que la hizo, por su sesión (no se le pide en cada operación) y entra a la bitácora.
 
+## Cambios de estado
+
+Todo cambio de estado de un préstamo pasa por **una sola función transaccional** de la capa de servicio, que actualiza juntas las tres tablas: `prestamo` (estado y fechas), `prestamo_item` (`vivo` y datos de devolución) y `ejemplar` (`estado`). Ninguna pantalla, acción ni tarea programada escribe esos campos por su cuenta. La función todavía no existe: se escribe con circulación (RF-18 a RF-25).
+
+La base rechaza lo que quede a medias (`01-dominio.md`, Invariantes). La regla entre préstamo e ítems se revisa al hacer commit, así que el orden de las escrituras no importa, pero el error llega en el commit: el servicio debe atraparlo ahí. La base **no** revisa que `ejemplar.estado` coincida con el préstamo; eso depende de esta función.
+
+En una devolución parcial, el ítem devuelto deja de estar vivo y su ejemplar se libera; el préstamo sigue vivo hasta que se devuelve el último, y en esa misma transacción pasa a `devuelto`.
+
 ## Reglas que exigen cuidado
 
 - Concurrencia: dos alumnos que apartan el mismo ejemplar a la vez, o dos solicitudes del mismo alumno. Las garantizan los índices únicos parciales; el servicio debe manejar el error de violación de unicidad y responder con un mensaje claro.
