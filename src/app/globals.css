@@ -7,11 +7,30 @@
   h1,
   h2 {
     font-family: var(--font-serif);
+    font-variant-numeric: lining-nums;
+  }
+
+  ::placeholder {
+    color: color-mix(in oklab, currentcolor 65%, transparent);
   }
 
   code,
   pre {
     font-family: var(--font-mono);
+  }
+}
+
+@layer utilities {
+  :is(.input, .select, .textarea):not(:focus, :focus-within, :disabled) {
+    --input-color: color-mix(
+      in oklab,
+      var(--color-base-content) 50%,
+      transparent
+    );
+  }
+
+  .btn:disabled {
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
   }
 }
 
@@ -66,7 +85,7 @@
   --color-warning: #b45309;
   --color-warning-content: #ffffff;
 
-  --color-error: #d92d20;
+  --color-error: #d42b1f;
   --color-error-content: #ffffff;
 
   /* Geometría y Bordes */

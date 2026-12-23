@@ -11,7 +11,10 @@ export default function NoEncontrado() {
   return (
     <div className="flex flex-1 flex-col">
       <Navbar />
-      <main className="contenedor flex flex-1 items-center justify-center py-16">
+      <main
+        id="contenido"
+        className="contenedor flex flex-1 items-center justify-center py-16"
+      >
         <div className="flex max-w-xl flex-col items-center gap-6 rounded-box border border-base-300 bg-base-100 p-8 text-center sm:p-12">
           <div>
             <EtiquetaLomo signatura="Z404 .N6 E5" />
