@@ -8,7 +8,7 @@ export function Desplegable({
   className = "",
   children,
 }: {
-  etiqueta: string;
+  etiqueta: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {

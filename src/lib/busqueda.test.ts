@@ -93,6 +93,13 @@ it("rutaBusqueda conserva los filtros y cambia la página", () => {
   );
 });
 
+it("rutaBusqueda quita un criterio que llega vacío", () => {
+  const b = leerBusqueda({ q: "redes", autor: "tanenbaum" }, false);
+  expect(rutaBusqueda("/catalogo", { ...b, autor: undefined }, 1)).toBe(
+    "/catalogo?q=redes&pagina=1",
+  );
+});
+
 it("hayFiltros no cuenta el orden ni la página", () => {
   expect(
     hayFiltros(leerBusqueda({ orden: "titulo", pagina: "2" }, false)),

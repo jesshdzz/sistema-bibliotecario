@@ -66,7 +66,7 @@ function Quitar({ grupo, onClick }: { grupo: string; onClick: () => void }) {
       variante="texto"
       color="error"
       tamano="xs"
-      className="mt-8"
+      className="mt-12"
       onClick={() => {
         // Los errores van por posición: al quitar una fila pasarían a la siguiente.
         corregir(grupo);
@@ -348,6 +348,7 @@ export function FormularioTitulo({
             <Boton
               variante="contorno"
               tamano="sm"
+              className="mt-2"
               onClick={() => isbns.agregar({ isbn: "", nota: "" })}
             >
               Agregar ISBN
@@ -373,6 +374,7 @@ export function FormularioTitulo({
           <Boton
             variante="contorno"
             tamano="sm"
+            className="mt-2"
             onClick={() => materias.agregar("")}
           >
             Agregar tema
