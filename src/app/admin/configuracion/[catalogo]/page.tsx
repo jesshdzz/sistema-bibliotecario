@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CampoAccion } from "@/components/formulario-accion";
-import { Entrada } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
 import { NO_ENCONTRADA } from "@/lib/biblioteca";
@@ -39,11 +39,11 @@ export default async function ValoresCatalogo({
   const codigo = (actual?: string) =>
     esCarrera && (
       <CampoAccion nombre="codigo" etiqueta="Código" obligatorio>
-        <Entrada
+        <EntradaRestringida
+          admite="digitos"
           mono
           name="codigo"
           required
-          inputMode="numeric"
           maxLength={10}
           // Un código anterior con letras se acepta mientras no se cambie.
           pattern={["[0-9]+", actual].filter(Boolean).join("|")}
@@ -56,7 +56,8 @@ export default async function ValoresCatalogo({
   const semestre = (actual?: number) =>
     esCarrera && (
       <CampoAccion nombre="semestreMax" etiqueta="Semestres">
-        <Entrada
+        <EntradaRestringida
+          admite="digitos"
           type="number"
           name="semestreMax"
           min={1}

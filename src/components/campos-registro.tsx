@@ -8,6 +8,7 @@ import {
   Segmentado,
   Selector,
 } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import type { Carreras, Dominios } from "@/lib/registro";
 
 const TIPOS = [
@@ -47,13 +48,13 @@ export function CamposRegistro({
       {tipo === "alumno" && (
         <div className="aparece">
           <Campo etiqueta="Matrícula">
-            <Entrada
+            <EntradaRestringida
+              admite="digitos"
               type="text"
               name="matricula"
               required
               mono
-              inputMode="numeric"
-              pattern="\s*[0-9]{10}\s*"
+              pattern="[0-9]{10}"
               title="10 dígitos"
             />
           </Campo>
@@ -101,7 +102,13 @@ export function CamposRegistro({
       {tipo === "trabajador" && (
         <div className="aparece">
           <Campo etiqueta="Número de trabajador">
-            <Entrada type="text" name="numeroTrabajador" required mono />
+            <EntradaRestringida
+              admite="digitos"
+              type="text"
+              name="numeroTrabajador"
+              required
+              mono
+            />
           </Campo>
         </div>
       )}

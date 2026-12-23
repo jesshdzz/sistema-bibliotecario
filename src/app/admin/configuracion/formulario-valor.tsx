@@ -5,6 +5,7 @@ import {
   FormularioAccion,
 } from "@/components/formulario-accion";
 import { Entrada, Opcion } from "@/components/ui/campo";
+import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 
 /** Una fila de catálogo: con `valor` lo edita; sin él, agrega uno nuevo (activo). */
 export function FormularioValor({
@@ -22,6 +23,12 @@ export function FormularioValor({
   /** Campos propios del catálogo; van después del nombre. */
   children?: React.ReactNode;
 }) {
+  const nombre = {
+    name: "etiqueta",
+    required: true,
+    maxLength: 120,
+    defaultValue: valor?.etiqueta,
+  };
   return (
     <FormularioAccion
       accion={accion}
@@ -36,17 +43,18 @@ export function FormularioValor({
       {codigo}
       <div className="min-w-56 flex-1">
         <CampoAccion nombre="etiqueta" etiqueta="Nombre" obligatorio>
-          <Entrada
-            name="etiqueta"
-            required
-            maxLength={120}
-            defaultValue={valor?.etiqueta}
-          />
+          {/* Sin catálogo es una categoría, que sí puede llevar números. */}
+          {catalogo ? (
+            <EntradaRestringida admite="nombre" {...nombre} />
+          ) : (
+            <Entrada {...nombre} />
+          )}
         </CampoAccion>
       </div>
       {children}
       <CampoAccion nombre="orden" etiqueta="Orden">
-        <Entrada
+        <EntradaRestringida
+          admite="digitos"
           type="number"
           name="orden"
           min={0}
