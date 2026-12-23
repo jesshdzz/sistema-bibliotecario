@@ -29,14 +29,49 @@
     );
   }
 
-  .btn:disabled {
+  .btn:is(:disabled, [aria-disabled="true"]) {
     color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+
+  /* Bloqueado con motivo: tiene que recibir el cursor para mostrarlo. */
+  .btn[aria-disabled="true"] {
+    pointer-events: auto;
+    cursor: not-allowed;
   }
 }
 
 /* Ancho máximo de página (1360px) */
 @utility contenedor {
   @apply w-full max-w-340 mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+/* Motivo de un botón bloqueado. Es un popover: va sobre todo y una tabla con desplazamiento no lo recorta.
+   El borde transparente lo separa del botón sin que el cursor salga de él al cruzar. */
+@utility pista {
+  width: max-content;
+  max-width: min(20rem, 100vw);
+  padding: 0.25rem 0.5rem;
+  border: 6px solid transparent;
+  border-radius: calc(var(--radius-field) + 6px);
+  background: var(--color-neutral) padding-box;
+  color: var(--color-neutral-content);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  /* Navegadores sin anchor positioning: al pie de la pantalla. */
+  inset: auto 0 1rem;
+  margin-inline: auto;
+
+  @supports (position-area: top) {
+    inset: auto;
+    margin: 0;
+    position-anchor: --bloqueado;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+  }
 }
 
 @utility tarjeta {
