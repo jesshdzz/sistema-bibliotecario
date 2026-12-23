@@ -7,7 +7,7 @@ import {
   FormularioAccion,
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
-import { ConPlancha } from "@/components/plancha-etiquetas";
+import { ConPlancha, RevisionUtm } from "@/components/plancha-etiquetas";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Selector } from "@/components/ui/campo";
 import { EntradaRestringida } from "@/components/ui/entrada-restringida";
@@ -64,6 +64,7 @@ function CamposEjemplar({
           defaultValue={ejemplar?.numeroUtm}
           className="w-44"
         />
+        <RevisionUtm nombre="numeroUtm" />
       </CampoAccion>
       <CampoAccion nombre="volumen" etiqueta="Tomo o volumen">
         <EntradaRestringida
@@ -140,7 +141,7 @@ export function EdicionEjemplar({
     >
       <input type="hidden" name="id" value={ejemplar.id} />
       <input type="hidden" name="tituloId" value={tituloId} />
-      <ConPlancha disponibles={utms}>
+      <ConPlancha disponibles={utms} ejemplarId={ejemplar.id}>
         <div className="flex flex-wrap items-start gap-3">
           <CamposEjemplar obtenciones={obtenciones} ejemplar={ejemplar} />
           {editable ? (

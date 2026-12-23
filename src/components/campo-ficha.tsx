@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { CampoAccion } from "@/components/formulario-accion";
 import type { Disponibles } from "@/lib/numeracion";
 import { EntradaNumero, escribirNumero } from "./entrada-numero";
+import { RevisionNumero, useRevision } from "./revision-numero";
 
 /** Orificio de la varilla del cajón: distingue una ficha de una etiqueta. */
 const Orificio = ({ className = "" }: { className?: string }) => (
@@ -21,6 +22,7 @@ export function CampoFicha({
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [valor, setValor] = useState("");
+  const [revision] = useRevision("ficha", [valor]);
   const campo = () => caja.current?.querySelector("input");
   const poner = (n: string, desde?: Element) => {
     const c = campo();
@@ -77,10 +79,13 @@ export function CampoFicha({
           </ul>
         )}
       </div>
+      <RevisionNumero nombre="numeroFicha" revision={revision} />
       <p className="mt-1 text-sm text-base-content/70">
         {automatica
           ? `El título tomará la siguiente ficha al guardar.${libres.length ? " Las demás quedaron vacías y se pueden volver a usar." : ""}`
-          : `El título llevará la ficha ${valor}${vacia ? ", que estaba vacía" : ""}. Después de guardar no se puede cambiar.`}
+          : revision && !revision.error
+            ? `El título llevará la ficha ${valor}${vacia ? ", que estaba vacía" : ""}. Después de guardar no se puede cambiar.`
+            : "Después de guardar, la ficha no se puede cambiar."}
       </p>
     </div>
   );

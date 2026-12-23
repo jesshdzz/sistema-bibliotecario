@@ -13,7 +13,7 @@ import {
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { PestanasFormulario } from "@/components/pestanas-formulario";
-import { ConPlancha } from "@/components/plancha-etiquetas";
+import { ConPlancha, RevisionUtm } from "@/components/plancha-etiquetas";
 import { Boton } from "@/components/ui/boton";
 import {
   AreaTexto,
@@ -569,6 +569,10 @@ export function FormularioTitulo({
                               name="numeroUtm"
                               aria-label="Número UTM"
                               defaultValue={previo?.numeroUtm}
+                            />
+                            <RevisionUtm
+                              nombre={`ejemplares.${i}.numeroUtm`}
+                              fila={i}
                             />
                           </CampoAccion>
                         </div>
