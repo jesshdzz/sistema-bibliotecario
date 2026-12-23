@@ -1,6 +1,6 @@
 # Circulación: préstamos, devoluciones y sanciones
 
-Reglas confirmadas y parámetros en `01-dominio.md`. Todo valor numérico sale de `parametro`; aquí solo se describe el flujo.
+Reglas confirmadas y parámetros en `01-dominio.md`; las de `fuentes/horarios.csv`, `fuentes/sanciones.csv` y el reglamento de 1999, aquí. Todo valor numérico sale de `parametro`; aquí solo se describe el flujo.
 
 ## Estados
 
@@ -10,13 +10,35 @@ Reglas confirmadas y parámetros en `01-dominio.md`. Todo valor numérico sale d
 ## Flujo
 
 1. **Solicitud (alumno).** Busca, abre la ficha y elige modalidad (casa o sala). Se crea un `pre_prestamo` con hasta 3 ejemplares y una ventana de recogida de 30 minutos con cuenta regresiva. Los ejemplares pasan a `apartado`. Si un ejemplar es de una categoría que no permite domicilio (Consulta), solo se ofrece sala. Si el usuario ya tiene un préstamo vivo o una sanción vigente, no puede solicitar.
-2. **Vencimiento de la ventana.** Si no recoge a tiempo, el préstamo se cancela, los ejemplares se liberan y se registra un llamado de atención (tres llamados = una sanción). Esto lo ejecuta una tarea programada del servidor (cron o systemd llamando a una ruta protegida), sin librería de colas.
+2. **Vencimiento de la ventana.** Si no recoge a tiempo, el préstamo se cancela, los ejemplares se liberan y se registra un llamado de atención (tres llamados = una sanción; el CSV lo sanciona desde la primera vez, Q59). Esto lo ejecuta una tarea programada del servidor (cron o systemd llamando a una ruta protegida), sin librería de colas.
 3. **Ventanilla (bibliotecario).** Busca por matrícula o folio, valida la credencial (QR con matrícula, carrera, semestre, estado y vigencia; P18), escanea el ejemplar físico, que debe coincidir con el apartado, y activa el préstamo. La biblioteca retiene la credencial durante el préstamo. Se imprime el ticket.
 4. **Préstamo directo.** Sin solicitud previa, en mostrador (RF-23).
-5. **Devolución.** Por escaneo del ejemplar, con revisión de estado (bueno o dañado, con nota). Otra persona puede devolver, pero no recibe la credencial; el prestatario debe ir por ella (P15). Vence a las 10:00 del día siguiente (o siguiente día hábil).
-6. **Sala.** 2 horas, ampliables si nadie espera; la devolución se registra en ventanilla (P14).
+5. **Devolución.** Por escaneo del ejemplar, con revisión de estado (bueno o dañado, con nota). Otra persona puede devolver, pero no recibe la credencial; el prestatario debe ir por ella (P15). El vencimiento depende de la modalidad y del tipo de usuario (sección Plazos).
+6. **Sala.** 2 horas, ampliables si nadie espera, o hasta el fin del bloque si llega antes (sección Plazos); la devolución se registra en ventanilla (P14).
 
 Toda operación registra automáticamente al bibliotecario que la hizo, por su sesión (no se le pide en cada operación) y entra a la bitácora.
+
+## Plazos
+
+`vence_en` se calcula al entregar el libro (`activado_en`), con las horas en `America/Mexico_City`.
+
+| Préstamo | Vence | Fuente |
+|---|---|---|
+| Sala | `min(entrega + sala.horas, fin del bloque)`. El bloque es el de `biblioteca.horario` que contiene la hora de entrega; su fin es el "máx." del CSV | P14, CSV |
+| Domicilio, `alumno` y `empleado` | A `prestamo.hora_vencimiento` del siguiente **día de vencimiento** | P7, CSV, art. 5 |
+| Domicilio, `profesor` | Al cierre de la fecha que fija el bibliotecario al entregar, a lo más `prestamo.max_dias_profesor` días después. La fecha debe ser un día abierto: uno cerrado no tiene hora de cierre | CSV, arts. 5 y 20 (Q52) |
+| Fotocopia | Provisional: el mismo plazo que sala | Decisión del equipo (2026-12-23); ninguna fuente lo dice |
+
+Dos conceptos distintos, que no se deben calcular con la misma función:
+
+- **Día abierto:** tiene al menos un bloque en `biblioteca.horario` y no está en el calendario de días no hábiles. El cierre es el fin de su último bloque.
+- **Día de vencimiento:** de lunes a viernes y no feriado, aunque la biblioteca abra en sábado. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado, el martes.
+
+Ejemplos con los bloques del CSV (Q50): en sala, lo entregado un lunes a las 10:00 vence a las 12:00, y lo entregado a las 16:30 vence a las 17:40, no a las 18:30.
+
+En `horarios.csv`, la columna `horario` es el periodo para reservar y la entrega puede ocurrir hasta 30 minutos después: por eso el bloque de sala que termina a las 17:00 habla de préstamos hechos hasta las 17:30.
+
+**Renovación (RF-28, prioridad C).** Una por préstamo, si nadie más pidió el libro; el material de reserva no se renueva. Para el personal académico y administrativo, una al año (art. 20). La biblioteca no ha respondido (P9). Saber si alguien más lo pidió depende de la lista de espera (RF-29).
 
 ## Cambios de estado
 
@@ -36,11 +58,33 @@ En una devolución parcial, el ítem devuelto deja de estar vivo y su ejemplar s
 ## Llamados y sanciones
 
 - Llamado de atención: por no recoger a tiempo, entre otras causas (por definir con el reglamento). Se avisa dentro de la aplicación (P10). Tres llamados generan una sanción y el conteo se reinicia.
-- Duración de la sanción: de la tabla del reglamento (tipo de usuario y modalidad). Estructura propuesta en `parametro` (`sancion.tabla`); la tabla real aún no se tiene.
+- Duración de la sanción: de la tabla `sancion_regla` (`01-dominio.md`), con los valores iniciales de `fuentes/sanciones.csv`. Si rige esta tabla o el art. 44 sigue sin decidirse (Q58).
+  - `tipo_falta` es la clave sin el número inicial: `1R1D` a `5R1D` son los niveles 1 a 5 de `R1D`. Excepción: `1NTS` a `5NTS` son cinco faltas distintas, con `nivel` vacío, como en el CSV.
+  - La **reincidencia se cuenta por tipo de falta**: un retraso en sala (`RHS`) no sube el nivel de uno a domicilio (`RHD`). Cuándo se reinicia, en Q61 (las tablas del sitio anterior dicen «vigencia hasta un año»).
+  - `dias` 0 no suspende, pero cuenta para la reincidencia. Si `definitiva` es verdadero, `dias` queda vacío; qué significa "Definitiva", en Q60.
+  - "Todos" en el CSV son los cuatro tipos de usuario. Los retrasos en devolver libros solo tienen reglas para alumnos, empleados y profesores (Q55); el del material adicional (`RAD`) es para todos.
+  - `DLT` (devolución por un tercero) se carga en la tabla, pero no se aplica sola (Q53).
 - La universidad evalúa **eliminar las multas** por la baja demanda (P11). Por eso todo el módulo de sanciones va detrás del parámetro `sancion.multas_activas` (Q20): si está en falso, no se crean sanciones, pero el historial de llamados y la reposición de libros perdidos o dañados (P12) siguen existiendo.
-- Mientras haya una sanción vigente, el usuario no puede solicitar libros. Las sanciones se encadenan y se muestra cuándo termina la última. Condonar o ajustar exige motivo, rol autorizado y bitácora.
-- No hay sanciones económicas: si se pierde o daña un libro, el prestatario repone el mismo ejemplar u otro similar. Regístralo como un estado del préstamo o de la sanción, sin montos.
+- Mientras haya una sanción vigente, el usuario no puede solicitar libros (si eso incluye el uso en sala, Q62). Las sanciones se encadenan y se muestra cuándo termina la última. Condonar o ajustar exige motivo, rol autorizado y bitácora.
+- No hay sanciones económicas: si se pierde o daña un libro, el prestatario repone el mismo ejemplar u otro similar. Regístralo como un estado del préstamo o de la sanción, sin montos. El plazo para reponer es menor a `sancion.dias_reposicion` (30) días, y el servicio queda suspendido hasta que se reponga (arts. 25 y 45; coincide con `3NTS`, "Definitiva (hasta reponer el libro)"). Esa suspensión también va detrás de `sancion.multas_activas`.
+
+## Contradicciones entre fuentes
+
+Precedencia: P y Q > CSV > reglamento (`README.md`). La regla que no se aplica se conserva aquí por si la biblioteca la confirma.
+
+| Tema | Regla vigente | Regla que no se aplica | Pregunta |
+|---|---|---|---|
+| Horario | 07:00 a 20:00, sin fines de semana (P3) | De lunes a viernes de 06:30 a 23:50, sin sala a media tarde, y sábado de 09:00 a 13:50 (`horarios.csv`) | Q50 |
+| Recogida a domicilio | 30 minutos (P6) | De 18:00 a 21:00; en viernes, de 17:00 a 20:00 (`horarios.csv`) | Q51 |
+| Vencimiento de profesores | Fecha señalada, hasta 15 días (`horarios.csv`, arts. 5 y 20). Excepción a la precedencia, decidida por el equipo (2026-12-23) | 10:00 del día siguiente, sin distinguir tipo de usuario (P7) | Q52 |
+| Plazo de empleados | El del alumno (`horarios.csv`) | Personal administrativo: hasta 15 días (art. 20) | Q52 |
+| Devolución por un tercero | Permitida (P15) | Falta `DLT`, de 1 día a definitiva (`sanciones.csv`) | Q53 |
+| Tesistas | Domicilio, como cualquier alumno (P1) | Sin préstamo a domicilio (art. 8) | Q54 |
+| Días de `RAD` | 1, 3, 8, 15, 30 y definitiva, en seis niveles (sitio anterior; `sanciones.csv` corregido el 2026-12-23) | 1, 3, 5, 8 y definitiva, los mismos días que `DLT` (`sanciones.csv` antes de corregirlo) | Q56 |
+| Días de profesores | Lunes a viernes, y sábado de 09:00 a 13:20 (sitio anterior; `horarios.csv` corregido el 2026-12-23) | Lunes a jueves, y el sábado solo «13:20» (`horarios.csv` antes de corregirlo) | — |
+| Sanción por retraso | Sin decidir | Tabla de `sanciones.csv`, o 3 días más 1 por cada día de retraso (art. 44) | Q58 |
+| No recoger lo reservado | Sin decidir | Llamado de atención, tres hacen una sanción (P10), o falta `FNR` desde la primera vez (`sanciones.csv`) | Q59 |
 
 ## Pendiente de definir
 
-Renovaciones (sin respuesta, RF-28), lista de espera para libros prestados (se dijo que sí es posible apartarlos, RF-29), correo electrónico (Q23) y los motivos exactos que generan un llamado.
+Renovaciones (regla del reglamento sin confirmar, RF-28), si la ampliación en sala (P14) puede pasar del fin del bloque, lista de espera para libros prestados (se dijo que sí es posible apartarlos, RF-29), correo electrónico (Q23), la restricción a domicilio de los libros muy solicitados (Q63) y los motivos exactos que generan un llamado.
