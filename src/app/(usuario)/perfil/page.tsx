@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BotonCerrarSesion } from "@/components/boton-cerrar-sesion";
 import { Papeleta } from "@/components/papeleta";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Alerta } from "@/components/ui/alerta";
@@ -38,7 +37,6 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
       <Encabezado
         titulo="Mi cuenta"
         descripcion="Tus datos y el seguimiento de tus préstamos."
-        accion={<BotonCerrarSesion />}
       />
 
       {solicitado && (
