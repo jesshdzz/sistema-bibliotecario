@@ -1,10 +1,19 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  type KeyboardEvent,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { enTiras, losQueSiguen } from "@/lib/biblioteca";
 import type { Disponibles } from "@/lib/numeracion";
 import { escribirNumero } from "./entrada-numero";
+import { RevisionNumero, useRevision } from "./revision-numero";
 
 /** Etiqueta de la plancha: ancho fijo, para que al tomar una no se muevan las demás. */
 const ETIQUETA =
@@ -24,6 +33,22 @@ function vecina(botones: HTMLElement[], actual: Element, abajo: boolean) {
   return Number.isFinite(distancia(mejor)) ? mejor : undefined;
 }
 
+const Revisiones = createContext<ReturnType<typeof useRevision>>([]);
+
+export function RevisionUtm({
+  nombre,
+  fila = 0,
+}: {
+  nombre: string;
+  fila?: number;
+}) {
+  return (
+    <span className="min-h-5">
+      <RevisionNumero nombre={nombre} revision={useContext(Revisiones)[fila]} />
+    </span>
+  );
+}
+
 /**
  * Envuelve los campos `numeroUtm` de uno o varios ejemplares. Al entrar en uno, debajo aparece la plancha: la etiqueta
  * nueva y los números libres. Al elegir, la etiqueta pasa al campo y sigue el próximo vacío.
@@ -31,9 +56,12 @@ function vecina(botones: HTMLElement[], actual: Element, abajo: boolean) {
 export function ConPlancha({
   disponibles: { siguiente, libres },
   nombres = [],
+  ejemplarId,
   children,
 }: {
   disponibles: Disponibles;
+  /** El que se edita: su propio número no cuenta como ocupado. */
+  ejemplarId?: string;
   /** Cómo se llama cada ejemplar: «la copia 2» y, donde no cabe, «copia 2». */
   nombres?: { largo: string; corto: string }[];
   children: React.ReactNode;
@@ -45,6 +73,7 @@ export function ConPlancha({
   const [activo, setActivo] = useState(-1);
   // Lo que se teclea atenúa las que no coinciden; el número que ya traía el campo, no.
   const [tecleado, setTecleado] = useState("");
+  const revisiones = useRevision("utm", valores, ejemplarId);
 
   const campos = () => [
     ...(caja.current?.querySelectorAll<HTMLInputElement>(
@@ -77,6 +106,13 @@ export function ConPlancha({
     if (abierta)
       document.getElementById(id)?.scrollIntoView({ block: "nearest" });
   }, [abierta, id]);
+  // Con muchas filas la plancha queda fija abajo y taparía la que se numera, con su mensaje.
+  const muchos = valores.length > 4;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo lee los campos
+  useEffect(() => {
+    if (abierta && muchos)
+      campos()[activo].closest("label")?.scrollIntoView({ block: "nearest" });
+  }, [abierta, muchos, activo]);
 
   /** Al próximo vacío; si ya no hay, cierra y deja el foco en `i`. */
   const seguir = (i: number) => {
@@ -138,12 +174,11 @@ export function ConPlancha({
   const vacios = valores.filter((v) => !v).length;
   const porPoner = losQueSiguen(siguiente, vacios, valores);
   const nombre = nombres[activo]?.largo;
-  const muchos = valores.length > 4;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: atiende los eventos de los campos que envuelve
     <div
       ref={caja}
-      className="basis-full"
+      className="basis-full [&_label]:scroll-mb-[calc(45vh+6rem)]"
       onInput={(e) => {
         leer();
         // Lo que pone la plancha no es tecleado.
@@ -162,7 +197,7 @@ export function ConPlancha({
       }}
       onKeyDown={alPresionar}
     >
-      {children}
+      <Revisiones value={revisiones}>{children}</Revisiones>
       {abierta && (
         <section
           id={id}

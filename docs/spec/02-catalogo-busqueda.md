@@ -72,6 +72,8 @@ Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sist
 | Textos | Se recortan espacios; vacío se guarda como nulo; se rechazan rellenos (`0`, `.`, `NINGUNO`); no se fuerzan mayúsculas | Bloqueo | Rellenos en `volumen`, `copia` y `adicional`; texto todo en mayúsculas |
 | Baja de ejemplar | Motivo obligatorio; el ejemplar no se borra | Bloqueo | Bajas sin registrar: 671 préstamos apuntan a UTM que ya no existen (Q28) |
 
+La ficha y el UTM se revisan además al dejar de teclear (2026-12-23): bajo el campo se lee si el número está libre, ocupado o pide confirmar algo, con las mismas reglas y textos del guardado (`revisarFicha` y `revisarUtms` en `src/lib/catalogo.ts`). Es solo una ayuda: el guardado lo vuelve a comprobar, y si no hay conexión no se muestra nada.
+
 Los campos descartan al escribir o pegar lo que no admiten (2026-12-22, `src/lib/formatos.ts`), y el servidor lo vuelve a comprobar. Los nombres de países, idiomas, carreras y formas de obtención llevan solo letras y signos de nombre; las categorías sí admiten números. Autor, datos anexos, editorial, edición, tema y LCC no se restringen: 174 autores migrados llevan números legítimos («Congreso… (6a. : 2007)»).
 
 ## 2. Clasificación LCC
