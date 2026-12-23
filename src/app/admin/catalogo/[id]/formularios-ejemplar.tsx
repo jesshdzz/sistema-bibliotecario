@@ -95,7 +95,7 @@ export function AltaEjemplar({
     >
       <input type="hidden" name="tituloId" value={tituloId} />
       <CamposEjemplar obtenciones={obtenciones} />
-      <div className="mt-8">
+      <div className="mt-10">
         <BotonEnviar variante="contorno">Agregar ejemplar</BotonEnviar>
       </div>
     </FormularioAccion>
