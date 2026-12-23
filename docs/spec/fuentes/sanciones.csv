@@ -1,0 +1,67 @@
+clave,usuarios,categoria,descripcion,reincidencia,sancion_dias
+1RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,1,0
+2RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,2,1
+3RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,3,3
+4RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,4,8
+5RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,5,15
+6RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,6,30
+7RHS,Alumnos y empleados,Préstamo a sala,1 hora de retraso,7,Definitiva
+1R1S,Alumnos y empleados,Préstamo a sala,1 a 7 días de retraso,1,10
+2R1S,Alumnos y empleados,Préstamo a sala,1 a 7 días de retraso,2,15
+3R1S,Alumnos y empleados,Préstamo a sala,1 a 7 días de retraso,3,Definitiva
+1R8S,Alumnos y empleados,Préstamo a sala,8 días o más de retraso,1,20
+2R8S,Alumnos y empleados,Préstamo a sala,8 días o más de retraso,2,40
+3R8S,Alumnos y empleados,Préstamo a sala,8 días o más de retraso,3,Definitiva
+1RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,1,0
+2RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,2,1
+3RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,3,3
+4RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,4,8
+5RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,5,15
+6RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,6,30
+7RHD,Alumnos y empleados,Préstamo a domicilio,Después de la hora límite,7,Definitiva
+1R1D,Alumnos y empleados,Préstamo a domicilio,1 día de retraso,1,3
+2R1D,Alumnos y empleados,Préstamo a domicilio,1 día de retraso,2,8
+3R1D,Alumnos y empleados,Préstamo a domicilio,1 día de retraso,3,15
+4R1D,Alumnos y empleados,Préstamo a domicilio,1 día de retraso,4,30
+5R1D,Alumnos y empleados,Préstamo a domicilio,1 día de retraso,5,Definitiva
+1R2D,Alumnos y empleados,Préstamo a domicilio,2 a 7 días de retraso,1,10
+2R2D,Alumnos y empleados,Préstamo a domicilio,2 a 7 días de retraso,2,15
+3R2D,Alumnos y empleados,Préstamo a domicilio,2 a 7 días de retraso,3,Definitiva
+1R8D,Alumnos y empleados,Préstamo a domicilio,8 días o más de retraso,1,20
+2R8D,Alumnos y empleados,Préstamo a domicilio,8 días o más de retraso,2,40
+3R8D,Alumnos y empleados,Préstamo a domicilio,8 días o más de retraso,3,Definitiva
+1RP,Profesores,Libros prestados,1 a 7 días de retraso,1,0
+2RP,Profesores,Libros prestados,1 a 7 días de retraso,2,10
+3RP,Profesores,Libros prestados,1 a 7 días de retraso,3,20
+4RP,Profesores,Libros prestados,1 a 7 días de retraso,4,Definitiva
+1R8P,Profesores,Libros prestados,8 días o más de retraso,1,30
+2R8P,Profesores,Libros prestados,8 días o más de retraso,2,40
+3R8P,Profesores,Libros prestados,8 días o más de retraso,3,Definitiva
+1FNR,Todos,Reservaciones,No recoger los libros reservados,1,1
+2FNR,Todos,Reservaciones,No recoger los libros reservados,2,3
+3FNR,Todos,Reservaciones,No recoger los libros reservados,3,8
+4FNR,Todos,Reservaciones,No recoger los libros reservados,4,15
+5FNR,Todos,Reservaciones,No recoger los libros reservados,5,30
+6FNR,Todos,Reservaciones,No recoger los libros reservados,6,Definitiva
+1RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",1,1
+2RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",2,3
+3RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",3,8
+4RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",4,15
+5RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",5,30
+6RAD,Todos,Material adicional,"Devolución del material adicional (software, CD, casetes) después de la fecha límite",6,Definitiva
+1DLT,Todos,Devolución por terceros,Devolución por medio de un tercero,1,1
+2DLT,Todos,Devolución por terceros,Devolución por medio de un tercero,2,3
+3DLT,Todos,Devolución por terceros,Devolución por medio de un tercero,3,5
+4DLT,Todos,Devolución por terceros,Devolución por medio de un tercero,4,8
+5DLT,Todos,Devolución por terceros,Devolución por medio de un tercero,5,Definitiva
+1PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",1,1
+2PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",2,3
+3PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",3,8
+4PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",4,15
+5PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",5,30
+6PS,Todos,Indisciplina,"Indisciplina en sala (conversar, dormir, audífonos, comer, beber, fumar, etc.)",6,Definitiva
+1NTS,Todos,Indisciplina,Deterioro o mal uso del mobiliario,,30
+2NTS,Todos,Indisciplina,Falta de respeto al personal,,3
+3NTS,Todos,Indisciplina,"Pérdida, mutilación o destrucción de un libro",,Definitiva (hasta reponer el libro)
+4NTS,Todos,Indisciplina,Uso indebido del equipo de consulta,,8
+5NTS,Todos,Indisciplina,Comportamiento o expresiones inadecuadas,,1
