@@ -150,7 +150,7 @@ En las pantallas del personal (listado, edición, ejemplar y confirmación de bo
 
 El formulario de captura y edición se divide en pestañas: Ficha, Publicación, ISBN y temas, Datos anexos, Notas y, en el alta, Ejemplares. Cada pestaña indica si le falta un campo obligatorio o tiene un error, y arriba se ve siempre un resumen del título con su clasificación, como saldrá en el catálogo (2026-12-22).
 
-Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15). En todos los formularios que guardan, el botón está deshabilitado mientras falte un campo obligatorio, y entonces un texto lo explica, o no haya cambios respecto a lo guardado (2026-12-22).
+Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15). En todos los formularios que guardan, el botón está deshabilitado mientras falte un campo obligatorio, y entonces un texto lo explica, o no haya cambios respecto a lo guardado; al pasar el cursor, enfocarlo o tocarlo, el botón dice cuál de las dos razones es (2026-12-22). Lo mismo hacen «Eliminar título» en los títulos migrados y «Dar de baja» en los ejemplares apartados, prestados o en sala (2026-12-22).
 
 ## 6. MARC 21
 

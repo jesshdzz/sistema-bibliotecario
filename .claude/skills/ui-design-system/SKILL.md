@@ -71,7 +71,9 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 
 Views compose the primitives in `src/components/ui/`; they never write DaisyUI control classes (`btn`, `input`, `select`, `textarea`, `badge`, `alert`, `fieldset`, empty-state `tarjeta p-6`) directly.
 
-- `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
+- `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`, `pista`, `bloqueo`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
+- Tooltips (`src/components/ui/pista.tsx`): `pista` on a `Boton` whose label is not enough; `ConPista` around text or a badge (it adds a tab stop, so never on something repeated in every row); `Pista` for any other control. One short sentence that adds something the screen does not say. Never `title` nor DaisyUI `tooltip` (clipped inside tables, no keyboard or touch). Help needed to fill a field is visible text (`ayuda`), not a tooltip.
+- Blocked actions: pass the reason as `bloqueo` (why, and when it will be possible); it disables the button and shows the reason in a tooltip. Never a bare `disabled` for a rule the user cannot see; `disabled` alone is for work in progress. `BotonEnviar` already does it.
 - `Campo` (`ayuda`, `error`, `obligatorio`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` + `Opcion` (radio/checkbox), `Segmentado`.
 - `EntradaContrasena` (client component, `src/components/ui/entrada-contrasena.tsx`): every password field, inside `Campo`, with `aria-label` repeating its label (otherwise the button's name is added to it); never `Entrada type="password"`. It has a show/hide button and turns off spellcheck, autocapitalize and autocorrect. Setting a new password uses `CamposContrasenaNueva` (`src/components/campos-contrasena-nueva.tsx`): the password and its confirmation, with a live checklist of the rules in `src/lib/contrasena.ts` and of the match.
 - `Alerta` (`tono`), `Insignia` (`color`), `InsigniaEstado`/`InsigniaMulta`, `Tarjeta` (`acento`), `Vacio`, `Cifra`.
@@ -85,6 +87,20 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 | Primary action | `solido` `primary`, `md`; `anchoCompleto` only in narrow cards/columns |
 | Final destructive confirmation | `solido` `error` |
 | Header button that opens a destructive action | `contorno` `error` |
-| Row action | `tamano="xs"`: `contorno` if it opens a page to edit or view, `solido` if it performs the main task of the screen (Entregar, Registrar devolución); destructive: `texto` `error`. Leave out a row action that cannot be used |
+| Row action | `tamano="xs"`: `contorno` if it opens a page to edit or view, `solido` if it performs the main task of the screen (Entregar, Registrar devolución); destructive: `texto` `error`. Leave out a row action that most rows cannot use; if only some rows cannot, keep it with `bloqueo` |
 | Cancel / Clear | `texto`, same size as the primary button next to it; clearing filters always reads "Limpiar" |
 | Navigation | `href`; form submit: `type="submit"` |
+
+## 6. Motion
+
+Only as an answer to something the user did, 400 ms at most, with `ease-suave`. No entrance animations on load or scroll, no hover effects on cards. No animation library: React `<ViewTransition>` and the utilities in `globals.css`, which already honor `prefers-reduced-motion`.
+
+| Case | Use |
+| --- | --- |
+| Page change | Automatic: `TransicionPagina`, in the layouts, crossfades |
+| Link that enters a detail page | `transitionTypes={["adelante"]}`; `Volver` already carries `atras` |
+| Results that change in place (filters, sort, page) | `Fundido` with `clave` = the criteria |
+| Active tab or nav link | `Indicador`: the underline slides; its `nombre` is unique per page |
+| Same title in a list and in its record | `EtiquetaLomo` with `titulo={id}`: the spine label travels between them |
+| Something appears after an action (message, fields) | class `aparece` |
+| `<details>` | class `despliega` |
