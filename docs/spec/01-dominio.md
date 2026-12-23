@@ -64,7 +64,7 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | `llamado_atencion` y `sancion` | Usuario, motivo, fechas, quién la confirmó | Detrás de `sancion.multas_activas` |
 | `sancion_regla` | `clave` única (la del CSV, p. ej. `2R1D`), `tipos_usuario`, `tipo_falta`, `nivel`, `dias`, `definitiva` | Reemplaza al parámetro `sancion.tabla` (2026-12-23). Valores iniciales: `fuentes/sanciones.csv`. Editable desde la configuración; cómo se lee, en `03-circulacion.md` |
 | `parametro` | `clave`, `valor` (JSON), `actualizado_por`, `actualizado_en` | Validación por clave; ver `04-informes-configuracion.md` |
-| `dia_no_habil` | Fecha y motivo | Calendario institucional de feriados y suspensiones; vacío al inicio (Q57). Es el único lugar donde se guardan: no hay parámetro. Decide los días abiertos y los de vencimiento (`03-circulacion.md`, Plazos) |
+| `dia_no_habil` | Fecha (única) y motivo | Calendario institucional de feriados y suspensiones; vacío al inicio (Q57). Se captura por rango y se guarda una fila por fecha. Es el único lugar donde se guardan: no hay parámetro. Decide los días abiertos y los de vencimiento, y agregar uno recalcula préstamos ya entregados (`03-circulacion.md`, Plazos) |
 | `bitacora` | Quién, cuándo, acción, entidad, antes y después | Auditoría (RF-06) |
 
 El UTM de un libro dado de baja: el cliente pidió listar los UTM disponibles y **reutilizar los libres** (Q02). El historial de préstamos referencia `ejemplar.id`, nunca el número. Detalle y automatización en `02-catalogo-busqueda.md`.
@@ -74,8 +74,8 @@ El UTM de un libro dado de baja: el cliente pidió listar los UTM disponibles y 
 | Regla | Decisión | Dónde se aplica |
 |---|---|---|
 | Quién pide (P1) | Alumno con credencial y trabajador (`profesor` o `empleado`) con número de trabajador: casa, fotocopia o sala. Público: solo sala o fotocopia. El art. 8 deja sin domicilio a los tesistas; no se aplica (Q54) | Tipos de usuario y modalidades permitidas, configurables |
-| Ventana de recogida (P6) | 30 minutos, fija, o hasta el fin del bloque del horario si llega antes; el CSV pone otra franja a domicilio (Q51). Si la solicitud queda cerca del cierre (20:00) y no llega a tiempo, cuenta como multa | `prestamo.ventana_recogida_min` |
-| Vencimiento (P7) | 10:00 del día siguiente; con suspensiones, el siguiente día hábil. Vale para alumnos y empleados a domicilio; los profesores devuelven en la fecha que fija el bibliotecario (Q52). Reglas por modalidad en `03-circulacion.md`, Plazos | `prestamo.hora_vencimiento`, `prestamo.max_dias_profesor` y calendario |
+| Ventana de recogida (P6) | 30 minutos, fija, o hasta el fin del bloque del horario si llega antes; el CSV pone otra franja a domicilio (Q51). Apartar cerca de `hasta` y no recoger antes del cierre cuenta como no recogido (Q59) | `prestamo.ventana_recogida_min` |
+| Vencimiento (P7) | 10:00 del día siguiente; con suspensiones, el siguiente día hábil. Vale para alumnos y empleados a domicilio; los profesores devuelven en la fecha que fija el bibliotecario (Q52). Reglas por modalidad en `03-circulacion.md`, Plazos | `prestamo.dias_domicilio`, `prestamo.hora_vencimiento`, `prestamo.max_dias_profesor` y calendario |
 | Préstamo vivo (P8) | Una solicitud sin recoger cuenta (pre-préstamo); el uso en sala cuenta; máximo 3 libros por préstamo | Índice único parcial en la base; tope de 3 en el servicio |
 | Libros prestados (P9) | Se puede apartar un libro que está prestado. Renovaciones: sin respuesta; se registra la regla del reglamento (art. 20) | Lista de espera (RF-29); renovación (RF-28) |
 | Llamados (P10) | Se avisan en la aplicación; tres equivalen a una sanción; el conteo se reinicia | `sancion.llamados_para_sancion` |
