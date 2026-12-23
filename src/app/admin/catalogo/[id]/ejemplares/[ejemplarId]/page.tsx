@@ -5,6 +5,7 @@ import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import { bloqueoBaja } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { utmsDisponibles } from "@/lib/numeracion";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { BajaEjemplar, EdicionEjemplar } from "../../formularios-ejemplar";
@@ -16,9 +17,10 @@ export default async function EditarEjemplar({
 }: PageProps<"/admin/catalogo/[id]/ejemplares/[ejemplarId]">) {
   const usuario = await exigir("catalogo");
   const { id, ejemplarId } = await params;
-  const [titulo, opciones] = await Promise.all([
+  const [titulo, opciones, utms] = await Promise.all([
     obtenerTitulo(id),
     opcionesCatalogo(),
+    utmsDisponibles(),
   ]);
   const ejemplar = titulo?.ejemplares.find((e) => e.id === ejemplarId);
   if (!titulo || !ejemplar || ejemplar.estado === "baja") notFound();
@@ -37,6 +39,7 @@ export default async function EditarEjemplar({
             tituloId={titulo.id}
             ejemplar={ejemplar}
             obtenciones={opciones.obtenciones}
+            utms={utms}
           />
         </Tarjeta>
       )}

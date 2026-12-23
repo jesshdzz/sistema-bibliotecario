@@ -15,6 +15,7 @@ import {
   uno,
 } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { fichasDisponibles, utmsDisponibles } from "@/lib/numeracion";
 import { getParametro } from "@/lib/parametros";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
@@ -48,10 +49,12 @@ export default async function EditarTitulo({
   const aviso = AVISOS[uno(sp.aviso)];
   const volver = rutaPropia(uno(sp.volver), "/admin/catalogo");
   const nuevo = id === "nuevo";
-  const [titulo, opciones, obligatorios] = await Promise.all([
+  const [titulo, opciones, obligatorios, utms, fichas] = await Promise.all([
     nuevo ? undefined : obtenerTitulo(id),
     opcionesCatalogo(),
     getParametro("formulario.campos_obligatorios"),
+    utmsDisponibles(),
+    nuevo ? fichasDisponibles() : undefined,
   ]);
   if (!nuevo && !titulo) notFound();
   // El sistema anterior solo guardaba el día. En un alta es la hora actual; la definitiva la pone la base al registrar.
@@ -115,6 +118,7 @@ export default async function EditarTitulo({
           fechaCaptura={fechaCaptura}
           volver={volver}
           obligatorios={obligatorios}
+          numeros={fichas && { fichas, utms }}
         />
       )}
 
@@ -176,6 +180,7 @@ export default async function EditarTitulo({
           <AltaEjemplar
             tituloId={titulo.id}
             obtenciones={opciones.obtenciones}
+            utms={utms}
           />
         </Seccion>
       )}
