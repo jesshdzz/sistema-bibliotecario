@@ -11,7 +11,7 @@ import {
 } from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
 import { admite } from "./formatos";
-import { isbnValido } from "./isbn";
+import { isbnValido, normalizarIsbn } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
 import { saltosUtm, siguienteFicha, siguienteUtm } from "./numeracion";
 import { getParametro } from "./parametros";
@@ -113,9 +113,7 @@ export function validarFicha(
   const vistos = new Set<string>();
   const isbns = (Array.isArray(entrada.isbns) ? entrada.isbns : []).flatMap(
     (x: { isbn?: unknown; nota?: unknown }, i) => {
-      const isbn = String(x?.isbn ?? "")
-        .replace(/[-\s]/g, "")
-        .toUpperCase();
+      const isbn = normalizarIsbn(String(x?.isbn ?? ""));
       const nota = texto(x?.nota, `isbns.${i}.nota`, errores);
       if (!isbn) return [];
       if (!isbnValido(isbn))

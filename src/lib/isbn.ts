@@ -1,3 +1,6 @@
+export const normalizarIsbn = (texto: string) =>
+  texto.replace(/[-\s]/g, "").toUpperCase();
+
 /** ISBN-10 o ISBN-13 sin guiones, con dígito verificador correcto. */
 export function isbnValido(isbn: string): boolean {
   if (/^\d{9}[\dX]$/.test(isbn)) {

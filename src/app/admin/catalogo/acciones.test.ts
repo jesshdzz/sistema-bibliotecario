@@ -27,4 +27,10 @@ describe("acciones del catálogo", () => {
       `exigir:${permiso}`,
     );
   });
+
+  it("buscarIsbn exige catalogo", async () => {
+    await expect(acciones.buscarIsbn("9681610628")).rejects.toThrow(
+      "exigir:catalogo",
+    );
+  });
 });

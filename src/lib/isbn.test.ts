@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isbnValido } from "./isbn";
+import { isbnValido, normalizarIsbn } from "./isbn";
 
 describe("isbnValido", () => {
   it("ISBN-10", () => {
@@ -18,4 +18,9 @@ describe("isbnValido", () => {
     expect(isbnValido("sin isbn")).toBe(false);
     expect(isbnValido("978-0-306-40615-7")).toBe(false);
   });
+});
+
+it("normalizarIsbn quita guiones y espacios", () => {
+  expect(normalizarIsbn(" 978-968-16 1062-3 ")).toBe("9789681610623");
+  expect(normalizarIsbn("080442957x")).toBe("080442957X");
 });

@@ -273,7 +273,7 @@ export function FormularioAccion({
         {children}
         {porEnviar && !lleno && (
           <p className="aparece mt-2 basis-full text-sm text-base-content/70">
-            Para continuar, llena los campos marcados con <Obligatorio />.
+            Llena los campos marcados con <Obligatorio />.
           </p>
         )}
         {(errores.form ||

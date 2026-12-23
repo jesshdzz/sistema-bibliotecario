@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rutaPropia } from "@/lib/biblioteca";
 import * as catalogo from "@/lib/catalogo";
+import { buscarPorIsbn } from "@/lib/open-library";
 import { exigir } from "@/lib/sesion";
 
 export type EstadoAccion =
@@ -54,6 +55,11 @@ function rechazo(r: Exclude<catalogo.Resultado, { id: string }>) {
 function revalidarTitulo(tituloId: string) {
   revalidatePath(`/admin/catalogo/${tituloId}`);
   revalidatePath("/catalogo");
+}
+
+export async function buscarIsbn(isbn: string) {
+  await exigir("catalogo");
+  return buscarPorIsbn(String(isbn));
 }
 
 export async function crearTitulo(
