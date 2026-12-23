@@ -3,7 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { rutaPropia } from "@/lib/biblioteca";
+import { MAX_EJEMPLARES, rutaPropia } from "@/lib/biblioteca";
 import * as catalogo from "@/lib/catalogo";
 import { buscarPorIsbn } from "@/lib/open-library";
 import { exigir } from "@/lib/sesion";
@@ -60,6 +60,18 @@ function revalidarTitulo(tituloId: string) {
 export async function buscarIsbn(isbn: string) {
   await exigir("catalogo");
   return buscarPorIsbn(String(isbn));
+}
+
+export async function revisarNumeros(
+  tipo: "ficha" | "utm",
+  valores: string[],
+  ejemplarId?: string,
+) {
+  await exigir("catalogo");
+  const lista = valores.slice(0, MAX_EJEMPLARES).map(String);
+  return tipo === "ficha"
+    ? [await catalogo.revisarFicha(lista[0])]
+    : catalogo.revisarUtms(lista, esUuid(ejemplarId) ? ejemplarId : undefined);
 }
 
 export async function crearTitulo(

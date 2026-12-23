@@ -412,6 +412,7 @@ async function avisosUtm(tx: Tx, utms: string[]): Promise<Aviso[]> {
     order by utm, creado_en desc`);
   return [
     ...[...new Set(filas.map((x) => x.utm))].map((utm) => ({
+      clave: `utm-baja:${utm}`,
       texto: `El UTM ${utm} perteneció a un ejemplar dado de baja: confirma que se quitó su etiqueta.`,
     })),
     ...conflictos.map(({ numero, motivo }) => ({
@@ -464,6 +465,66 @@ async function avisosNumeroFicha(tx: Tx, numero: number): Promise<Aviso[]> {
       texto: `La ficha ${numero} fue de «${e.titulo}», eliminado el ${fecha(e.el.toISOString())}.`,
     })),
   ];
+}
+
+export type Revision = { error?: string; avisos: string[] };
+
+const SOLO_LECTURA = { accessMode: "read only" } as const;
+
+export async function revisarFicha(
+  valor: unknown,
+): Promise<Revision | undefined> {
+  const { numero, error } = validarNumeroFicha(valor);
+  if (error) return { error, avisos: [] };
+  if (!numero) return;
+  return db.transaction(async (tx) => {
+    const siguiente = await siguienteFicha(tx);
+    if (numero === siguiente) return { avisos: [] };
+    const bloqueo = await bloqueoFicha(tx, numero, siguiente);
+    if (bloqueo) return { error: bloqueo, avisos: [] };
+    const avisos = await avisosNumeroFicha(tx, numero);
+    return { avisos: avisos.map((a) => a.texto) };
+  }, SOLO_LECTURA);
+}
+
+/**
+ * Revisa, sin guardar nada, los UTM de un formulario: juntos, porque los seguidos no se saltan la numeración.
+ * No revisa los vacíos ni el que ya tiene `ejemplarId`.
+ */
+export async function revisarUtms(
+  valores: string[],
+  ejemplarId?: string,
+): Promise<(Revision | undefined)[]> {
+  const { datos, errores } = validarEjemplares(
+    valores.map((numeroUtm) => ({ numeroUtm })),
+  );
+  return db.transaction(async (tx) => {
+    const [propio] = ejemplarId
+      ? await tx.select().from(ejemplar).where(eq(ejemplar.id, ejemplarId))
+      : [];
+    await bloqueosEjemplares(
+      tx,
+      datos,
+      (i) => `ejemplares.${i}.`,
+      errores,
+      propio,
+    );
+    const error = (i: number) => errores[`ejemplares.${i}.numeroUtm`];
+    const utms = datos.map((e) => e.numeroUtm);
+    const avisos = await avisosUtm(
+      tx,
+      utms.filter((utm, i) => !error(i) && utm !== propio?.numeroUtm),
+    );
+    return utms.map((utm, i) => {
+      if (!valores[i].trim() || utm === propio?.numeroUtm) return undefined;
+      if (error(i)) return { error: error(i), avisos: [] };
+      return {
+        avisos: avisos
+          .filter((a) => a.clave?.endsWith(`:${utm}`))
+          .map((a) => a.texto),
+      };
+    });
+  }, SOLO_LECTURA);
 }
 
 // Convierte en error del campo el choque con un UTM vigente o con una ficha ocupada; relanza lo demás.
