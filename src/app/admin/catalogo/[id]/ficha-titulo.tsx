@@ -1,5 +1,4 @@
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
-import { Boton } from "@/components/ui/boton";
 import { Dato } from "@/components/ui/pagina";
 import { Mono } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
@@ -16,12 +15,10 @@ export function FichaTitulo({
   titulo: t,
   opciones,
   fechaCaptura,
-  volver,
 }: {
   titulo: NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>;
   opciones: Awaited<ReturnType<typeof opcionesCatalogo>>;
   fechaCaptura: string;
-  volver: string;
 }) {
   const etiqueta = (
     lista: { codigo: string; etiqueta: string }[],
@@ -127,11 +124,6 @@ export function FichaTitulo({
             )
           );
         })}
-        <div className="flex justify-end">
-          <Boton href={volver} variante="texto">
-            Volver
-          </Boton>
-        </div>
       </div>
     </Tarjeta>
   );
