@@ -10,6 +10,26 @@ function Divisor({ nivel }: { nivel: keyof typeof DIVISORES }) {
   return <div className={DIVISORES[nivel]} />;
 }
 
+export function Volver({ href }: { href: string }) {
+  return (
+    <Boton href={href} variante="texto" tamano="sm" className="-ml-3 mb-2">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="size-4"
+        aria-hidden="true"
+      >
+        <path d="M19 12H5m7-7-7 7 7 7" />
+      </svg>
+      Volver
+    </Boton>
+  );
+}
+
 export function Encabezado({
   titulo,
   descripcion,
@@ -18,35 +38,13 @@ export function Encabezado({
 }: {
   titulo: string;
   descripcion?: string;
-  /** Página anterior: agrega «← Volver» arriba del título, alineado con el contenido. */
   volver?: string;
   accion?: React.ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        {volver && (
-          <Boton
-            href={volver}
-            variante="texto"
-            tamano="sm"
-            className="-ml-3 mb-2"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-4"
-              aria-hidden="true"
-            >
-              <path d="M19 12H5m7-7-7 7 7 7" />
-            </svg>
-            Volver
-          </Boton>
-        )}
+        {volver && <Volver href={volver} />}
         <h1 className="text-3xl font-bold sm:text-4xl">{titulo}</h1>
         <Divisor nivel={1} />
         {descripcion && (
@@ -90,7 +88,11 @@ export function Dato({
   return (
     <div>
       <dt className="text-sm text-base-content/70">{etiqueta}</dt>
-      <dd className={destacado ? "text-lg font-semibold leading-tight" : ""}>
+      <dd
+        className={
+          destacado ? "text-lg font-semibold leading-tight" : "max-w-[68ch]"
+        }
+      >
         {mono ? <Mono>{children}</Mono> : children}
       </dd>
     </div>

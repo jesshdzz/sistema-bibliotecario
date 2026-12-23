@@ -61,7 +61,12 @@ export default async function Catalogo({
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {filas.map((t) => (
-              <TarjetaTitulo key={t.id} titulo={t} patron={patron} />
+              <TarjetaTitulo
+                key={t.id}
+                titulo={t}
+                patron={patron}
+                volver={rutaBusqueda("/catalogo", b, b.pagina)}
+              />
             ))}
           </div>
         )}

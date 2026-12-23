@@ -4,7 +4,6 @@ import type { FilaTitulo } from "@/lib/busqueda";
 import { EtiquetaLomo } from "./etiqueta-lomo";
 import { Coincidencias, Resaltado } from "./resaltado";
 
-/** Punto de color + texto; el texto basta para entender el estado sin el color. */
 export function Disponibilidad({
   libres,
   total,
@@ -24,13 +23,13 @@ export function Disponibilidad({
   );
 }
 
-/** Registro de catálogo: etiqueta de lomo a la izquierda y cita bibliográfica a la derecha. */
 export function TarjetaTitulo({
   titulo: t,
   patron,
+  volver,
 }: {
   titulo: FilaTitulo;
-  /** Lo buscado, para resaltarlo. */
+  volver: string;
   patron?: RegExp | null;
 }) {
   return (
@@ -40,7 +39,10 @@ export function TarjetaTitulo({
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="text-lg font-semibold leading-snug wrap-anywhere">
-          <Link href={`/catalogo/${t.id}`} className="link link-hover">
+          <Link
+            href={`/catalogo/${t.id}?${new URLSearchParams({ volver })}`}
+            className="link link-hover"
+          >
             <Resaltado texto={t.titulo} patron={patron} />
           </Link>
         </h3>

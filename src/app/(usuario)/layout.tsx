@@ -9,7 +9,9 @@ export default function UsuarioLayout({
   return (
     <div className="flex flex-1 flex-col">
       <Navbar />
-      {children}
+      <div id="contenido" className="flex flex-1 flex-col">
+        {children}
+      </div>
       <Footer />
     </div>
   );

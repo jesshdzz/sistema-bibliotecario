@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
-import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
+import { Dato, Encabezado, Seccion, Volver } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import {
@@ -14,6 +13,8 @@ import {
   type DatoAnexo,
   NO_ENCONTRADA,
   pieDeImprenta,
+  rutaPropia,
+  uno,
 } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
@@ -29,8 +30,10 @@ export async function generateMetadata({
 /** Ficha bibliográfica (RF-51): los 13 elementos en el orden de la biblioteca y los datos anexos, solo los que tienen dato. */
 export default async function DetalleTitulo({
   params,
+  searchParams,
 }: PageProps<"/catalogo/[id]">) {
   const { id } = await params;
+  const volver = rutaPropia(uno((await searchParams).volver), "/catalogo");
   const [t, opciones, usuario] = await Promise.all([
     obtenerTitulo(id),
     opcionesCatalogo(),
@@ -80,29 +83,37 @@ export default async function DetalleTitulo({
   ];
 
   return (
-    <main className="contenedor flex-1 py-8 space-y-6">
-      <nav aria-label="Ruta" className="breadcrumbs text-sm">
-        <ul>
-          <li>
-            <Link href="/catalogo">Catálogo</Link>
-          </li>
-          <li>
-            <span className="truncate">{t.titulo}</span>
-          </li>
-        </ul>
-      </nav>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px] items-start">
-        <div className="space-y-8 min-w-0">
-          <div className="flex items-start gap-5">
-            {t.clasificacionLcc && (
-              <EtiquetaLomo signatura={t.clasificacionLcc} />
-            )}
-            <div className="min-w-0 flex-1 wrap-anywhere">
-              <Encabezado titulo={t.titulo} descripcion={cita(t)} />
-            </div>
+    <main className="contenedor flex-1 py-8">
+      <Volver href={volver} />
+      <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-[1fr_320px]">
+        <div className="flex min-w-0 items-start gap-5">
+          {t.clasificacionLcc && (
+            <EtiquetaLomo signatura={t.clasificacionLcc} />
+          )}
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <Encabezado titulo={t.titulo} descripcion={cita(t)} />
           </div>
+        </div>
 
+        <Tarjeta
+          elemento="aside"
+          className="space-y-4 p-6 lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          <p className="font-semibold">
+            <Disponibilidad libres={libres} total={vigentes.length} />
+          </p>
+          <dl>
+            <Dato etiqueta="Categoría">{categoria?.nombre}</Dato>
+          </dl>
+          {categoria && !categoria.permiteDomicilio && (
+            <Alerta tono="info">
+              Solo uso en la biblioteca: este material no se presta a domicilio.
+            </Alerta>
+          )}
+          {/* shortcut: sin botón «Solicitar préstamo»; agregarlo cuando la solicitud se guarde (RF-18). */}
+        </Tarjeta>
+
+        <div className="min-w-0 space-y-8">
           <Seccion titulo="Ficha bibliográfica">
             <Tarjeta
               elemento="dl"
@@ -118,7 +129,6 @@ export default async function DetalleTitulo({
             </Tarjeta>
           </Seccion>
 
-          {/* El UTM de cada ejemplar solo lo ve el personal (Q16). */}
           {puede(usuario?.rol, "personal") && (
             <Seccion titulo="Ejemplares">
               <Tabla columnas={["Número UTM", "Tomo / copia", "Estado"]}>
@@ -144,21 +154,6 @@ export default async function DetalleTitulo({
             </Seccion>
           )}
         </div>
-
-        <Tarjeta elemento="aside" className="p-6 space-y-4">
-          <p className="font-semibold">
-            <Disponibilidad libres={libres} total={vigentes.length} />
-          </p>
-          <dl>
-            <Dato etiqueta="Categoría">{categoria?.nombre}</Dato>
-          </dl>
-          {categoria && !categoria.permiteDomicilio && (
-            <Alerta tono="info">
-              Solo uso en la biblioteca: este material no se presta a domicilio.
-            </Alerta>
-          )}
-          {/* shortcut: sin botón «Solicitar préstamo»; agregarlo cuando la solicitud se guarde (RF-18). */}
-        </Tarjeta>
       </div>
     </main>
   );

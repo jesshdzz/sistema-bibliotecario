@@ -120,7 +120,7 @@ export default async function Inicio() {
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               {novedades.map((t) => (
-                <TarjetaTitulo key={t.id} titulo={t} />
+                <TarjetaTitulo key={t.id} titulo={t} volver="/" />
               ))}
             </div>
           )}

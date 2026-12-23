@@ -152,6 +152,7 @@ export default async function EditarTitulo({
                       {edita && (
                         <Boton
                           href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}`}
+                          variante="contorno"
                           tamano="xs"
                         >
                           Editar

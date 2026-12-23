@@ -131,25 +131,13 @@ export default async function Libros({
                     <div className="flex gap-1">
                       <Boton
                         href={`/admin/catalogo/${t.id}?${volver}`}
+                        variante="contorno"
                         tamano="xs"
                       >
                         {edita ? "Editar" : "Ver"}
                       </Boton>
-                      {t.migrado ? (
-                        <span
-                          className="tooltip tooltip-left"
-                          data-tip="Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
-                        >
-                          <Boton
-                            disabled
-                            variante="texto"
-                            color="error"
-                            tamano="xs"
-                          >
-                            Eliminar
-                          </Boton>
-                        </span>
-                      ) : (
+                      {/* Los migrados aún no se pueden eliminar; la página del título explica por qué. */}
+                      {!t.migrado && (
                         <Boton
                           href={`/admin/catalogo/${t.id}/eliminar`}
                           variante="texto"

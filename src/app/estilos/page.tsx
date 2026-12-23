@@ -212,7 +212,7 @@ export default function Estilos() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {titulos.length === 0 && <Vacio>No hay títulos que mostrar.</Vacio>}
             {titulos.slice(0, 3).map((t) => (
-              <TarjetaTitulo key={t.id} titulo={t} />
+              <TarjetaTitulo key={t.id} titulo={t} volver="/estilos" />
             ))}
           </div>
         </Seccion>
