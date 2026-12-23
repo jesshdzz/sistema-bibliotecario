@@ -53,8 +53,8 @@ export default async function Categorias() {
       </Seccion>
       <Seccion titulo="Valores">
         <p className="mb-3 text-sm text-base-content/70">
-          Al desactivar una categoría deja de ofrecerse, pero los títulos que ya
-          la tienen la conservan.
+          Se ofrecen de menor a mayor «Orden». Al desactivar una categoría deja
+          de ofrecerse, pero los títulos que ya la tienen la conservan.
         </p>
         <div className="tarjeta divide-y divide-base-300">
           {categorias.map((c) => (

@@ -21,7 +21,10 @@ export function AvisoGuardado({ children }: { children: React.ReactNode }) {
 
   if (!visible) return null;
   return (
-    <Alerta tono="success" className="[main:has([role=alert])_&]:hidden">
+    <Alerta
+      tono="success"
+      className="aparece [main:has([role=alert])_&]:hidden"
+    >
       {children}
     </Alerta>
   );

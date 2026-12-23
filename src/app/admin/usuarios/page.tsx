@@ -3,8 +3,10 @@ import Form from "next/form";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Opcion, Selector } from "@/components/ui/campo";
+import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado } from "@/components/ui/pagina";
 import { Paginacion } from "@/components/ui/paginacion";
+import { ConPista } from "@/components/ui/pista";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import { leerPagina, ROLES, TIPOS_USUARIO, uno } from "@/lib/biblioteca";
@@ -99,50 +101,56 @@ export default async function Usuarios({
         {filas.length === 0 ? (
           <Vacio>No se encontraron usuarios con esos criterios.</Vacio>
         ) : (
-          <Tabla
-            columnas={[
-              "Nombre",
-              "Matrícula / nº trab.",
-              "Tipo",
-              "Rol",
-              "Préstamo vigente",
-            ]}
-          >
-            {filas.map((u) => (
-              <tr key={u.id}>
-                <td className="min-w-48 wrap-anywhere">
-                  <Link
-                    href={`/admin/usuarios/${u.id}`}
-                    className="link link-hover font-medium"
-                  >
-                    {u.nombre}
-                  </Link>
-                  <p className="text-sm text-base-content/70">{u.correo}</p>
-                </td>
-                <td>
-                  {u.matricula || u.numeroTrabajador ? (
-                    <Mono>{u.matricula ?? u.numeroTrabajador}</Mono>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="whitespace-nowrap">
-                  {TIPOS_USUARIO[u.tipoUsuario]}
-                  {u.tipoSolicitado !== u.tipoUsuario && (
-                    <span className="text-base-content/70">
-                      {" "}
-                      · pide {TIPOS_USUARIO[u.tipoSolicitado]}
-                    </span>
-                  )}
-                </td>
-                <td>{ROLES[u.rol]}</td>
-                <td>
-                  {/* shortcut: sin préstamos hasta circulación (RF-18) */}
-                  <span className="text-base-content/70">Ninguno</span>
-                </td>
-              </tr>
-            ))}
-          </Tabla>
+          <Fundido clave={`${q}|${rol}|${pendientes}|${pagina}`}>
+            <Tabla
+              columnas={[
+                "Nombre",
+                "Matrícula / nº trab.",
+                "Tipo",
+                "Rol",
+                "Préstamo vigente",
+              ]}
+            >
+              {filas.map((u) => (
+                <tr key={u.id}>
+                  <td className="min-w-48 wrap-anywhere">
+                    <Link
+                      href={`/admin/usuarios/${u.id}`}
+                      transitionTypes={["adelante"]}
+                      className="link link-hover font-medium"
+                    >
+                      {u.nombre}
+                    </Link>
+                    <p className="text-sm text-base-content/70">{u.correo}</p>
+                  </td>
+                  <td>
+                    {u.matricula || u.numeroTrabajador ? (
+                      <Mono>{u.matricula ?? u.numeroTrabajador}</Mono>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {TIPOS_USUARIO[u.tipoUsuario]}
+                    {u.tipoSolicitado !== u.tipoUsuario && (
+                      <span className="text-base-content/70">
+                        {" "}
+                        ·{" "}
+                        <ConPista texto="Lo declaró al registrarse; falta validarlo con su credencial.">
+                          pide {TIPOS_USUARIO[u.tipoSolicitado]}
+                        </ConPista>
+                      </span>
+                    )}
+                  </td>
+                  <td>{ROLES[u.rol]}</td>
+                  <td>
+                    {/* shortcut: sin préstamos hasta circulación (RF-18) */}
+                    <span className="text-base-content/70">Ninguno</span>
+                  </td>
+                </tr>
+              ))}
+            </Tabla>
+          </Fundido>
         )}
         <Paginacion
           pagina={pagina}

@@ -3,6 +3,7 @@ import Form from "next/form";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
+import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado } from "@/components/ui/pagina";
 import { normalizar, type Prestamo, uno } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
@@ -79,7 +80,9 @@ export default async function Prestamos({
         activo={estado}
         q={q}
       />
-      <TablaPrestamos admin prestamos={con(estado)} />
+      <Fundido clave={`${estado}|${q}`}>
+        <TablaPrestamos admin prestamos={con(estado)} />
+      </Fundido>
     </>
   );
 }

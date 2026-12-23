@@ -95,8 +95,8 @@ export default async function ValoresCatalogo({
       </Seccion>
       <Seccion titulo="Valores">
         <p className="mb-3 text-sm text-base-content/70">
-          Al desactivar un valor deja de ofrecerse, pero los registros que ya lo
-          tienen lo conservan.
+          Se ofrecen de menor a mayor «Orden». Al desactivar un valor deja de
+          ofrecerse, pero los registros que ya lo tienen lo conservan.
         </p>
         {valores.length === 0 ? (
           <Vacio>Aún no hay valores en esta lista.</Vacio>

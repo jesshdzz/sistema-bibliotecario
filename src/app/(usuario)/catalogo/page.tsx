@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BarraResultados, Buscador } from "@/components/filtros-catalogo";
 import { TarjetaTitulo } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
+import { Fundido } from "@/components/ui/movimiento";
 import { Paginacion } from "@/components/ui/paginacion";
 import { Vacio } from "@/components/ui/tarjeta";
 import {
@@ -59,16 +60,18 @@ export default async function Catalogo({
             filtro.
           </Vacio>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {filas.map((t) => (
-              <TarjetaTitulo
-                key={t.id}
-                titulo={t}
-                patron={patron}
-                volver={rutaBusqueda("/catalogo", b, b.pagina)}
-              />
-            ))}
-          </div>
+          <Fundido clave={JSON.stringify(b)}>
+            <div className="grid gap-4 lg:grid-cols-2">
+              {filas.map((t) => (
+                <TarjetaTitulo
+                  key={t.id}
+                  titulo={t}
+                  patron={patron}
+                  volver={rutaBusqueda("/catalogo", b, b.pagina)}
+                />
+              ))}
+            </div>
+          </Fundido>
         )}
         <Paginacion
           pagina={b.pagina}

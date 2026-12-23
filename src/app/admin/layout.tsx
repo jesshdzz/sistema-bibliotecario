@@ -2,6 +2,7 @@ import { EnlaceNav } from "@/components/enlace-nav";
 import { Footer } from "@/components/footer";
 import { ACTIVO_MENU, Navbar } from "@/components/navbar";
 import { PanelLateral } from "@/components/panel-lateral";
+import { TransicionPagina } from "@/components/transicion-pagina";
 import { type Permiso, puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 
@@ -100,9 +101,11 @@ export default async function AdminLayout({
             </nav>
           }
         >
-          <main id="contenido" className="space-y-8">
-            {children}
-          </main>
+          <TransicionPagina>
+            <main id="contenido" className="space-y-8">
+              {children}
+            </main>
+          </TransicionPagina>
         </PanelLateral>
       </div>
       <Footer />

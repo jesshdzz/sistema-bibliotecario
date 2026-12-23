@@ -125,7 +125,11 @@ export function EdicionEjemplar({
       <div className="flex flex-wrap items-start gap-3">
         <CamposEjemplar obtenciones={obtenciones} ejemplar={ejemplar} />
         {editable ? (
-          <CampoAccion nombre="estado" etiqueta="Estado">
+          <CampoAccion
+            nombre="estado"
+            etiqueta="Estado"
+            ayuda="«No disponible»: en reparación o revisión"
+          >
             <Selector
               name="estado"
               defaultValue={ejemplar.estado}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Insignia } from "@/components/ui/insignia";
+import { Indicador } from "@/components/ui/movimiento";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { dias, diasRetraso, fecha, type Prestamo } from "@/lib/biblioteca";
 
@@ -29,12 +30,18 @@ export function Pestanas({
             aria-selected={activo === valor}
             href={href(valor)}
             scroll={false}
-            className={`tab gap-2 ${activo === valor ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
+            className={`tab gap-2 before:hidden ${activo === valor ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
           >
             {etiqueta}
             <span className="text-base-content/70">
               <Mono>{total}</Mono>
             </span>
+            {activo === valor && (
+              <Indicador
+                nombre="pestana-activa"
+                className="inset-x-(--tab-p) bottom-0 h-0.75 rounded-field bg-primary"
+              />
+            )}
           </Link>
         ))}
       </div>

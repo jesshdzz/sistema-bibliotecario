@@ -565,7 +565,10 @@ export function FormularioTitulo({
         }}
       >
         <Tarjeta className="flex gap-4 p-4">
-          <EtiquetaLomo signatura={resumen.clasificacionLcc.trim() || "—"} />
+          <EtiquetaLomo
+            titulo={t?.id}
+            signatura={resumen.clasificacionLcc.trim() || "—"}
+          />
           <div className="min-w-0 flex-1 wrap-anywhere">
             <p className="text-lg font-semibold leading-snug">
               {resumen.titulo.trim() || "Título sin capturar"}

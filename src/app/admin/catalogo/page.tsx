@@ -7,6 +7,7 @@ import { Coincidencias, Resaltado } from "@/components/resaltado";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
+import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado } from "@/components/ui/pagina";
 import { Paginacion } from "@/components/ui/paginacion";
 import { Tabla } from "@/components/ui/tabla";
@@ -49,7 +50,11 @@ export default async function Libros({
         titulo="Libros"
         descripcion="Títulos y ejemplares del acervo: libros, revistas y artículos."
         accion={
-          escribe && <Boton href="/admin/catalogo/nuevo">Nuevo título</Boton>
+          escribe && (
+            <Boton href="/admin/catalogo/nuevo" transitionTypes={["adelante"]}>
+              Nuevo título
+            </Boton>
+          )
         }
       />
 
@@ -87,72 +92,83 @@ export default async function Libros({
             filtro.
           </Vacio>
         ) : (
-          <Tabla
-            columnas={[
-              "Signatura",
-              "Título",
-              "Categoría",
-              "Ejemplares",
-              ...(escribe ? ["Acciones"] : []),
-            ]}
-          >
-            {filas.map((t) => (
-              <tr key={t.id}>
-                <td>
-                  {t.clasificacionLcc ? (
-                    <EtiquetaLomo
-                      signatura={t.clasificacionLcc}
+          <Fundido clave={JSON.stringify(b)}>
+            <Tabla
+              columnas={[
+                "Signatura",
+                "Título",
+                "Categoría",
+                "Ejemplares",
+                ...(escribe ? ["Acciones"] : []),
+              ]}
+            >
+              {filas.map((t) => (
+                <tr key={t.id}>
+                  <td>
+                    {t.clasificacionLcc ? (
+                      <EtiquetaLomo
+                        titulo={t.id}
+                        signatura={t.clasificacionLcc}
+                        patron={patron}
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="min-w-56">
+                    <p className="font-medium">
+                      <Resaltado texto={t.titulo} patron={patron} />
+                    </p>
+                    <p className="text-sm text-base-content/70">
+                      <Resaltado
+                        texto={t.autorPrincipal ?? ""}
+                        patron={patron}
+                      />
+                    </p>
+                    <Coincidencias titulo={t} patron={patron} />
+                    <Identificadores
+                      ficha={t.numeroFicha}
+                      utms={t.utms}
                       patron={patron}
                     />
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="min-w-56">
-                  <p className="font-medium">
-                    <Resaltado texto={t.titulo} patron={patron} />
-                  </p>
-                  <p className="text-sm text-base-content/70">
-                    <Resaltado texto={t.autorPrincipal ?? ""} patron={patron} />
-                  </p>
-                  <Coincidencias titulo={t} patron={patron} />
-                  <Identificadores
-                    ficha={t.numeroFicha}
-                    utms={t.utms}
-                    patron={patron}
-                  />
-                </td>
-                <td>{t.categoria}</td>
-                <td className="whitespace-nowrap">
-                  <Disponibilidad libres={t.disponibles} total={t.ejemplares} />
-                </td>
-                {escribe && (
-                  <td>
-                    <div className="flex gap-1">
-                      <Boton
-                        href={`/admin/catalogo/${t.id}?${volver}`}
-                        variante="contorno"
-                        tamano="xs"
-                      >
-                        {edita ? "Editar" : "Ver"}
-                      </Boton>
-                      {/* Los migrados aún no se pueden eliminar; la página del título explica por qué. */}
-                      {!t.migrado && (
+                  </td>
+                  <td>{t.categoria}</td>
+                  <td className="whitespace-nowrap">
+                    <Disponibilidad
+                      libres={t.disponibles}
+                      total={t.ejemplares}
+                    />
+                  </td>
+                  {escribe && (
+                    <td>
+                      <div className="flex gap-1">
                         <Boton
-                          href={`/admin/catalogo/${t.id}/eliminar`}
-                          variante="texto"
-                          color="error"
+                          href={`/admin/catalogo/${t.id}?${volver}`}
+                          transitionTypes={["adelante"]}
+                          variante="contorno"
                           tamano="xs"
                         >
-                          Eliminar
+                          {edita ? "Editar" : "Ver"}
                         </Boton>
-                      )}
-                    </div>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </Tabla>
+                        {/* Los migrados aún no se pueden eliminar; la página del título explica por qué. */}
+                        {!t.migrado && (
+                          <Boton
+                            href={`/admin/catalogo/${t.id}/eliminar`}
+                            transitionTypes={["adelante"]}
+                            variante="texto"
+                            color="error"
+                            tamano="xs"
+                          >
+                            Eliminar
+                          </Boton>
+                        )}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </Tabla>
+          </Fundido>
         )}
         <Paginacion
           pagina={b.pagina}

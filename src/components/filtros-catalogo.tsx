@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Boton, clasesBoton } from "@/components/ui/boton";
 import { Campo, Entrada, Selector } from "@/components/ui/campo";
 import { Desplegable } from "@/components/ui/desplegable";
+import { Indicador } from "@/components/ui/movimiento";
 import {
   type Busqueda,
   hayFiltros,
@@ -112,7 +113,7 @@ function BusquedaAvanzada({
     );
   const anio = { type: "number", min: 1000, max: 2999, placeholder: "Año" };
   return (
-    <details>
+    <details className="despliega">
       <summary className="w-fit cursor-pointer py-3 text-sm font-semibold">
         Búsqueda avanzada
       </summary>
@@ -285,9 +286,15 @@ export function BarraResultados({
                   key={c.nombre}
                   href={con({ categoria: c.id })}
                   aria-current={activa || undefined}
-                  className={`tab ${activa ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
+                  className={`tab before:hidden ${activa ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
                 >
                   {c.nombre}
+                  {activa && (
+                    <Indicador
+                      nombre="pestana-activa"
+                      className="inset-x-(--tab-p) bottom-0 h-0.75 rounded-field bg-primary"
+                    />
+                  )}
                 </Link>
               );
             },

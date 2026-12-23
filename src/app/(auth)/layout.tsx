@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { TransicionPagina } from "@/components/transicion-pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 
 export default function AuthLayout({
@@ -36,7 +37,9 @@ export default function AuthLayout({
         </p>
       </header>
       <main className="grid place-items-center px-4 py-10">
-        <Tarjeta className="w-full max-w-md p-6 sm:p-8">{children}</Tarjeta>
+        <TransicionPagina>
+          <Tarjeta className="w-full max-w-md p-6 sm:p-8">{children}</Tarjeta>
+        </TransicionPagina>
       </main>
     </div>
   );

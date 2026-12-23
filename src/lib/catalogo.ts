@@ -2,7 +2,12 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { CATEGORIA_TESIS, DATOS_ANEXOS, type DatoAnexo } from "./biblioteca";
+import {
+  bloqueoBaja,
+  CATEGORIA_TESIS,
+  DATOS_ANEXOS,
+  type DatoAnexo,
+} from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
 import { isbnValido } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
@@ -690,12 +695,10 @@ export async function darDeBajaEjemplar({
       .where(eq(ejemplar.id, id))
       .for("update");
     if (!antes) return form("El ejemplar no existe.");
-    if (["baja", "apartado", "prestado", "en_sala"].includes(antes.estado))
-      return form(
-        antes.estado === "baja"
-          ? "El ejemplar ya está dado de baja."
-          : "El ejemplar está en uso: no se puede dar de baja.",
-      );
+    if (antes.estado === "baja")
+      return form("El ejemplar ya está dado de baja.");
+    const bloqueo = bloqueoBaja(antes.estado);
+    if (bloqueo) return form(bloqueo);
     const [vivo] = await tx
       .select({ id: prestamoItem.id })
       .from(prestamoItem)

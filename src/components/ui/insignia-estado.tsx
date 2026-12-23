@@ -1,18 +1,30 @@
 import type { EstadoEjemplar, EstadoPrestamo, Multa } from "@/lib/biblioteca";
 import { Insignia } from "./insignia";
+import { ConPista } from "./pista";
 
 type Color = Parameters<typeof Insignia>[0]["color"];
 
 // accent = disponible, error = no disponible/vencido,
 // warning = requiere atención, success = préstamo en regla, info = en trámite.
-const ESTADOS: Record<EstadoEjemplar | EstadoPrestamo, [string, Color]> = {
+const ESTADOS: Record<
+  EstadoEjemplar | EstadoPrestamo,
+  [string, Color, string?]
+> = {
   disponible: ["Disponible", "accent"],
-  apartado: ["Apartado", "warning"],
+  apartado: [
+    "Apartado",
+    "warning",
+    "Reservado para quien lo solicitó, que aún no lo recoge.",
+  ],
   prestado: ["En préstamo", "error"],
-  en_sala: ["En sala", "info"],
-  no_disponible: ["No disponible", "error"],
+  en_sala: ["En sala", "info", "Se está usando dentro de la biblioteca."],
+  no_disponible: ["No disponible", "error", "En reparación o revisión."],
   baja: ["Baja", "ghost"],
-  pre_prestamo: ["Por recoger", "info"],
+  pre_prestamo: [
+    "Por recoger",
+    "info",
+    "Solicitud apartada: falta recogerla en el mostrador.",
+  ],
   activo: ["Activo", "success"],
   vencido: ["Vencido", "error"],
   devuelto: ["Devuelto", "ghost"],
@@ -34,8 +46,9 @@ export function InsigniaEstado({
 }: {
   estado: EstadoEjemplar | EstadoPrestamo;
 }) {
-  const [etiqueta, color] = ESTADOS[estado];
-  return <Insignia color={color}>{etiqueta}</Insignia>;
+  const [etiqueta, color, pista] = ESTADOS[estado];
+  const insignia = <Insignia color={color}>{etiqueta}</Insignia>;
+  return pista ? <ConPista texto={pista}>{insignia}</ConPista> : insignia;
 }
 
 export function InsigniaMulta({ estado }: { estado: Multa["estado"] }) {
