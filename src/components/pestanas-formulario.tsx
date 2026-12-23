@@ -1,6 +1,14 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  startTransition,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { irAlCampo, useEstadoFormulario } from "@/components/formulario-accion";
 import { Boton } from "@/components/ui/boton";
 import { Obligatorio, requeridosLlenos } from "@/components/ui/campo";
@@ -8,7 +16,6 @@ import { Insignia } from "@/components/ui/insignia";
 
 type Seccion = {
   etiqueta: string;
-  /** `name` de sus filas repetibles: si se exigen y no hay ninguna fila, el campo no existe todavía. */
   grupos?: string[];
   contenido: React.ReactNode;
 };
@@ -20,25 +27,20 @@ const TECLAS: Record<string, (i: number, total: number) => number> = {
   End: (_, total) => total - 1,
 };
 
-/** Secciones de un `FormularioAccion` en pestañas. Las ocultas siguen montadas: se envían y se validan igual. */
 export function PestanasFormulario({
   etiqueta,
   secciones,
   children,
 }: {
-  /** Nombre del conjunto para lectores de pantalla. */
   etiqueta: string;
   secciones: Seccion[];
-  /** Botones del formulario; quedan junto a «Siguiente». */
   children: React.ReactNode;
 }) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
-  const { estado, obligatorios } = useEstadoFormulario();
+  const { estado, obligatorios, pending } = useEstadoFormulario();
   const [activa, setActiva] = useState(0);
-  // Un texto y no una lista: así React nota si nada cambió y no vuelve a dibujar.
   const [marcas, setMarcas] = useState("");
-  // Lo que debe recibir el foco al abrir la pestaña.
   const destino = useRef<string>(undefined);
 
   const paneles = () => [
@@ -62,15 +64,15 @@ export function PestanasFormulario({
         })
         .join(),
     );
-  // En cada render: agregar o quitar una fila, o un error corregido, también cambian las marcas.
   useEffect(revisar);
 
   const abrir = (i: number, foco?: string) => {
     destino.current = foco;
     setActiva(i);
   };
+  const elegir = (i: number, foco?: string) =>
+    pending ? abrir(i, foco) : startTransition(() => abrir(i, foco));
 
-  // Si el servidor rechazó algo de una pestaña oculta, se abre la primera que tenga un error.
   // biome-ignore lint/correctness/useExhaustiveDependencies: solo al llegar una respuesta, no mientras se corrige
   useEffect(() => {
     const i = paneles().findIndex((p) => p.querySelector("[data-error]"));
@@ -88,7 +90,7 @@ export function PestanasFormulario({
     const i = TECLAS[e.key]?.(activa, secciones.length);
     if (i === undefined) return;
     e.preventDefault();
-    abrir(i);
+    elegir(i);
     document.getElementById(`${id}-${i}`)?.focus();
   };
 
@@ -97,7 +99,6 @@ export function PestanasFormulario({
     <div
       ref={ref}
       onInput={revisar}
-      // El navegador no puede señalar un campo oculto: se abre su pestaña antes de que lo intente.
       onInvalidCapture={(e) => {
         const panel = (e.target as Element).closest<HTMLElement>(
           "[role=tabpanel]",
@@ -123,7 +124,7 @@ export function PestanasFormulario({
                 aria-selected={i === activa}
                 aria-controls={`${id}-${i}-panel`}
                 tabIndex={i === activa ? 0 : -1}
-                onClick={() => abrir(i)}
+                onClick={() => elegir(i)}
                 onKeyDown={alPresionar}
                 className="tab gap-1.5 font-semibold text-base-content/70 aria-selected:text-primary"
               >
@@ -144,30 +145,36 @@ export function PestanasFormulario({
           })}
         </div>
       </div>
-      {secciones.map((s, i) => (
-        <div
-          key={s.etiqueta}
-          role="tabpanel"
-          id={`${id}-${i}-panel`}
-          aria-labelledby={`${id}-${i}`}
-          hidden={i !== activa}
-          className="tarjeta -mt-px rounded-ss-none px-6 pt-4 pb-6"
-        >
-          {s.contenido}
+      <ViewTransition update="fundido" default="none">
+        <div>
+          {secciones.map((s, i) => (
+            <div
+              key={s.etiqueta}
+              role="tabpanel"
+              id={`${id}-${i}-panel`}
+              aria-labelledby={`${id}-${i}`}
+              hidden={i !== activa}
+              className="tarjeta -mt-px rounded-ss-none px-6 pt-4 pb-6"
+            >
+              {s.contenido}
+            </div>
+          ))}
         </div>
-      ))}
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-        {siguiente && (
-          <Boton
-            variante="contorno"
-            className="mr-auto"
-            onClick={() => abrir(activa + 1, "label")}
-          >
-            Siguiente: {siguiente.etiqueta}
-          </Boton>
-        )}
-        {children}
-      </div>
+      </ViewTransition>
+      <ViewTransition update="fundido" default="none">
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {siguiente && (
+            <Boton
+              variante="contorno"
+              className="mr-auto"
+              onClick={() => elegir(activa + 1, "label")}
+            >
+              Siguiente: {siguiente.etiqueta}
+            </Boton>
+          )}
+          {children}
+        </div>
+      </ViewTransition>
     </div>
   );
 }

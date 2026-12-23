@@ -85,7 +85,7 @@ export function FormularioAuth({
     >
       {children}
       {error && (
-        <Alerta tono="error" className="mt-4">
+        <Alerta tono="error" className="aparece mt-4">
           {error}
         </Alerta>
       )}

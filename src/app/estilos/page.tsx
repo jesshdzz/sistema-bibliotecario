@@ -142,6 +142,12 @@ export default function Estilos() {
               <Boton bloqueo="Aquí se explica por qué no se puede usar.">
                 Bloqueado con motivo
               </Boton>
+              <Boton
+                variante="contorno"
+                pista="Aquí se explica qué hace, si la etiqueta no basta."
+              >
+                Con pista
+              </Boton>
               <Boton href="/estilos" variante="contorno">
                 Enlace
               </Boton>

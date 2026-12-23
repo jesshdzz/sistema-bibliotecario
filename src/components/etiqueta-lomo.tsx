@@ -1,13 +1,18 @@
+import { ViewTransition } from "react";
 import { Resaltado } from "./resaltado";
+
+const VIAJE = { adelante: "mueve", atras: "mueve", default: "none" };
 
 export function EtiquetaLomo({
   signatura,
   patron,
+  titulo,
 }: {
   signatura: string;
+  titulo?: string;
   patron?: RegExp | null;
 }) {
-  return (
+  const lomo = (
     <p
       role="img"
       aria-label={`Signatura ${signatura}`}
@@ -15,5 +20,12 @@ export function EtiquetaLomo({
     >
       <Resaltado texto={signatura.replace(/\s+/g, "\n")} patron={patron} />
     </p>
+  );
+  return titulo ? (
+    <ViewTransition name={`lomo-${titulo}`} share={VIAJE} default="none">
+      {lomo}
+    </ViewTransition>
+  ) : (
+    lomo
   );
 }
