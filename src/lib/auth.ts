@@ -29,8 +29,16 @@ export const auth = betterAuth({
   rateLimit: {
     // shortcut: rate limit en memoria, por instancia; pasar a storage "database" si se escala a varias réplicas
     customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
-      "/sign-up/email": { window: 60, max: 5 },
+      "/sign-in/email": { window: 60, max: 30 },
+      "/sign-up/email": { window: 60, max: 30 },
+    },
+  },
+  advanced: {
+    ipAddress: {
+      // Sin proxies de confianza, un X-Forwarded-For con varios saltos se ignora y todos comparten un cupo
+      trustedProxies: process.env.TRUSTED_PROXIES?.split(",")
+        .map((proxy) => proxy.trim())
+        .filter(Boolean),
     },
   },
   user: {
