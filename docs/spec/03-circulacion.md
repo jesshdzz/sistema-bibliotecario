@@ -4,7 +4,7 @@ Reglas confirmadas y parámetros en `01-dominio.md`; las de `fuentes/horarios.cs
 
 ## Estados
 
-- Préstamo: `pre_prestamo` → `activo` → `vencido` → `devuelto`; `cancelado` desde `pre_prestamo`. "Vivo" = `pre_prestamo`, `activo` o `vencido`.
+- Préstamo: `pre_prestamo` → `activo` → `vencido` → `devuelto`; `cancelado` desde `pre_prestamo`. Un `vencido` vuelve a `activo` si al agregar un día no hábil su nueva fecha aún no pasa (sección Plazos). "Vivo" = `pre_prestamo`, `activo` o `vencido`.
 - Ejemplar: `disponible`, `apartado`, `prestado`, `en_sala`, `no_disponible`, `baja`. El sistema asigna `apartado`, `prestado` y `en_sala`; el personal marca `baja` (con motivo) y el administrador bibliotecario marca `no_disponible` (reparación o revisión) (2026-12-14).
 
 ## Flujo
@@ -22,16 +22,16 @@ Toda operación registra automáticamente al bibliotecario que la hizo, por su s
 
 Los bloques son los de `biblioteca.horario` (`desde`, `hasta`, `fin` y las modalidades que admiten; `04-informes-configuracion.md`, sección 3). En un día no hábil no hay bloques.
 
-- **Bloque de una solicitud:** el que cumple `desde <= solicitud < hasta` y admite la modalidad. Fuera de un bloque no se puede solicitar. `limite_recogida = min(solicitud + prestamo.ventana_recogida_min, fin del bloque)`.
+- **Bloque de una solicitud:** el que cumple `desde <= solicitud < hasta` y admite la modalidad. Fuera de un bloque no se puede solicitar. `limite_recogida = min(solicitud + prestamo.ventana_recogida_min, fin del bloque)`. El fin del bloque es un respaldo: con el horario por defecto (`hasta` 19:30, `fin` 20:00; Q50) la ventana cabe completa.
 - **Bloque de una entrega:** el que cumple `desde <= entrega < fin` y admite la modalidad. Nunca hay dos, porque los bloques de una misma modalidad no se enciman contando hasta `fin`.
 
-`vence_en` se calcula al entregar el libro (`activado_en`), con las horas en `America/Mexico_City`.
+`vence_en` se calcula al entregar el libro (`activado_en`), con las horas en `America/Mexico_City`. Cambiar un parámetro no modifica los préstamos ya entregados; agregar un día no hábil, sí (abajo).
 
 | Préstamo | Vence | Fuente |
 |---|---|---|
 | Sala | `min(entrega + sala.horas, fin del bloque)`, con el bloque de la entrega; su `fin` es el "máx." del CSV | P14, CSV |
-| Domicilio, `alumno` y `empleado` | A `prestamo.hora_vencimiento` del siguiente **día de vencimiento** | P7, CSV, art. 5 |
-| Domicilio, `profesor` | Al cierre de la fecha que fija el bibliotecario al entregar, a lo más `prestamo.max_dias_profesor` días después. La fecha debe ser un día abierto: uno cerrado no tiene hora de cierre | CSV, arts. 5 y 20 (Q52) |
+| Domicilio, `alumno` y `empleado` | A `prestamo.hora_vencimiento` del **día de vencimiento** que resulte de contar `prestamo.dias_domicilio` después del día de la entrega; con 1, el siguiente | P7, CSV, art. 5 |
+| Domicilio, `profesor` | Al cierre de la fecha que fija el bibliotecario al entregar. Se rechaza una fecha en día cerrado (no tiene hora de cierre), anterior a la entrega o a más de `prestamo.max_dias_profesor` días de ella | CSV, arts. 5 y 20 (Q52) |
 | Fotocopia | Provisional: el mismo plazo que sala | Decisión del equipo (2026-12-23); ninguna fuente lo dice |
 
 Dos conceptos distintos, que no se deben calcular con la misma función:
@@ -39,7 +39,27 @@ Dos conceptos distintos, que no se deben calcular con la misma función:
 - **Día abierto:** tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil`. El cierre es el fin de su último bloque.
 - **Día de vencimiento:** de lunes a viernes y fuera de `dia_no_habil`, aunque la biblioteca abra en sábado. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado, el martes.
 
-Ejemplo con el horario de P3: lo solicitado a las 19:45 se recoge antes de las 20:00, no de las 20:15.
+**Al agregar un día no hábil** (2026-12-23). Se captura un rango (del, al, motivo) y se guarda una fila por fecha. En la misma transacción, ya guardadas todas las fechas, se recalculan los préstamos a domicilio `activo` o `vencido` que vencían en una de ellas:
+
+- Los de alumnos y empleados pasan al siguiente día de vencimiento, a la misma hora; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
+- `vence_en` solo se mueve hacia adelante. Quitar un día no hábil no acorta plazos.
+- Un `vencido` vuelve a `activo` si su nueva fecha aún no pasa.
+- Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan, en la misma transacción (propuesta, Q66).
+- Todos estos cambios pasan por la función de la sección Cambios de estado y quedan en `bitacora`.
+
+Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día no hábil intermedio no recorre los préstamos ya entregados, porque solo se recalculan los que vencían ese día. Con el valor actual (1) no ocurre.
+
+**Casos base de las pruebas** (2026-12-23). Parámetros: lunes a viernes, `desde` 07:00, `hasta` 19:30, `fin` 20:00, sala 2 h, domicilio 1 día a las 10:00.
+
+| Caso | Resultado |
+|---|---|
+| Sala, entregado el martes a las 10:15 | Martes 12:15 |
+| Sala, entregado el martes a las 19:10 | Martes 20:00 |
+| Domicilio, alumno, entregado el martes a las 08:00 | Miércoles 10:00 |
+| Domicilio, empleado, entregado el viernes a las 12:00, lunes no hábil | Martes 10:00 |
+| Solicitud a las 19:45 | Rechazada: ya no se aceptan apartados |
+| Profesor, con fecha en día cerrado | Rechazada |
+| Entrega a las 20:00 en punto | Rechazada: fuera del horario |
 
 Ejemplos con los bloques del CSV (Q50): en sala, lo entregado un lunes a las 10:00 vence a las 12:00, y lo entregado a las 16:30 vence a las 17:40, no a las 18:30.
 

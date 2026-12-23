@@ -32,20 +32,21 @@ Reglas de implementación:
 2. Lee los parámetros solo a través de un módulo de servicio tipado (por ejemplo `getParametro("prestamo.max_libros")`), nunca con consultas sueltas. Puedes cachear, pero invalida al guardar.
 3. Cada cambio de configuración va a la bitácora (RF-06): quién, cuándo, valor anterior y nuevo.
 4. Los catálogos no se borran si están en uso: se **desactivan**. Los registros viejos conservan su valor.
-5. Los cambios de parámetros no reescriben datos históricos: un préstamo ya creado conserva su vencimiento calculado.
+5. Los cambios de parámetros no reescriben datos históricos: un préstamo ya entregado conserva su vencimiento calculado. El calendario es la excepción: agregar un día no hábil recalcula los préstamos a domicilio que vencían ese día (`03-circulacion.md`, Plazos).
 6. Ruta y permisos: pantalla "Configuración" solo para el administrador bibliotecario y el administrador; el bibliotecario no la edita (2026-11-30). Autorización en el servidor.
 
 ## 3. Parámetros iniciales
 
 Valores por defecto tomados de las respuestas de la universidad. "Por definir" significa que no hay dato: crea la clave, no un valor inventado.
 
-Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `usuarios.modalidades_por_tipo` y `prestamo.max_dias_profesor` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` sigue guardado con la forma anterior, `{ dias, abre, cierra }`; pasa a bloques con circulación (2026-12-23).
+Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `usuarios.modalidades_por_tipo`, `prestamo.dias_domicilio` y `prestamo.max_dias_profesor` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` sigue guardado con la forma anterior, `{ dias, abre, cierra }`; pasa a bloques con circulación (2026-12-23).
 
 | Clave | Valor inicial | Origen |
 |---|---|---|
 | `prestamo.ventana_recogida_min` | 30, en todas las modalidades (Q51), o hasta el fin del bloque si llega antes | P6 |
 | `prestamo.max_libros` | 3 | P8 |
-| `prestamo.hora_vencimiento` | `10:00` del siguiente día de vencimiento (`03-circulacion.md`, Plazos); alumnos y empleados a domicilio | P7 |
+| `prestamo.dias_domicilio` | 1: días de vencimiento que tienen alumnos y empleados a domicilio (`03-circulacion.md`, Plazos) | P7 |
+| `prestamo.hora_vencimiento` | `10:00` del día que resulte de `prestamo.dias_domicilio` | P7 |
 | `prestamo.max_dias_profesor` | 15 (Q52) | Art. 20 |
 | `sala.horas` | 2, o hasta el fin del bloque si llega antes; ampliable si nadie espera | P14, CSV |
 | `sancion.llamados_para_sancion` | 3 | P10 |
@@ -54,7 +55,7 @@ Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.
 | `registro.dominios_alumno` | `["gs.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]`; vale para empleados y profesores | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } }` | Decisión 2026-11-21; `MAE` es propuesta (Q37) |
-| `biblioteca.horario` | Lista de bloques por día, con las modalidades que admite cada uno: `[{ dias: [1, 2, 3, 4, 5], desde: "07:00", hasta: "20:00", fin: "20:00", modalidades: ["domicilio", "sala", "fotocopia"] }]` (1 es lunes). Se solicita desde `desde` y antes de `hasta`; `fin` es el límite para recoger y entregar en cualquier modalidad y para devolver en sala (el "máx." del CSV). En un mismo día, los bloques de una misma modalidad no se enciman contando hasta `fin`, no solo hasta `hasta`. Cómo se usan, en `03-circulacion.md`, Plazos. Se muestra en el inicio | Horas: P3; bloques: CSV, cuyas horas quedan por confirmar (Q50) |
+| `biblioteca.horario` | Lista de bloques por día, con las modalidades que admite cada uno: `[{ dias: [1, 2, 3, 4, 5], desde: "07:00", hasta: "19:30", fin: "20:00", modalidades: ["domicilio", "sala", "fotocopia"] }]` (1 es lunes). Se solicita desde `desde` y antes de `hasta`; `fin` es el límite para recoger y entregar en cualquier modalidad y para devolver en sala (el "máx." del CSV). En un mismo día, los bloques de una misma modalidad no se enciman contando hasta `fin`, no solo hasta `hasta`. Al guardar, avisa sin bloquear si entre `hasta` y `fin` hay menos minutos que `prestamo.ventana_recogida_min`. Cómo se usan, en `03-circulacion.md`, Plazos. Se muestra en el inicio | Horas: P3, con `hasta` a las 19:30 por propuesta del equipo; bloques: CSV, cuyas horas quedan por confirmar (Q50) |
 | `usuarios.modalidades_por_tipo` | alumno, empleado, profesor: casa, fotocopia, sala; público: sala y fotocopia | P1 |
 | `formulario.campos_obligatorios` | título, categoría y un ejemplar (propuesta) | Q10 |
 | `informes.encabezado` | nombre: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial, 2026-11-30); logotipo por definir | Q13 |
@@ -69,7 +70,7 @@ Catálogos iniciales:
 | Países | Lista de países; por definir si con códigos MARC | Q11; sembrados 198 sin códigos MARC (2026-12-16): los Estados de la ONU, Ciudad del Vaticano, Palestina, Taiwán, Puerto Rico y Hong Kong. Los que ya no existen (Unión Soviética, Checoslovaquia…) se agregan desde la configuración si hacen falta |
 | Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial; hoy es texto libre, falta el catálogo |
 | Tipos de usuario | Alumno, empleado, profesor, público | P1; `trabajador` se divide en empleado y profesor (2026-12-23) |
-| `dia_no_habil` | Vacío; calendario por definir (suspensiones, feriados; Q57) | P7. Tabla propia (fecha y motivo), no `catalogo_valor` ni parámetro; se edita aquí |
+| `dia_no_habil` | Vacío; calendario por definir (suspensiones, feriados; Q57) | P7. Tabla propia (fecha y motivo), no `catalogo_valor` ni parámetro; se edita aquí: se captura por rango (del, al, motivo) y se guarda una fila por fecha |
 | `sancion_regla` | Las 66 filas de `fuentes/sanciones.csv` | Tabla propia, no `catalogo_valor`; reemplaza al parámetro `sancion.tabla` (2026-12-23). Columnas en `01-dominio.md`; se edita aquí y solo tiene efecto con `sancion.multas_activas` |
 
 Cualquier regla nueva que mencione el cliente entra aquí primero como parámetro o catálogo, y recién después como código.
