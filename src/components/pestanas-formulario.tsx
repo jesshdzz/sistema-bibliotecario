@@ -151,7 +151,7 @@ export function PestanasFormulario({
           id={`${id}-${i}-panel`}
           aria-labelledby={`${id}-${i}`}
           hidden={i !== activa}
-          className="tarjeta -mt-px rounded-ss-none p-6"
+          className="tarjeta -mt-px rounded-ss-none px-6 pt-4 pb-6"
         >
           {s.contenido}
         </div>
