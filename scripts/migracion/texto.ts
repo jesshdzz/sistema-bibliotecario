@@ -239,7 +239,7 @@ export function obtencionDe(texto: string | null): string | null {
   if (!t) return null;
   if (t.startsWith("DON") || t === "DOMACION" || t === "NONADO")
     return "donacion";
-  if (t === "COMPRA" || t === "COMRA") return "compra";
+  if (["COMPRA", "COMRA", "COM"].includes(t)) return "compra";
   if (/^REPOSICI[OÓ]N$/.test(t)) return "reposicion";
   return null;
 }
@@ -283,4 +283,53 @@ export function fichasDe(texto: string): number[] {
         );
       return [Number(l)];
     });
+}
+
+/**
+ * Números que no se migraron pero que un libro del estante puede tener (`numero_apartado`):
+ * tipo, número y motivo. `conflictos` son las filas del CSV: tipo, folio, utm, isbn, título, detalle.
+ */
+export function apartadosDe(
+  conflictos: string[][],
+  migradas: { has(folio: number): boolean },
+  /** El folio más alto de los libros: uno mayor es un error de captura y haría saltar la numeración. */
+  ultima: number,
+): ["ficha" | "utm", number, string][] {
+  const titulos = new Map(
+    conflictos.filter((c) => c[4]).map((c) => [c[1], c[4]]),
+  );
+  const motivos = new Map<string, string[]>();
+  for (const [conflicto, folio, utm] of conflictos) {
+    // El ejemplar de una ficha excluida no trae el título: está en la fila de la ficha.
+    const titulo = titulos.get(folio);
+    const deEjemplar = [
+      "utm_repetido",
+      "ejemplar_excluido",
+      "ejemplar_sin_ficha",
+    ].includes(conflicto);
+    const motivoFicha = deEjemplar
+      ? "tenía ejemplares, pero no título"
+      : {
+          titulo_omitido: "no tenía título",
+          ficha_excluida: `«${titulo}», excluida de la migración`,
+          ficha_duplicada: `«${titulo}», duplicada`,
+        }[conflicto];
+    if (!motivoFicha) continue;
+
+    const n = Number(folio);
+    const ficha = `ficha ${n}`;
+    if (n > 0 && n <= ultima && !migradas.has(n) && !motivos.has(ficha))
+      motivos.set(ficha, [motivoFicha]);
+    if (deEjemplar && /^\d{1,9}$/.test(utm)) {
+      const de = folio ? `ficha ${folio}` : "sin ficha";
+      const libro = titulo ? `«${titulo}» (${de})` : de;
+      const previos = motivos.get(`utm ${Number(utm)}`) ?? [];
+      if (!previos.includes(libro))
+        motivos.set(`utm ${Number(utm)}`, [...previos, libro]);
+    }
+  }
+  return [...motivos].map(([clave, lista]) => {
+    const [tipo, numero] = clave.split(" ");
+    return [tipo as "ficha" | "utm", Number(numero), lista.join("; ")];
+  });
 }
