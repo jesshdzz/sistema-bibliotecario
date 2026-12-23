@@ -30,7 +30,7 @@ export default async function Catalogo({
 }: PageProps<"/catalogo">) {
   // `false`: el catálogo público nunca acepta los criterios del personal.
   const b = leerBusqueda(await searchParams, false);
-  const [{ filas, total, aproximada }, opciones] = await Promise.all([
+  const [{ filas, total, aproximada, patron }, opciones] = await Promise.all([
     buscarTitulos(b, POR_PAGINA),
     opcionesFiltro(),
   ]);
@@ -83,6 +83,7 @@ export default async function Catalogo({
             que buscaste.
           </Alerta>
         )}
+        <h2 className="sr-only">Resultados</h2>
         <p className="mb-4 text-base-content/70">
           <Mono>
             {total.toLocaleString("es-MX")}{" "}
@@ -94,7 +95,7 @@ export default async function Catalogo({
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">
             {filas.map((t) => (
-              <TarjetaTitulo key={t.id} titulo={t} />
+              <TarjetaTitulo key={t.id} titulo={t} patron={patron} />
             ))}
           </div>
         )}

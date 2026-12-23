@@ -10,10 +10,8 @@ import { exigir } from "@/lib/sesion";
 export type EstadoAccion =
   | {
       errores?: Record<string, string>;
-      avisos?: { texto: string; href?: string }[];
+      avisos?: catalogo.Aviso[];
       mensaje?: string;
-      /** Valor con el que se confirman los avisos; «1» si falta. */
-      confirmar?: string;
     }
   | undefined;
 
@@ -23,7 +21,6 @@ const esUuid = (v: unknown): v is string => z.uuid().safeParse(v).success;
 function ficha(f: FormData) {
   return {
     ...Object.fromEntries(f),
-    esTesis: f.has("esTesis"),
     isbns: f.getAll("isbn").map((isbn, i) => ({
       isbn,
       nota: f.getAll("isbnNota")[i],
@@ -42,7 +39,7 @@ function ejemplares(f: FormData) {
 }
 
 const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "");
-const confirmado = (f: FormData) => f.get("confirmar") === "1";
+const confirmados = (f: FormData) => f.getAll("confirmar").map(String);
 
 function revalidarTitulo(tituloId: string) {
   revalidatePath(`/admin/catalogo/${tituloId}`);
@@ -57,7 +54,7 @@ export async function crearTitulo(
   const r = await catalogo.crearTitulo({
     ficha: ficha(f),
     ejemplares: ejemplares(f),
-    confirmar: confirmado(f),
+    confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
   if (!("id" in r)) return r;
@@ -77,7 +74,7 @@ export async function actualizarTitulo(
     id,
     ficha: ficha(f),
     version: texto(f, "version"),
-    confirmar: texto(f, "confirmar"),
+    confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
   if (!("id" in r)) return r;
@@ -111,7 +108,7 @@ export async function agregarEjemplar(
   const r = await catalogo.agregarEjemplar({
     tituloId,
     ejemplar: ejemplares(f)[0] ?? {},
-    confirmar: confirmado(f),
+    confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
   if (!("id" in r)) return r;
@@ -136,7 +133,7 @@ export async function actualizarEjemplar(
     id,
     ejemplar: ejemplares(f)[0] ?? {},
     estado: estado.data,
-    confirmar: confirmado(f),
+    confirmar: confirmados(f),
     usuarioId: usuario.id,
   });
   if (!("id" in r)) return r;
