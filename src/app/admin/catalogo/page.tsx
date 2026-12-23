@@ -1,18 +1,12 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import { AvisoGuardado } from "@/components/aviso-guardado";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
-import {
-  BusquedaAvanzada,
-  FiltroCategoria,
-  FiltroOrden,
-} from "@/components/filtros-catalogo";
+import { BarraResultados, Buscador } from "@/components/filtros-catalogo";
 import { Identificadores } from "@/components/identificadores";
 import { Coincidencias, Resaltado } from "@/components/resaltado";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { Campo, Entrada, Opcion } from "@/components/ui/campo";
 import { Encabezado } from "@/components/ui/pagina";
 import { Paginacion } from "@/components/ui/paginacion";
 import { Tabla } from "@/components/ui/tabla";
@@ -20,7 +14,6 @@ import { Vacio } from "@/components/ui/tarjeta";
 import { uno } from "@/lib/biblioteca";
 import {
   buscarTitulos,
-  hayFiltros,
   leerBusqueda,
   opcionesFiltro,
   rutaBusqueda,
@@ -66,49 +59,19 @@ export default async function Libros({
         </AvisoGuardado>
       )}
 
-      {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
-      <Form
-        key={JSON.stringify(b)}
-        action="/admin/catalogo"
-        className="tarjeta space-y-2 p-4"
-      >
-        <div className="grid items-end gap-x-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="sm:col-span-2">
-            <Campo etiqueta="Buscar en el acervo">
-              <Entrada
-                type="search"
-                name="q"
-                defaultValue={b.q}
-                placeholder="Título, autor, tema, ISBN, signatura, ficha o UTM"
-              />
-            </Campo>
-          </div>
-          <FiltroCategoria b={b} opciones={opciones} />
-          <FiltroOrden b={b} />
-        </div>
-        <BusquedaAvanzada
-          b={b}
-          opciones={opciones}
-          className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-4"
-        />
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <div className="mr-auto">
-            <Opcion
-              tipo="checkbox"
-              etiqueta="Solo disponibles"
-              name="disponibles"
-              value="1"
-              defaultChecked={!!b.disponibles}
-            />
-          </div>
-          {hayFiltros(b) && (
-            <Boton href="/admin/catalogo" variante="texto">
-              Limpiar
-            </Boton>
-          )}
-          <Boton type="submit">Buscar</Boton>
-        </div>
-      </Form>
+      <Buscador
+        base="/admin/catalogo"
+        b={b}
+        opciones={opciones}
+        placeholder="Título, autor, tema, ISBN, signatura, ficha o UTM"
+      />
+
+      <BarraResultados
+        base="/admin/catalogo"
+        b={b}
+        opciones={opciones}
+        total={total}
+      />
 
       {aproximada && total > 0 && (
         <Alerta tono="info">
@@ -118,11 +81,11 @@ export default async function Libros({
       )}
 
       <div>
-        <p className="mb-3 text-sm text-base-content/70">
-          {total.toLocaleString("es-MX")} {total === 1 ? "título" : "títulos"}
-        </p>
         {filas.length === 0 ? (
-          <Vacio>No se encontraron títulos con esos criterios.</Vacio>
+          <Vacio>
+            Ningún título coincide. Prueba con menos palabras o quita algún
+            filtro.
+          </Vacio>
         ) : (
           <Tabla
             columnas={[
