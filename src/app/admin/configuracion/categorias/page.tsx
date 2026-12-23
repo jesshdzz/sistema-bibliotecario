@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Boton } from "@/components/ui/boton";
 import { Opcion } from "@/components/ui/campo";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
@@ -43,11 +42,7 @@ export default async function Categorias() {
       <Encabezado
         titulo="Categorías"
         descripcion="Grupos del acervo. Sin «A domicilio», sus libros solo se usan en la biblioteca."
-        accion={
-          <Boton href="/admin/configuracion" variante="texto">
-            Volver
-          </Boton>
-        }
+        volver="/admin/configuracion"
       />
       <Seccion titulo="Agregar">
         <Tarjeta>

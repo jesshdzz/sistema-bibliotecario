@@ -16,8 +16,9 @@ import {
 import { type AnyPgColumn, union } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { leerPagina, uno } from "./biblioteca";
+import { DATOS_ANEXOS, type DatoAnexo, leerPagina, uno } from "./biblioteca";
 import { lccParsea, ordenLcc } from "./lcc";
+import { crearPatron, otrasCoincidencias, plegar } from "./resaltado";
 
 // ---------- Criterios en la URL (sin BD) ----------
 
@@ -40,7 +41,6 @@ const PUBLICOS = [
   "pais",
   "desde",
   "hasta",
-  "tesis",
   "disponibles",
   "orden",
 ] as const;
@@ -130,6 +130,10 @@ export function ordenEfectivo(b: Busqueda): Orden {
 export const palabras = (texto: string) =>
   [...new Set(texto.match(/[\p{L}\p{N}+#]+/gu))].slice(0, 12);
 
+const sinGuiones = (t: string) => t.replace(/[-\s]/g, "").toUpperCase();
+/** En la caja general, con menos de 4 cifras casi cualquier número saldría en cientos de ISBN. */
+export const pareceIsbn = (t: string) => /^\d{3,}[\dX]$/.test(sinGuiones(t));
+
 // ---------- Consulta (BD) ----------
 
 const {
@@ -165,15 +169,17 @@ const EDITORIAL = juntos(
   titulo.lugarPublicacion,
   titulo.pieImprenta,
 );
-const ANIO = sql`substring(${titulo.fechaPublicacion} from '[0-9]{4}')::int`;
+export const ANIO = sql`substring(${titulo.fechaPublicacion} from '[0-9]{4}')::int`;
 const CAPTURA = sql`(${titulo.creadoEn} at time zone 'America/Mexico_City')::date`;
 
 // Umbral de pg_trgm para la búsqueda aproximada, medido con el acervo real:
 // con 0.4 aparecen todos los títulos de «garsia marques» y «algortimos»; con 0.5 se pierden.
 const PARECIDO = "0.4";
 
-const esUuid = (v: string) => z.uuid().safeParse(v).success;
-const esFecha = (v?: string): v is string => z.iso.date().safeParse(v).success;
+export const esUuid = (v: string) => z.uuid().safeParse(v).success;
+// PostgreSQL no tiene año 0.
+export const esFecha = (v?: string): v is string =>
+  z.iso.date().safeParse(v).success && !v?.startsWith("0000");
 const esAnio = (v?: string): v is string => /^\d{4}$/.test(v ?? "");
 const prefijo = (t: string) => `${t.replace(/[\\%_]/g, "\\$&")}%`;
 
@@ -187,9 +193,10 @@ function coincide(texto: string, campo: SQL, aproximada: boolean): SQL {
   if (!condiciones.length) return sql`false`;
   const todas = sql`(${sql.join(condiciones, sql` and `)})`;
   // El texto completo ignora los signos: «C++» traería todo lo que diga «C».
-  return aproximada || /[+#]/.test(texto)
-    ? todas
-    : sql`(to_tsvector('spanish', ${campo}) @@ plainto_tsquery('spanish', normalizar(${texto})) or ${todas})`;
+  if (aproximada || /[+#]/.test(texto)) return todas;
+  const raices = sql`plainto_tsquery('spanish', normalizar(${texto}))`;
+  // numnode: con puras palabras vacías («de la») no hay raíces que buscar; así PostgreSQL se ahorra calcular to_tsvector en cada título.
+  return sql`(${todas} or (numnode(${raices}) > 0 and to_tsvector('spanish', ${campo}) @@ ${raices}))`;
 }
 
 /** Títulos con todas las palabras en cualquiera de sus campos de búsqueda; usa los índices de titulo_busqueda. */
@@ -203,11 +210,14 @@ const enTexto = (t: string, aproximada: boolean) =>
 const candidatos = (t: string, aproximada: boolean) =>
   sql`${titulo.id} = any(array${enTexto(t, aproximada)})`;
 
-const porIsbn = (t: string) =>
-  db
+/** Completo o solo una parte: «96838» encuentra 9683809324. */
+const porIsbn = (t: string) => {
+  const isbn = sinGuiones(t);
+  return db
     .select({ id: tituloIsbn.tituloId })
     .from(tituloIsbn)
-    .where(eq(tituloIsbn.isbn, t.replace(/[-\s]/g, "").toUpperCase()));
+    .where(isbn ? like(tituloIsbn.isbn, `%${prefijo(isbn)}`) : sql`false`);
+};
 
 const porUtm = (t: string) =>
   db
@@ -216,7 +226,7 @@ const porUtm = (t: string) =>
     .where(and(eq(ejemplar.numeroUtm, t), ne(ejemplar.estado, "baja")));
 
 // Como se escribió («PQ22» encuentra PQ2226) o por la clave de orden («pq2226 c65» encuentra PQ2226 .C65).
-const porLcc = (t: string) =>
+export const porLcc = (t: string) =>
   or(
     ilike(titulo.clasificacionLcc, prefijo(t)),
     like(titulo.clasificacionLccOrden, prefijo(ordenLcc(t).trimEnd())),
@@ -250,7 +260,7 @@ function general(q: string, b: Busqueda, aproximada: boolean) {
     titulo.id,
     union(
       enTexto(q, aproximada),
-      porIsbn(q),
+      titulos(pareceIsbn(q) ? inArray(titulo.id, porIsbn(q)) : sql`false`),
       porUtm(q),
       titulos(lccParsea(q) ? porLcc(q) : sql`false`),
       titulos(b.interno ? porFicha(q) : sql`false`),
@@ -287,7 +297,6 @@ function condiciones(b: Busqueda, aproximada: boolean) {
       b.pais && eq(titulo.paisPublicacion, b.pais),
       esAnio(b.desde) && sql`${ANIO} >= ${Number(b.desde)}`,
       esAnio(b.hasta) && sql`${ANIO} <= ${Number(b.hasta)}`,
-      b.tesis && eq(titulo.esTesis, true),
       b.disponibles &&
         exists(
           db
@@ -318,7 +327,8 @@ function ordenar(b: Busqueda, aproximada: boolean): SQL[] {
     relevancia: [
       ...(b.q
         ? [
-            sql`case when ${coincide(b.q, DOCUMENTO, aproximada)} then 0 else 1 end`,
+            // El UTM o la ficha exactos, antes que los ISBN que solo contienen ese número.
+            sql`case when ${coincide(b.q, DOCUMENTO, aproximada)} then 0 when ${or(inArray(titulo.id, porUtm(b.q)), b.interno ? porFicha(b.q) : undefined)} then 1 else 2 end`,
           ]
         : []),
       sql`word_similarity(normalizar(${textoBuscado(b)}), ${DOCUMENTO}) desc`,
@@ -350,11 +360,52 @@ function ordenar(b: Busqueda, aproximada: boolean): SQL[] {
   return [...orden[ordenEfectivo(b)], desc(titulo.numeroFicha)];
 }
 
+type Lector = Pick<typeof db, "select" | "execute">;
+
+/** Lo que se resalta en `textos`: las raíces y los parecidos los decide PostgreSQL, igual que al buscar. */
+async function patronDe(
+  lector: Lector,
+  b: Busqueda,
+  textos: (string | null)[],
+  aproximada: boolean,
+) {
+  const buscadas = palabras(textoBuscado(b));
+  let deTexto = { inicio: [] as string[], enteras: [] as string[] };
+  if (buscadas.length) {
+    const vocabulario = new Set(
+      plegar(textos.join(" ")).match(/[\p{L}\p{N}]+/gu),
+    );
+    // Sin raíces (numnode 0) es una palabra vacía: «de» se marca sola, no al inicio de «desarrollo».
+    const { rows } = await lector.execute<typeof deTexto>(sql`
+      with buscada as (
+        select original, normalizar(original) as palabra, plainto_tsquery('spanish', normalizar(original)) as raiz
+        from unnest(${sql.param(buscadas)}::text[]) as original
+      )
+      select
+        array(select original from buscada where numnode(raiz) > 0) as inicio,
+        array(select v from unnest(${sql.param([...vocabulario])}::text[]) as v where exists (
+          select 1 from buscada where v = palabra
+            or (palabra !~ '[+#]' and to_tsvector('spanish', v) @@ raiz)
+            or (${aproximada} and length(palabra) > 3 and word_similarity(palabra, v) >= ${PARECIDO}::real)
+        )) as enteras`);
+    deTexto = rows[0];
+  }
+  const si = (v: string | undefined, cumple = true) => (v && cumple ? [v] : []);
+  const q = b.q ?? "";
+  return crearPatron({
+    dentro: [...si(b.isbn), ...si(q, pareceIsbn(q))],
+    codigos: [...si(b.lcc), ...si(q, lccParsea(q))],
+    inicio: deTexto.inicio,
+    enteras: [...deTexto.enteras, ...si(b.utm), ...si(b.ficha)],
+  });
+}
+
+const ANEXOS = Object.keys(DATOS_ANEXOS) as DatoAnexo[];
+
 export async function buscarTitulos(b: Busqueda, porPagina = 50) {
-  type Lector = Pick<typeof db, "select">;
   async function consultar(lector: Lector, aproximada: boolean) {
     const donde = condiciones(b, aproximada);
-    const filas = await lector
+    const encontrados = await lector
       .select({
         id: titulo.id,
         numeroFicha: titulo.numeroFicha,
@@ -372,6 +423,29 @@ export async function buscarTitulos(b: Busqueda, porPagina = 50) {
         utms: sql<
           string[]
         >`array(select ${ejemplar.numeroUtm} from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${ejemplar.estado} <> 'baja' order by ${ejemplar.creadoEn}, length(${ejemplar.numeroUtm}), ${ejemplar.numeroUtm})`,
+        // Se buscan pero no se listan: solo se muestran si ahí está la coincidencia.
+        otros: {
+          mencion: titulo.mencionResponsabilidad,
+          coautor: titulo.coautor,
+          traductor: titulo.traductor,
+          editor: titulo.editor,
+          compilador: titulo.compilador,
+          coordinador: titulo.coordinador,
+          asesor: titulo.asesor,
+          ilustrador: titulo.ilustrador,
+          prologo: titulo.prologo,
+          prefacio: titulo.prefacio,
+          introduccion: titulo.introduccion,
+          lugar: titulo.lugarPublicacion,
+          pie: titulo.pieImprenta,
+          contenido: titulo.contenido,
+          isbns: sql<
+            string[]
+          >`array(select ${tituloIsbn.isbn} from ${tituloIsbn} where ${tituloIsbn.tituloId} = ${titulo.id} order by ${tituloIsbn.isbn})`,
+          materias: sql<
+            string[]
+          >`array(select ${tituloMateria.materia} from ${tituloMateria} where ${tituloMateria.tituloId} = ${titulo.id} order by ${tituloMateria.materia})`,
+        },
       })
       .from(titulo)
       .innerJoin(categoria, eq(titulo.categoriaId, categoria.id))
@@ -383,7 +457,41 @@ export async function buscarTitulos(b: Busqueda, porPagina = 50) {
       .select({ total: count() })
       .from(titulo)
       .where(donde);
-    return { filas, total, aproximada };
+    const textos = encontrados.map(({ otros: o, ...t }) => ({
+      visibles: [
+        t.titulo,
+        t.autorPrincipal,
+        t.clasificacionLcc,
+        ...(b.interno
+          ? [String(t.numeroFicha), ...t.utms]
+          : [t.editorial, t.fechaPublicacion]),
+      ],
+      otros: [
+        ...o.isbns.map((isbn): [string, string] => ["ISBN", isbn]),
+        ["Mención de responsabilidad", o.mencion],
+        ...ANEXOS.map((c): [string, string | null] => [DATOS_ANEXOS[c], o[c]]),
+        ["Editorial", t.editorial],
+        ["Lugar de publicación", o.lugar],
+        ["Pie de imprenta", o.pie],
+        ...o.materias.map((m): [string, string] => ["Tema", m]),
+        ["Contenido", o.contenido],
+      ] as [string, string | null][],
+    }));
+    const patron = await patronDe(
+      lector,
+      b,
+      textos.flatMap((t) => [...t.visibles, ...t.otros.map(([, v]) => v)]),
+      aproximada,
+    );
+    const filas = encontrados.map(({ otros: _, ...t }, i) => ({
+      ...t,
+      coincidencias: otrasCoincidencias(
+        textos[i].visibles,
+        textos[i].otros,
+        patron,
+      ),
+    }));
+    return { filas, total, aproximada, patron };
   }
 
   const exacta = await consultar(db, false);

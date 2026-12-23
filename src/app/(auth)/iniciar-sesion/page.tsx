@@ -29,7 +29,7 @@ export default async function IniciarSesion({
             name="email"
             required
             autoComplete="email"
-            placeholder="nombre@utm.mx"
+            placeholder="correo@email.com"
           />
         </Campo>
         <Campo etiqueta="Contraseña">

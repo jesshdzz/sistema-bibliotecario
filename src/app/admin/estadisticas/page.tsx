@@ -1,33 +1,83 @@
 import type { Metadata } from "next";
-import { InsigniaEstado } from "@/components/ui/insignia-estado";
+import Form from "next/form";
+import { FiltroCategoria } from "@/components/filtros-catalogo";
+import { Boton } from "@/components/ui/boton";
+import { Campo, Entrada, Grupo, Opcion, Selector } from "@/components/ui/campo";
+import {
+  etiquetaEstado,
+  InsigniaEstado,
+} from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
-import { Vacio } from "@/components/ui/tarjeta";
+import { Cifra, Vacio } from "@/components/ui/tarjeta";
 import { estadoEjemplar, modalidadPrestamo } from "@/db/schema";
 import { MODALIDADES, type Modalidad } from "@/lib/biblioteca";
-import { contarAcervo } from "@/lib/catalogo";
+import { opcionesFiltro } from "@/lib/busqueda";
+import {
+  estadisticasAcervo,
+  leerFiltros,
+  VISTAS,
+  type Vista,
+} from "@/lib/estadisticas";
+import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Estadísticas" };
 
 const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
+const numero = (n: number) => n.toLocaleString("es-MX");
+
+// Clases principales de la clasificación de la Biblioteca del Congreso (LCC).
+const CLASES: Record<string, string> = {
+  A: "Obras generales",
+  B: "Filosofía, psicología y religión",
+  C: "Ciencias auxiliares de la historia",
+  D: "Historia universal",
+  E: "Historia de América",
+  F: "Historia local de América",
+  G: "Geografía, antropología y recreación",
+  H: "Ciencias sociales",
+  J: "Ciencias políticas",
+  K: "Derecho",
+  L: "Educación",
+  M: "Música",
+  N: "Bellas artes",
+  P: "Lengua y literatura",
+  Q: "Ciencia",
+  R: "Medicina",
+  S: "Agricultura",
+  T: "Tecnología",
+  U: "Ciencia militar",
+  V: "Ciencia naval",
+  Z: "Bibliografía y bibliotecología",
+};
+
+const MESES = "ene feb mar abr may jun jul ago sep oct nov dic".split(" ");
 
 function Grafica({
   titulo,
   nota,
+  ancha = false,
   children,
 }: {
   titulo: string;
   nota: string;
+  ancha?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="tarjeta p-5">
+    <section
+      className={`tarjeta min-w-0 p-5 ${ancha ? "lg:col-span-2" : ""}`.trim()}
+    >
       <h3 className="text-lg font-semibold">{titulo}</h3>
       <p className="mb-5 text-sm text-base-content/70">{nota}</p>
       {children}
     </section>
   );
 }
+
+const SinDatos = () => (
+  <p className="text-base-content/70">No hay datos con estos filtros.</p>
+);
 
 // El valor siempre va escrito: la barra sólo lo acompaña, así la lista se lee
 // igual sin color y con lector de pantalla.
@@ -52,7 +102,7 @@ function Barra({
               {nota}
             </span>
           )}
-          {valor.toLocaleString("es-MX")}
+          {numero(valor)}
         </span>
       </div>
       <div
@@ -64,9 +114,88 @@ function Barra({
   );
 }
 
-export default async function Estadisticas() {
-  await exigir("informes");
-  const acervo = await contarAcervo();
+type Fila = { clave: React.Key; etiqueta: React.ReactNode; total: number };
+
+function Barras({
+  filas,
+  dosColumnas = false,
+}: {
+  filas: Fila[];
+  dosColumnas?: boolean;
+}) {
+  if (!filas.length) return <SinDatos />;
+  const max = Math.max(1, ...filas.map((f) => f.total));
+  return (
+    <ul
+      className={
+        dosColumnas ? "grid gap-x-10 gap-y-4 sm:grid-cols-2" : "space-y-4"
+      }
+    >
+      {filas.map(({ clave, etiqueta, total }) => (
+        <Barra key={clave} etiqueta={etiqueta} valor={total} max={max} />
+      ))}
+    </ul>
+  );
+}
+
+function Columnas({ filas }: { filas: Fila[] }) {
+  if (!filas.length) return <SinDatos />;
+  const max = Math.max(1, ...filas.map((f) => f.total));
+  return (
+    // row-reverse: si no caben todas, el desplazamiento empieza en las más recientes.
+    <div className="flex flex-row-reverse overflow-x-auto">
+      {/* Orden invertido: se lee «sep, 163» pero el valor se ve sobre la columna. */}
+      <ol className="flex min-w-full flex-none">
+        {filas.map(({ clave, etiqueta, total }) => (
+          <li
+            key={clave}
+            className="flex min-w-8 flex-1 flex-col-reverse items-center"
+          >
+            <span className="w-full border-t border-base-300 pt-1.5 text-center text-xs text-base-content/70">
+              {etiqueta}
+            </span>
+            <div
+              aria-hidden="true"
+              className="w-5 rounded-t bg-primary"
+              style={{ height: (total / max) * 200 }}
+            />
+            <span className="mb-1 text-xs font-medium tabular-nums">
+              {numero(total)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// Más columnas ya no se leen: por mes, son los últimos tres años.
+const MAX_COLUMNAS = 36;
+
+export default async function Estadisticas({
+  searchParams,
+}: PageProps<"/admin/estadisticas">) {
+  const usuario = await exigir("informes");
+  const personal = puede(usuario.rol, "personal");
+  const f = leerFiltros(await searchParams, personal);
+  const inicial = leerFiltros({}, personal);
+  const [acervo, opciones] = await Promise.all([
+    estadisticasAcervo(f),
+    opcionesFiltro(),
+  ]);
+  const unidad = f.contar === "ejemplares" ? "Ejemplares" : "Títulos";
+  const altas = acervo.altas.slice(-MAX_COLUMNAS);
+  // Al filtrar por un estado, los demás en cero dirían algo falso.
+  const estados = f.estado
+    ? acervo.estado
+    : estadoEjemplar.enumValues
+        .map((clave) => ({
+          clave,
+          total: acervo.estado.find((e) => e.clave === clave)?.total ?? 0,
+        }))
+        .sort((a, b) => b.total - a.total);
+  const ve = (vista: Vista) => f.ver.includes(vista);
+
   // shortcut: sin préstamos hasta circulación (RF-18)
   const prestamosPorMes: { mes: string; total: number }[] = [];
   const prestamosPorModalidad: Record<Modalidad, number> = {
@@ -78,18 +207,6 @@ export default async function Estadisticas() {
     [];
   const devolucionesATiempo = 0;
   const total = prestamosPorMes.reduce((suma, m) => suma + m.total, 0);
-  const maxMes = Math.max(...prestamosPorMes.map((m) => m.total));
-
-  const ejemplares = acervo.porEstado.reduce((suma, e) => suma + e.total, 0);
-  const porEstado = estadoEjemplar.enumValues
-    .map(
-      (estado) =>
-        [
-          estado,
-          acervo.porEstado.find((e) => e.estado === estado)?.total ?? 0,
-        ] as const,
-    )
-    .sort((a, b) => b[1] - a[1]);
 
   return (
     <>
@@ -106,42 +223,25 @@ export default async function Estadisticas() {
               titulo="Préstamos por mes"
               nota={`${total} en el periodo.`}
             >
-              {/* Orden invertido: se lee «sep, 163» pero el valor se ve sobre la columna. */}
-              <ol className="flex">
-                {prestamosPorMes.map(({ mes, total }) => (
-                  <li
-                    key={mes}
-                    className="flex flex-1 flex-col-reverse items-center"
-                  >
-                    <span className="w-full border-t border-base-300 pt-1.5 text-center text-sm text-base-content/70">
-                      {mes}
-                    </span>
-                    <div
-                      aria-hidden="true"
-                      className="w-6 rounded-t bg-primary"
-                      style={{ height: (total / maxMes) * 200 }}
-                    />
-                    <span className="mb-1 text-sm font-medium tabular-nums">
-                      {total}
-                    </span>
-                  </li>
-                ))}
-              </ol>
+              <Columnas
+                filas={prestamosPorMes.map(({ mes, total }) => ({
+                  clave: mes,
+                  etiqueta: mes,
+                  total,
+                }))}
+              />
             </Grafica>
             <Grafica
               titulo="Títulos más prestados"
               nota="Número de préstamos por título."
             >
-              <ol className="space-y-4">
-                {masPrestados.map(({ tituloId, titulo, total }) => (
-                  <Barra
-                    key={tituloId}
-                    etiqueta={titulo}
-                    valor={total}
-                    max={masPrestados[0].total}
-                  />
-                ))}
-              </ol>
+              <Barras
+                filas={masPrestados.map(({ tituloId, titulo, total }) => ({
+                  clave: tituloId,
+                  etiqueta: titulo,
+                  total,
+                }))}
+              />
             </Grafica>
             <Grafica
               titulo="Préstamos por modalidad"
@@ -183,26 +283,213 @@ export default async function Estadisticas() {
           </div>
         )}
       </Seccion>
-      <Seccion titulo="Estado del acervo">
-        {ejemplares === 0 ? (
-          <Vacio>Aún no hay ejemplares registrados.</Vacio>
-        ) : (
-          <Grafica
-            titulo="Ejemplares por estado"
-            nota={`${ejemplares.toLocaleString("es-MX")} ejemplares de ${acervo.titulos.toLocaleString("es-MX")} títulos.`}
-          >
-            <ul className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
-              {porEstado.map(([estado, cantidad]) => (
-                <Barra
-                  key={estado}
-                  etiqueta={<InsigniaEstado estado={estado} />}
-                  valor={cantidad}
-                  max={porEstado[0][1]}
+      <Seccion titulo="Acervo">
+        {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
+        <Form
+          key={JSON.stringify(f)}
+          action="/admin/estadisticas"
+          className="tarjeta space-y-2 p-4"
+        >
+          <div className="grid items-start gap-x-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Campo etiqueta="Contar">
+              <Selector name="contar" defaultValue={f.contar}>
+                <option value="titulos">Títulos</option>
+                <option value="ejemplares">Ejemplares</option>
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Agrupar altas por">
+              <Selector name="agrupar" defaultValue={f.agrupar}>
+                <option value="anio">Año</option>
+                <option value="mes">Mes</option>
+              </Selector>
+            </Campo>
+            <Campo etiqueta="Capturado desde">
+              <Entrada
+                type="date"
+                name="capturaDesde"
+                defaultValue={f.capturaDesde}
+              />
+            </Campo>
+            <Campo etiqueta="Capturado hasta">
+              <Entrada
+                type="date"
+                name="capturaHasta"
+                defaultValue={f.capturaHasta}
+              />
+            </Campo>
+            <FiltroCategoria b={f} opciones={opciones} />
+            <Campo etiqueta="Clasificación">
+              <Entrada
+                name="lcc"
+                mono
+                placeholder="QA76.73"
+                defaultValue={f.lcc}
+              />
+            </Campo>
+            <Campo etiqueta="Estado del ejemplar">
+              <Selector name="estado" defaultValue={f.estado ?? ""}>
+                <option value="">Todos</option>
+                {estadoEjemplar.enumValues.map((estado) => (
+                  <option key={estado} value={estado}>
+                    {etiquetaEstado(estado)}
+                  </option>
+                ))}
+              </Selector>
+            </Campo>
+          </div>
+          <Grupo etiqueta="Mostrar">
+            <div className="flex flex-wrap gap-x-5">
+              {inicial.ver.map((vista) => (
+                <Opcion
+                  key={vista}
+                  tipo="checkbox"
+                  etiqueta={VISTAS[vista]}
+                  name="ver"
+                  value={vista}
+                  defaultChecked={ve(vista)}
                 />
               ))}
-            </ul>
-          </Grafica>
-        )}
+            </div>
+          </Grupo>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {JSON.stringify(f) !== JSON.stringify(inicial) && (
+              <Boton href="/admin/estadisticas" variante="texto">
+                Limpiar
+              </Boton>
+            )}
+            <Boton type="submit">Aplicar</Boton>
+          </div>
+        </Form>
+
+        <ul className="my-4 grid gap-4 sm:grid-cols-3">
+          {(
+            [
+              ["Títulos", acervo.titulos],
+              ["Ejemplares", acervo.ejemplares],
+              ["Títulos sin ejemplares vigentes", acervo.sinEjemplares],
+            ] as const
+          ).map(([etiqueta, valor]) => (
+            <li key={etiqueta}>
+              <Cifra etiqueta={etiqueta} valor={numero(valor)} />
+            </li>
+          ))}
+        </ul>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {ve("altas") && (
+            <Grafica
+              ancha
+              titulo={`Altas por ${f.agrupar === "mes" ? "mes" : "año"}`}
+              nota={`${unidad} por fecha de captura.${
+                acervo.altas.length > altas.length
+                  ? ` Se muestran los ${MAX_COLUMNAS} ${f.agrupar === "mes" ? "meses" : "años"} más recientes; elige fechas para ver otros.`
+                  : ""
+              }`}
+            >
+              <Columnas
+                filas={altas.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta:
+                    f.agrupar === "mes"
+                      ? `${MESES[clave % 12]} ${Math.floor(clave / 12)}`
+                      : clave,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("categoria") && (
+            <Grafica titulo="Por categoría" nota={`${unidad} por categoría.`}>
+              <Barras
+                filas={acervo.categoria.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta: opciones.categorias.find((c) => c.id === clave)
+                    ?.nombre,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("temas") && (
+            <Grafica
+              titulo="Temas más frecuentes"
+              nota={`${unidad} por encabezamiento de materia; los diez primeros.`}
+            >
+              <Barras
+                filas={acervo.temas.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta: clave,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("clase") && (
+            <Grafica
+              ancha
+              titulo="Por clasificación"
+              nota={`${unidad} por clase principal de LCC.`}
+            >
+              <Barras
+                dosColumnas
+                filas={acervo.clase.map(({ clave, total }) => ({
+                  clave: clave ?? "",
+                  etiqueta: clave
+                    ? `${clave} · ${CLASES[clave]}`
+                    : "Sin clase reconocible",
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("decada") && (
+            <Grafica
+              ancha
+              titulo="Por década de publicación"
+              nota={`${unidad} por año de publicación.${
+                acervo.sinDecada > 0
+                  ? ` Sin año: ${numero(acervo.sinDecada)}.`
+                  : ""
+              }`}
+            >
+              <Columnas
+                filas={acervo.decada.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta: clave * 10,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("estado") && (
+            <Grafica
+              titulo="Ejemplares por estado"
+              nota="Incluye los ejemplares dados de baja."
+            >
+              <Barras
+                filas={estados.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta: <InsigniaEstado estado={clave} />,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+          {ve("bajas") && (
+            <Grafica
+              titulo="Motivos de baja"
+              nota="Ejemplares dados de baja; las fechas del filtro se comparan con la fecha de baja. Los diez primeros."
+            >
+              <Barras
+                filas={acervo.bajas.map(({ clave, total }) => ({
+                  clave,
+                  etiqueta: clave,
+                  total,
+                }))}
+              />
+            </Grafica>
+          )}
+        </div>
       </Seccion>
     </>
   );

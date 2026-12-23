@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   cita,
   diasRetraso,
+  erroresVigentes,
   fecha,
   fechaHora,
   filasEjemplares,
@@ -95,4 +96,20 @@ test("rutaPropia solo acepta rutas del propio sitio", () => {
   ])
     expect(rutaPropia(ajena)).toBe("/");
   expect(rutaPropia("//otro.mx", "/admin/catalogo")).toBe("/admin/catalogo");
+});
+
+test("corregir un campo quita su error y el de su grupo, no los demás", () => {
+  const errores = {
+    isbns: "x",
+    "isbns.1.isbn": "x",
+    "isbns.10.isbn": "x",
+    titulo: "x",
+    form: "x",
+  };
+  const quedan = (...corregidos: string[]) =>
+    Object.keys(erroresVigentes(errores, corregidos));
+  expect(quedan()).toEqual(Object.keys(errores));
+  expect(quedan("isbns.1.isbn")).toEqual(["isbns.10.isbn", "titulo", "form"]);
+  expect(quedan("isbns")).toEqual(["titulo", "form"]);
+  expect(quedan("titulo", "")).not.toContain("titulo");
 });

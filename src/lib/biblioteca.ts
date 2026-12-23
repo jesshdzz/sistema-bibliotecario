@@ -23,6 +23,9 @@ export const TIPOS_AUTOR = {
   congreso: "Congreso",
 };
 
+/** Categoría que hace tesis a un título (Q05); la configuración no permite renombrarla. */
+export const CATEGORIA_TESIS = "Tesis";
+
 /** Columnas de `titulo` con las demás personas que participaron en la obra, en el orden del formulario. */
 export const DATOS_ANEXOS = {
   coautor: "Coautor",
@@ -174,6 +177,23 @@ export const sancion = (m: Multa) =>
 
 /** Título de la pestaña cuando la página no existe. */
 export const NO_ENCONTRADA = "Página no encontrada";
+
+/**
+ * Errores de un formulario que aún no se corrigen. Cambiar `isbns.0.isbn` corrige también el error de su grupo, `isbns`;
+ * corregir el grupo quita los de sus campos.
+ */
+export const erroresVigentes = (
+  errores: Record<string, string>,
+  corregidos: string[],
+) =>
+  Object.fromEntries(
+    Object.entries(errores).filter(
+      ([k]) =>
+        !corregidos.some(
+          (c) => c === k || c.startsWith(`${k}.`) || k.startsWith(`${c}.`),
+        ),
+    ),
+  );
 
 /** Primer valor de un parámetro de búsqueda, que puede llegar repetido. */
 export const uno = (v?: string | string[]) =>

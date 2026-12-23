@@ -22,7 +22,11 @@ export function ValidarTipo({
 }) {
   const [tipo, setTipo] = useState<TipoUsuario>(usuario.tipoSolicitado);
   return (
-    <FormularioAccion accion={validarTipo}>
+    <FormularioAccion
+      accion={validarTipo}
+      // Lo declarado se puede validar tal cual.
+      exigirCambios={usuario.tipoSolicitado === usuario.tipoUsuario}
+    >
       <input type="hidden" name="id" value={usuario.id} />
       <Grupo etiqueta="Tipo">
         <div className="flex flex-wrap gap-x-6">
@@ -43,26 +47,35 @@ export function ValidarTipo({
       </Grupo>
       {tipo === "alumno" && (
         <div className="grid gap-x-4 sm:grid-cols-3">
-          <CampoAccion nombre="matricula" etiqueta="Matrícula">
+          <CampoAccion nombre="matricula" etiqueta="Matrícula" obligatorio>
             <Entrada
               mono
               name="matricula"
+              required
+              inputMode="numeric"
+              pattern="\s*[0-9]{10}\s*"
+              title="10 dígitos"
               defaultValue={usuario.matricula ?? ""}
             />
           </CampoAccion>
-          <CampoAccion nombre="carrera" etiqueta="Carrera">
-            <Selector name="carrera" defaultValue={usuario.carrera ?? ""}>
+          <CampoAccion nombre="carrera" etiqueta="Carrera" obligatorio>
+            <Selector
+              name="carrera"
+              required
+              defaultValue={usuario.carrera ?? ""}
+            >
               <option value="">—</option>
-              {Object.entries(carreras).map(([codigo, c]) => (
+              {[...carreras].map(([codigo, c]) => (
                 <option key={codigo} value={codigo}>
                   {c.etiqueta}
                 </option>
               ))}
             </Selector>
           </CampoAccion>
-          <CampoAccion nombre="semestre" etiqueta="Semestre">
+          <CampoAccion nombre="semestre" etiqueta="Semestre" obligatorio>
             <Entrada
               name="semestre"
+              required
               type="number"
               min={1}
               defaultValue={usuario.semestre ?? ""}
@@ -71,10 +84,15 @@ export function ValidarTipo({
         </div>
       )}
       {tipo === "trabajador" && (
-        <CampoAccion nombre="numeroTrabajador" etiqueta="Número de trabajador">
+        <CampoAccion
+          nombre="numeroTrabajador"
+          etiqueta="Número de trabajador"
+          obligatorio
+        >
           <Entrada
             mono
             name="numeroTrabajador"
+            required
             defaultValue={usuario.numeroTrabajador ?? ""}
             className="w-full sm:w-64"
           />

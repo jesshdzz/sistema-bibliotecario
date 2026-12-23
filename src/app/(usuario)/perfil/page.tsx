@@ -73,7 +73,7 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
                   {u.matricula}
                 </Dato>
                 <Dato etiqueta="Carrera">
-                  {carreras[u.carrera]?.etiqueta ?? u.carrera}
+                  {carreras.get(u.carrera)?.etiqueta ?? u.carrera}
                 </Dato>
                 <Dato etiqueta="Semestre">{u.semestre}</Dato>
               </>

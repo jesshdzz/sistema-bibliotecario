@@ -1,9 +1,10 @@
-import { Campo, Entrada, Opcion, Selector } from "@/components/ui/campo";
+import { Campo, Entrada, Selector } from "@/components/ui/campo";
 import {
   type Busqueda,
   ORDENES,
   ORDENES_INTERNOS,
   type opcionesFiltro,
+  ordenEfectivo,
 } from "@/lib/busqueda";
 
 type Opciones = Awaited<ReturnType<typeof opcionesFiltro>>;
@@ -29,8 +30,8 @@ export const FiltroCategoria = ({
   b,
   opciones,
 }: {
-  b: Busqueda;
-  opciones: Opciones;
+  b: Pick<Busqueda, "categoria">;
+  opciones: Pick<Opciones, "categorias">;
 }) => (
   <Campo etiqueta="Categoría">
     <Selector name="categoria" defaultValue={b.categoria ?? ""}>
@@ -39,19 +40,24 @@ export const FiltroCategoria = ({
   </Campo>
 );
 
-export const FiltroOrden = ({ b }: { b: Busqueda }) => (
-  <Campo etiqueta="Ordenar por">
-    <Selector name="orden" defaultValue={b.orden ?? "relevancia"}>
-      {Object.entries(
-        b.interno ? { ...ORDENES, ...ORDENES_INTERNOS } : ORDENES,
-      ).map(([valor, etiqueta]) => (
-        <option key={valor} value={valor}>
-          {etiqueta}
-        </option>
-      ))}
-    </Selector>
-  </Campo>
-);
+export function FiltroOrden({ b }: { b: Busqueda }) {
+  const ordenes = { ...ORDENES, ...(b.interno && ORDENES_INTERNOS) };
+  // Sin texto no hay relevancia: la opción dice qué orden la sustituye, y conserva su valor para cuando se escriba algo.
+  const automatico = ordenEfectivo({ ...b, orden: undefined });
+  if (automatico !== "relevancia")
+    ordenes.relevancia = `Automático (${automatico === "ficha" ? "ficha" : "título"})`;
+  return (
+    <Campo etiqueta="Ordenar por">
+      <Selector name="orden" defaultValue={b.orden ?? "relevancia"}>
+        {Object.entries(ordenes).map(([valor, etiqueta]) => (
+          <option key={valor} value={valor}>
+            {etiqueta}
+          </option>
+        ))}
+      </Selector>
+    </Campo>
+  );
+}
 
 const AVANZADOS = [
   "titulo",
@@ -70,7 +76,6 @@ const AVANZADOS = [
   "pais",
   "desde",
   "hasta",
-  "tesis",
   "ficha",
   "capturadoPor",
   "capturaDesde",
@@ -149,15 +154,6 @@ export function BusquedaAvanzada({
             {texto("capturaHasta", "Capturado hasta", { type: "date" })}
           </>
         )}
-        <div className="self-end pb-2">
-          <Opcion
-            tipo="checkbox"
-            etiqueta="Solo tesis"
-            name="tesis"
-            value="1"
-            defaultChecked={!!b.tesis}
-          />
-        </div>
       </div>
     </details>
   );

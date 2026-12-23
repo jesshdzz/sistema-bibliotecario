@@ -57,6 +57,7 @@ function Horario({ valor }: { valor: Parametros["biblioteca.horario"] }) {
             key={k}
             nombre={`biblioteca.horario.${k}`}
             etiqueta={k === "abre" ? "Abre" : "Cierra"}
+            obligatorio
           >
             <Entrada
               type="time"
@@ -121,7 +122,7 @@ function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
       </div>
     );
   return (
-    <CampoAccion nombre={clave} etiqueta={etiqueta}>
+    <CampoAccion nombre={clave} etiqueta={etiqueta} obligatorio>
       {Array.isArray(valor) ? (
         <AreaTexto
           name={clave}

@@ -329,6 +329,10 @@ async function transformar(
       "SELECT id, nombre FROM categoria",
     );
     const categoriaId = new Map(cats.map((c) => [c.nombre, c.id]));
+    const { rows: carreras } = await db.query<{ codigo: string }>(
+      "SELECT codigo FROM catalogo_valor WHERE catalogo = 'carrera'",
+    );
+    const codigosCarrera = new Set(carreras.map((c) => c.codigo));
 
     const { rows: fichas } = await db.query<Ficha>(SELECT_FICHAS);
     const reporte = {
@@ -366,6 +370,10 @@ async function transformar(
         continue;
       }
       if (!f.fecha) reporte.titulosSinFechaCaptura++;
+      if (m.carrera && !codigosCarrera.has(m.carrera))
+        throw new Error(
+          `La carrera ${m.carrera} no está en el catálogo: si cambió su código en la configuración, actualiza CARRERA_HEREDADA en texto.ts`,
+        );
       if (m.categoria === "Tesis" && !m.carrera) {
         reporte.tesisSinCarrera++;
         conflicto(

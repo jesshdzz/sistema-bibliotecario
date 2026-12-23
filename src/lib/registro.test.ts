@@ -5,10 +5,10 @@ const dominios = {
   alumno: ["gs.utm.mx"],
   trabajador: ["gs.utm.mx", "mixteco.utm.mx"],
 };
-const carreras = {
-  ICO: { etiqueta: "Ingeniería en Computación", semestreMax: 10 },
-  POS: { etiqueta: "Posgrado", semestreMax: 4 },
-};
+const carreras = new Map([
+  ["ICO", { etiqueta: "Ingeniería en Computación", semestreMax: 10 }],
+  ["POS", { etiqueta: "Posgrado", semestreMax: 4 }],
+]);
 const ctx = { dominios, carreras };
 const email = "a@gs.utm.mx";
 
@@ -36,6 +36,14 @@ test("alumno sin matrícula falla", () => {
   expect(datosRegistro({ ...alumno, matricula: "  " }, ctx)).toHaveProperty(
     "error",
   );
+});
+
+test("la matrícula lleva 10 dígitos, sin letras", () => {
+  for (const matricula of ["202100110A", "ABCDEFGHIJ", "2021 01101", "123"])
+    expect(datosRegistro({ ...alumno, matricula }, ctx)).toEqual({
+      error: "La matrícula debe tener 10 dígitos, sin letras ni espacios.",
+      campo: "matricula",
+    });
 });
 
 test("semestre 0 falla", () => {
@@ -124,10 +132,10 @@ test("sin dominios no exige correo institucional", () => {
 });
 
 test("el error dice en qué campo está", () => {
-  expect(datosRegistro({ ...alumno, matricula: "123" }, ctx)).toEqual({
-    error: "Matrícula inválida.",
-    campo: "matricula",
-  });
+  expect(datosRegistro({ ...alumno, matricula: "123" }, ctx)).toHaveProperty(
+    "campo",
+    "matricula",
+  );
   expect(
     datosRegistro({ ...alumno, email: "a@gmail.com" }, ctx),
   ).toHaveProperty("campo", "email");

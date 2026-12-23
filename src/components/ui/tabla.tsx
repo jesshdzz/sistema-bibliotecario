@@ -14,7 +14,7 @@ export function Tabla({
   return (
     <div className="tarjeta overflow-x-auto">
       <table className="table">
-        <thead className="bg-base-300">
+        <thead className="bg-base-300 text-base-content/70">
           <tr>
             {columnas.map((columna) => (
               <th key={columna}>{columna}</th>

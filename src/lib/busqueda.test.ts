@@ -5,8 +5,14 @@ vi.mock("@/db", async () => ({
   schema: await import("@/db/schema"),
 }));
 
-const { hayFiltros, leerBusqueda, ordenEfectivo, palabras, rutaBusqueda } =
-  await import("./busqueda");
+const {
+  hayFiltros,
+  leerBusqueda,
+  ordenEfectivo,
+  palabras,
+  pareceIsbn,
+  rutaBusqueda,
+} = await import("./busqueda");
 
 describe("leerBusqueda", () => {
   it("recorta, quita vacíos y toma el primer valor repetido", () => {
@@ -91,7 +97,7 @@ it("hayFiltros no cuenta el orden ni la página", () => {
   expect(
     hayFiltros(leerBusqueda({ orden: "titulo", pagina: "2" }, false)),
   ).toBe(false);
-  expect(hayFiltros(leerBusqueda({ tesis: "1" }, false))).toBe(true);
+  expect(hayFiltros(leerBusqueda({ disponibles: "1" }, false))).toBe(true);
 });
 
 it("palabras: sin signos, sin repetir y con tope", () => {
@@ -107,4 +113,11 @@ it("palabras: sin signos, sin repetir y con tope", () => {
   expect(
     palabras(Array.from({ length: 50 }, (_, i) => `p${i}`).join(" ")),
   ).toHaveLength(12);
+});
+
+it("pareceIsbn: un trozo de ISBN de al menos 4 cifras, con o sin guiones", () => {
+  for (const t of ["96838", "968-38", "968 380 932 4", "0-306-40615-x"])
+    expect(pareceIsbn(t)).toBe(true);
+  for (const t of ["", "123", "redes", "QA76", "96838%", "x"])
+    expect(pareceIsbn(t)).toBe(false);
 });

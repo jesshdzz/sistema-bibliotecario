@@ -22,10 +22,10 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 10 | Pie de imprenta | `pie_imprenta` | Bibliotecario | 260 verificado ($a lugar, $b editorial, $c fecha); ver Q17 |
 | 11 | Descripción física (páginas, volumen, dimensiones…) | `descripcion_fisica` (texto) | Bibliotecario | 300 verificado |
 | 12 | Colección o serie | `coleccion_serie` | Bibliotecario | 490 / 830 por verificar |
-| 13 | Checkbox "es tesis" | `es_tesis` (booleano) | Bibliotecario | Se relaciona con 502; al marcarla, la categoría pasa a Tesis (Q05); al desmarcarla, vuelve a la que tenía |
+| 13 | "Es tesis" | `es_tesis` (booleano) | **Automático**: verdadero si la categoría es Tesis (2026-12-22; antes era una casilla aparte, Q05) | Se relaciona con 502 |
 | 14 | Notas generales | `notas_generales` | Bibliotecario | 500 verificado |
 | 15 | Notas de contenido | `notas_contenido` | Bibliotecario | 505 / 520 por verificar |
-| 16 | Notas de tesis | `notas_tesis` (visible si `es_tesis`) | Bibliotecario | 502 verificado (nota de disertación) |
+| 16 | Notas de tesis | `notas_tesis` (visible si la categoría es Tesis) | Bibliotecario | 502 verificado (nota de disertación) |
 | 17 | Contenido (índice) | `contenido` (texto largo) | Bibliotecario | 505 por verificar |
 | 18 | ISBN | `titulo_isbn` (varios por título, cada uno con nota opcional: tomo, editorial, encuadernación; sin unicidad global porque se repite entre ediciones y colecciones; opcional; validar dígito verificador) | Bibliotecario o autocompletado | 020 verificado |
 | 19 | Encabezamiento de materia, o tema (una sola lista, 2026-12-15) | `titulo_materia` (varios) | Bibliotecario | 650 verificado |
@@ -48,7 +48,7 @@ Reglas:
 
 ### Validaciones de captura y edición
 
-Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sistema heredado. Aplican al alta, a la edición y a la importación por CSV (RF-12). Se validan en el servidor, dentro de la transacción; el formulario las repite para avisar antes de enviar. Un **bloqueo** impide guardar; un **aviso** pide confirmación explícita. Qué bloquea y qué avisa es propuesta.
+Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sistema heredado. Aplican al alta, a la edición y a la importación por CSV (RF-12). Se validan en el servidor, dentro de la transacción; el formulario las repite para avisar antes de enviar. Un **bloqueo** impide guardar; un **aviso** pide confirmación explícita, y esta vale solo para los avisos que se mostraron: si al confirmar aparece otro, se vuelve a preguntar. Qué bloquea y qué avisa es propuesta.
 
 | Campo | Validación | Tipo | Error heredado que evita |
 |---|---|---|---|
@@ -61,6 +61,7 @@ Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sist
 | Categoría, obtención, idioma, país, carrera | Solo valores activos de su catálogo, nunca texto libre | Bloqueo | Variantes con errores como `COMRA`, `DOMACION` o `NONADO` |
 | Clasificación LCC | Validación laxa: letras de clase y número (Q09); la categoría va en su propio campo, nunca como prefijo | Aviso si no parsea | Prefijos de categoría (`T`, `I`, `C`, `P`, `CD`) mezclados en la clasificación |
 | Fecha de publicación | Un año de 4 dígitos no posterior al siguiente (admite «c1991») o «s.f.» | Bloqueo | — |
+| Tema | Repetido en el mismo título, aunque cambien las mayúsculas («Redes» y «redes») | Se guarda una sola vez, como se escribió primero | — |
 | Textos | Se recortan espacios; vacío se guarda como nulo; se rechazan rellenos (`0`, `.`, `NINGUNO`); no se fuerzan mayúsculas | Bloqueo | Rellenos en `volumen`, `copia` y `adicional`; texto todo en mayúsculas |
 | Baja de ejemplar | Motivo obligatorio; el ejemplar no se borra | Bloqueo | Bajas sin registrar: 671 préstamos apuntan a UTM que ya no existen (Q28) |
 
@@ -88,7 +89,7 @@ La biblioteca usa Library of Congress Classification, asignada a mano con las ta
 
 ### Categoría, tipo de material y tesis
 
-- Al marcar «es tesis», el título pasa a la categoría Tesis; lo mismo con revistas, artículos y las demás categorías: el tipo de material (`titulo.tipo`, opcional; Q07) asigna la categoría por defecto (Q05, resuelta). Propuesta: el bibliotecario puede corregirla.
+- Una tesis se captura eligiendo la categoría Tesis; no hay una casilla aparte (2026-12-22). Al elegirla, el formulario pide la carrera y las notas de tesis; si después se cambia la categoría, avisa que esos dos datos se borran al guardar. Revistas, artículos y las demás categorías: el tipo de material (`titulo.tipo`, opcional; Q07) asigna la categoría por defecto (Q05, resuelta). Propuesta: el bibliotecario puede corregirla.
 - Las tesis llevan la carrera, elegida del catálogo `carrera` (Q37).
 - Las categorías son configurables y cada una tiene `permite_domicilio` y `permite_fotocopia`. Por ahora solo Consulta no sale a domicilio; Tesis, Posgrado e INEGI arrancan como prestables, por confirmar.
 
@@ -106,19 +107,21 @@ Criterios (cualquiera, por separado o combinados):
 | Editorial o pie de imprenta | Todos | Editorial, lugar y pie de imprenta (2026-12-15) |
 | Clasificación (LCC) | Todos | Por prefijo y exacta |
 | Categoría | Todos | Lista de categorías activas |
-| ISBN | Todos | Acepta con o sin guiones |
-| Número UTM | Todos (por confirmar, Q16) | Devuelve el título al que pertenece el ejemplar vigente |
+| ISBN | Todos | Completo o solo una parte, con o sin guiones; en la caja general, desde 4 cifras (2026-12-22) |
+| Número UTM | Todos (por confirmar, Q16) | Exacto. Devuelve el título al que pertenece el ejemplar vigente |
 | Número de ficha | **Solo bibliotecarios** | Exacto |
 | Fecha de captura | **Solo bibliotecarios** | Rango de fechas |
 
 Filtros y ordenamientos (aplican sobre cualquier resultado):
-- Filtros: categoría, disponibles, idioma, país, rango de fecha de publicación, es tesis, prefijo LCC; solo bibliotecarios: capturado por, rango de fecha de captura.
-- Orden: relevancia, título, autor, fecha de publicación, clasificación LCC (con la clave de orden), disponibilidad; solo bibliotecarios: fecha de captura, número de ficha. Todos, salvo la relevancia, en sentido ascendente y descendente (2026-12-15).
+- Filtros: categoría, disponibles, idioma, país, rango de fecha de publicación, prefijo LCC; solo bibliotecarios: capturado por, rango de fecha de captura. Las tesis se filtran con la categoría Tesis: no hay un filtro aparte (2026-12-22, Q05).
+- Orden: relevancia, título, autor, fecha de publicación, clasificación LCC (con la clave de orden), disponibilidad; solo bibliotecarios: fecha de captura, número de ficha. Todos, salvo la relevancia, en sentido ascendente y descendente (2026-12-15). Sin texto de búsqueda no hay relevancia: se ordena por título, o por número de ficha en el panel, y el selector lo dice.
 - Paginación en el servidor; filtros y orden en la URL para poder compartir la búsqueda.
 
 Calidad de búsqueda (RF-07, meta: menos de 1 s en el percentil 95): insensible a acentos y mayúsculas, tolerante a errores de escritura, texto completo en español. Con PostgreSQL esto apunta a las extensiones `unaccent` y `pg_trgm` y a `to_tsvector('spanish', …)`; **verifica su disponibilidad y sintaxis en la documentación de PostgreSQL 17** y crea la migración con SQL personalizado (comprueba cómo lo soporta la versión instalada de drizzle-kit). Mide con datos de prueba realistas (hasta 5 copias por título).
 
-Implementación (2026-12-15, `src/lib/busqueda.ts`): todas las palabras deben aparecer en el título, el autor, la mención de responsabilidad, los datos anexos, las materias o el contenido, al inicio de una palabra o con la misma raíz en español. Ese texto vive en `titulo_busqueda`, que mantienen disparadores de la base; la descripción física y las notas no entran. La relevancia se calcula solo con título, autor y mención, para que esas coincidencias salgan primero. Solo si no hay ninguna coincidencia se repite la búsqueda con palabras parecidas (`pg_trgm`, umbral 0.4) y la pantalla lo avisa; con el umbral en 0.5 se perdían casos como «garsia marques», y mezclar ambas búsquedas llenaba de ruido las bien escritas. Con el acervo real (14 763 títulos) las búsquedas normales tardan menos de 0.1 s y el peor caso medido («de la») 0.7 s. Los filtros de idioma y país solo ofrecen valores que tiene algún título: lo migrado no trae ninguno de los dos, ni tipo de material.
+Implementación (2026-12-15, `src/lib/busqueda.ts`): todas las palabras deben aparecer en el título, el autor, la mención de responsabilidad, los datos anexos, las materias o el contenido, al inicio de una palabra o con la misma raíz en español. Ese texto vive en `titulo_busqueda`, que mantienen disparadores de la base; la descripción física y las notas no entran. La relevancia se calcula solo con título, autor y mención, para que esas coincidencias salgan primero. Solo si no hay ninguna coincidencia se repite la búsqueda con palabras parecidas (`pg_trgm`, umbral 0.4) y la pantalla lo avisa; con el umbral en 0.5 se perdían casos como «garsia marques», y mezclar ambas búsquedas llenaba de ruido las bien escritas. Con el acervo real (14 763 títulos) las búsquedas normales tardan menos de 0.1 s y el peor caso medido 0.35 s («1» en el panel; «a» y «de la», menos de 0.2 s). Los filtros de idioma y país solo ofrecen valores que tiene algún título: lo migrado no trae ninguno de los dos, ni tipo de material.
+
+Resaltado (2026-12-22, `src/lib/resaltado.ts`): los resultados marcan lo que coincide con la búsqueda, como Ctrl+F, también las palabras con la misma raíz y las parecidas. Si la coincidencia está en un dato que el resultado no muestra (ISBN, tema, coautor, contenido…), se agrega un renglón con ese dato. Al ordenar por relevancia, el UTM o la ficha exactos salen antes que los ISBN que solo contienen ese número.
 
 La autorización del criterio "solo bibliotecarios" se valida en el servidor; ocultar el campo en la interfaz no basta.
 
@@ -144,7 +147,9 @@ Mostrar solo los renglones con dato. "Lugar, editorial y año" se compone de los
 
 En las pantallas del personal (listado, edición, ejemplar y confirmación de borrado) el número de ficha y los UTM de los ejemplares vigentes están siempre a la vista, para validar el libro sin buscarlos (2026-12-15).
 
-Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15).
+El formulario de captura y edición se divide en pestañas: Ficha, Publicación, ISBN y temas, Datos anexos, Notas y, en el alta, Ejemplares. Cada pestaña indica si le falta un campo obligatorio o tiene un error, y arriba se ve siempre un resumen del título con su clasificación, como saldrá en el catálogo (2026-12-22).
+
+Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15). En todos los formularios que guardan, el botón está deshabilitado mientras falte un campo obligatorio, y entonces un texto lo explica, o no haya cambios respecto a lo guardado (2026-12-22).
 
 ## 6. MARC 21
 

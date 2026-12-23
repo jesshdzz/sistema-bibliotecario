@@ -52,7 +52,7 @@ function CamposEjemplar({
 }) {
   return (
     <>
-      <CampoAccion nombre="numeroUtm" etiqueta="Número UTM">
+      <CampoAccion nombre="numeroUtm" etiqueta="Número UTM" obligatorio>
         <Entrada
           mono
           required
@@ -171,7 +171,7 @@ export function BajaEjemplar({
     >
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="tituloId" value={tituloId} />
-      <CampoAccion nombre="motivo" etiqueta="Motivo">
+      <CampoAccion nombre="motivo" etiqueta="Motivo" obligatorio>
         <Entrada name="motivo" required />
       </CampoAccion>
       <div className="flex justify-end">

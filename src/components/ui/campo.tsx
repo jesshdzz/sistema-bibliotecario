@@ -1,20 +1,41 @@
 import type { ComponentProps } from "react";
 
+/** Marca de obligatorio; el formulario debe explicar qué significa. */
+export const Obligatorio = () => <span className="text-error">*</span>;
+
+/** Si todos los controles `required` del formulario, o de una parte, tienen algo escrito. El formato lo revisan el navegador, al enviar, y el servidor. */
+export const requeridosLlenos = (form: HTMLElement) =>
+  [...form.querySelectorAll<HTMLInputElement>(":required")].every(
+    (c) => c.value.trim() !== "",
+  );
+
 export function Campo({
   etiqueta,
   ayuda,
   error,
+  nombre,
+  obligatorio = false,
   children,
 }: {
   etiqueta: string;
   ayuda?: string;
   error?: string;
+  /** Clave de su error en la acción, si no es el `name` del control (filas repetibles). */
+  nombre?: string;
+  obligatorio?: boolean;
   children: React.ReactNode;
 }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: viene del children
-    <label className="fieldset" data-error={error ? true : undefined}>
-      <span className="fieldset-legend">{etiqueta}</span>
+    <label
+      className="fieldset"
+      data-campo={nombre}
+      data-error={error ? true : undefined}
+    >
+      <span className="fieldset-legend gap-1">
+        {etiqueta}
+        {obligatorio && <Obligatorio />}
+      </span>
       {children}
       {ayuda && <span className="text-sm text-base-content/70">{ayuda}</span>}
       {error && <span className="text-sm text-error">{error}</span>}

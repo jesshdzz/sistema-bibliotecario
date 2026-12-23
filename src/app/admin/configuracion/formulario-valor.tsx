@@ -35,7 +35,7 @@ export function FormularioValor({
       )}
       {codigo}
       <div className="min-w-56 flex-1">
-        <CampoAccion nombre="etiqueta" etiqueta="Nombre">
+        <CampoAccion nombre="etiqueta" etiqueta="Nombre" obligatorio>
           <Entrada
             name="etiqueta"
             required

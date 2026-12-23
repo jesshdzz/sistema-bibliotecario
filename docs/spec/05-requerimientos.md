@@ -37,7 +37,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | hecho (2026-12-15): `src/lib/busqueda.ts`, en `/catalogo` y `/admin/catalogo`; si nada coincide, busca palabras parecidas y lo avisa. Desde 2026-12-15 también encuentra por datos anexos, materias y contenido |
+| RF-49 | Búsqueda por autor, clasificación, categoría, ISBN, título y número UTM; por fecha de captura y número de ficha solo para bibliotecarios; tolerante a acentos y errores de escritura | M | hecho (2026-12-15): `src/lib/busqueda.ts`, en `/catalogo` y `/admin/catalogo`; si nada coincide, busca palabras parecidas y lo avisa. Desde 2026-12-15 también encuentra por datos anexos, materias y contenido; desde 2026-12-22, por una parte del ISBN, y resalta las coincidencias en los resultados |
 | RF-50 | Filtros y ordenamientos sobre los resultados | M | hecho (2026-12-15): filtros (también por coautor, colaboradores, traductor, editor, coordinador, materia y editorial o pie de imprenta), orden ascendente o descendente y página en la URL; los criterios del personal se descartan en el servidor para los demás |
 | RF-51 | Ficha bibliográfica en el orden definido por la biblioteca (13 elementos) | M (propuesta) | hecho (2026-12-15): `/catalogo/[id]`, con los 13 elementos en orden y los datos anexos; el UTM de cada ejemplar solo lo ve el personal (Q16) |
 
@@ -82,11 +82,11 @@ Todo el bloque depende de `sancion.multas_activas` (Q20).
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-38 | Panel con préstamos por periodo, más solicitados, sin movimiento, por carrera, no recogida, devoluciones tardías, sanciones e inventario por estado | M | pendiente |
-| RF-39 | Filtros por periodo, carrera y semestre; exportación a PDF, Excel y CSV | M | pendiente |
+| RF-38 | Panel con préstamos por periodo, más solicitados, sin movimiento, por carrera, no recogida, devoluciones tardías, sanciones e inventario por estado | M | en curso (2026-12-22): hecho el acervo en `/admin/estadisticas`; lo demás depende de circulación |
+| RF-39 | Filtros por periodo, carrera y semestre; exportación a PDF, Excel y CSV | M | en curso (2026-12-22): filtro por fechas de captura, categoría, LCC y estado; faltan carrera, semestre y la exportación |
 | RF-40 | Informes para vicerrectoría agregados y sin datos personales por defecto | S | pendiente |
 | RF-41 | Historial de préstamos de cada alumno, visible para él y para el bibliotecario | M | pendiente |
-| RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | pendiente |
+| RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | en curso (2026-12-22): altas del acervo por mes y por año |
 | RF-53 | Impresión del inventario con filtros, selección de columnas y orden | M (propuesta) | pendiente |
 | RF-54 | Sección de configuración para el administrador bibliotecario: parámetros y catálogos editables (incluida el alta de carreras nuevas), con validación y bitácora | M | hecho (2026-12-15): `/admin/configuracion` edita los parámetros y los catálogos de categorías, carreras, idiomas, países y formas de obtención; faltan las claves que todavía no se usan (`04-informes-configuracion.md`, sección 3) |
 

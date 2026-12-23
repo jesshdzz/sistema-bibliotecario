@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
+import { AvisoGuardado } from "@/components/aviso-guardado";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import {
   BusquedaAvanzada,
@@ -7,6 +8,7 @@ import {
   FiltroOrden,
 } from "@/components/filtros-catalogo";
 import { Identificadores } from "@/components/identificadores";
+import { Coincidencias, Resaltado } from "@/components/resaltado";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
@@ -39,7 +41,7 @@ export default async function Libros({
   const sp = await searchParams;
   const b = leerBusqueda(sp, true);
   const aviso = uno(sp.aviso);
-  const [{ filas, total, aproximada }, opciones] = await Promise.all([
+  const [{ filas, total, aproximada, patron }, opciones] = await Promise.all([
     buscarTitulos(b, POR_PAGINA),
     opcionesFiltro(true),
   ]);
@@ -59,9 +61,9 @@ export default async function Libros({
       />
 
       {(aviso === "guardado" || aviso === "eliminado") && (
-        <Alerta tono="success">
+        <AvisoGuardado>
           {aviso === "guardado" ? "Título guardado." : "Título eliminado."}
-        </Alerta>
+        </AvisoGuardado>
       )}
 
       {/* key: al cambiar los filtros se vuelve a montar y los campos coinciden con la URL */}
@@ -135,17 +137,27 @@ export default async function Libros({
               <tr key={t.id}>
                 <td>
                   {t.clasificacionLcc ? (
-                    <EtiquetaLomo signatura={t.clasificacionLcc} />
+                    <EtiquetaLomo
+                      signatura={t.clasificacionLcc}
+                      patron={patron}
+                    />
                   ) : (
                     "—"
                   )}
                 </td>
                 <td className="min-w-56">
-                  <p className="font-medium">{t.titulo}</p>
-                  <p className="text-sm text-base-content/70">
-                    {t.autorPrincipal}
+                  <p className="font-medium">
+                    <Resaltado texto={t.titulo} patron={patron} />
                   </p>
-                  <Identificadores ficha={t.numeroFicha} utms={t.utms} />
+                  <p className="text-sm text-base-content/70">
+                    <Resaltado texto={t.autorPrincipal ?? ""} patron={patron} />
+                  </p>
+                  <Coincidencias titulo={t} patron={patron} />
+                  <Identificadores
+                    ficha={t.numeroFicha}
+                    utms={t.utms}
+                    patron={patron}
+                  />
                 </td>
                 <td>{t.categoria}</td>
                 <td className="whitespace-nowrap">
