@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { CampoFicha } from "@/components/campo-ficha";
-import { EntradaNumero } from "@/components/entrada-numero";
+import { EntradaNumero, escribirNumero } from "@/components/entrada-numero";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import {
   BotonEnviar,
@@ -36,7 +36,10 @@ import {
 } from "@/lib/biblioteca";
 import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import type { Disponibles } from "@/lib/numeracion";
+import type { LibroEncontrado } from "@/lib/open-library";
+import { type Puesto, rellenar } from "@/lib/rellenar";
 import { actualizarTitulo, crearTitulo } from "../acciones";
+import { BuscadorIsbn } from "./buscador-isbn";
 
 type Inicial = Omit<
   NonNullable<Awaited<ReturnType<typeof obtenerTitulo>>>,
@@ -178,6 +181,37 @@ export function FormularioTitulo({
     // Clave por posición de tomo y copia: al cambiar los números, cada fila conserva lo escrito.
     clave: `${Math.floor(i / copias)}-${i % copias}`,
   }));
+
+  const contenedor = useRef<HTMLDivElement>(null);
+  const puesto = useRef<Puesto>(undefined);
+  function ponerLibro(libro: LibroEncontrado) {
+    const buscar = (name: string) => [
+      ...(contenedor.current?.querySelectorAll<HTMLInputElement>(
+        `[name="${name}"]`,
+      ) ?? []),
+    ];
+    const nombres = Object.keys({ ...puesto.current?.campos, ...libro.campos });
+    const renglones = buscar("isbn");
+    const r = rellenar(
+      {
+        campos: Object.fromEntries(
+          nombres.map((n) => [n, buscar(n)[0]?.value ?? ""]),
+        ),
+        isbns: renglones.map((c) => c.value),
+      },
+      puesto.current,
+      libro,
+    );
+    puesto.current = r.puesto;
+    const escribir = (campo: HTMLInputElement | undefined, valor: string) => {
+      if (campo && campo.value !== valor) escribirNumero(campo, valor);
+    };
+    for (const [n, valor] of Object.entries(r.campos))
+      escribir(buscar(n)[0], valor);
+    for (const [i, isbn] of r.isbns.entries())
+      if (i < renglones.length) escribir(renglones[i], isbn);
+      else isbns.agregar({ isbn, nota: "" });
+  }
 
   // Los grupos se exigen por el `name` de sus filas; los ejemplares solo se capturan aquí en el alta.
   const exigidos = obligatorios
@@ -593,7 +627,7 @@ export function FormularioTitulo({
       : []),
   ];
 
-  return (
+  const formulario = (
     <FormularioAccion
       accion={nuevo ? crearTitulo : actualizarTitulo}
       avisarSinGuardar
@@ -609,6 +643,7 @@ export function FormularioTitulo({
         </>
       )}
       <div
+        ref={contenedor}
         className="space-y-6"
         onInput={(e) => {
           const { name, value } = e.target as HTMLInputElement;
@@ -641,5 +676,13 @@ export function FormularioTitulo({
         </PestanasFormulario>
       </div>
     </FormularioAccion>
+  );
+  return nuevo ? (
+    <div className="space-y-6">
+      <BuscadorIsbn alRellenar={ponerLibro} />
+      {formulario}
+    </div>
+  ) : (
+    formulario
   );
 }

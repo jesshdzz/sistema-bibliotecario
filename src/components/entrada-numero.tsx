@@ -17,7 +17,7 @@ function volar(campo: HTMLElement, desde: Element) {
   );
 }
 
-/** Pone el número como si se escribiera: así se enteran React y el formulario. */
+/** Pone el número, o cualquier texto, como si se escribiera: así se enteran React y el formulario. */
 export function escribirNumero(
   campo: HTMLInputElement,
   valor: string,
