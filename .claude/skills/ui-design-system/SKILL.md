@@ -20,7 +20,8 @@ Never use raw Tailwind colors (`gray-*`, `red-*`, `amber-*`). Map every visual e
   - `primary` (`#6F060A`): Primary CTAs ("Buscar", "Solicitar Préstamo"), active navigation indicators, checked checkboxes/radios, and the main Navbar and auth side panel surfaces. Pair with `text-primary-content`; use `btn-secondary` for CTAs placed on a `primary` surface.
   - `secondary` (`#C3934F`): Institutional accents, special collection badges, top/bottom structural borders (`border-secondary`). **CRITICAL:** Because contrast against white is low, NEVER use `text-secondary` for small body text. Always pair `bg-secondary` with `text-secondary-content` (dark ink).
   - `accent` (`#1E6F50`): Digital access actions ("Leer en línea", "Descargar PDF") and physical availability status ("Disponible en sala"). Pair with `text-accent-content`.
-  - `neutral` (`#0A1426`): Footer, home hero and high-contrast classification headers. Pair with `text-neutral-content`.
+  - `neutral` (`#0A1426`): Footer and high-contrast classification headers. Pair with `text-neutral-content`.
+  - `hero-background` (`#0A1B3D`): Home hero and the search band of `/catalogo`, nowhere else. Pair with `text-neutral-content` and `btn-secondary`.
 
 - **Semantic States (System Feedback):**
   - `info`: Library hours, reservation rules, search tips.
@@ -58,8 +59,10 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 - **Max Container Width:** `max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8`.
 - **Prose / Reading Width:** `max-w-[68ch]` for library regulations, thesis abstracts, and institutional history.
 - **Navbar:** `bg-primary text-primary-content border-b-2 border-secondary min-h-[72px]`.
-- **Catalog Search Layout:** no sidebar. `Buscador` on top (`lg` search box, advanced search in a `<details>` below it; on the public page, over the `bg-hero-background` band of the home hero), then `BarraResultados` (category tabs, result count, one-click filters, sort menu, removable active filters) and the results. Both live in `src/components/filtros-catalogo.tsx` and are shared by `/catalogo` and `/admin/catalogo`.
-- **Buttons & Inputs Alignment:** Standard interactive controls must use default `md` sizing (`h-10` / `40px`). Hero OPAC search bar uses `input-lg` + `btn-lg` (`h-12` / `48px`).
+- **Catalog Search Layout:** no sidebar. `Buscador` on top, with the advanced search in a `<details>` below it (public page: `lg`, over the `bg-hero-background` band of the home hero; admin: `md`, inside a `tarjeta p-4` like every other admin search form), then `BarraResultados` (category tabs, result count, one-click filters, sort menu, removable active filters) and the results. Both live in `src/components/filtros-catalogo.tsx` and are shared by `/catalogo` and `/admin/catalogo`.
+- **Buttons & Inputs Alignment:** Standard interactive controls must use default `md` sizing (`h-10` / `40px`). Only the public search bars over `bg-hero-background` (home and `/catalogo`) use `input-lg` + `btn-lg` (`h-12` / `48px`).
+- **Filter tabs:** `tabs tabs-border` inside a `-mx-3` wrapper; active `tab-active font-semibold text-primary`, the rest `text-base-content/70`.
+- **Result count:** body size, number in `font-semibold`.
 
 ## 5. Component Usage
 
@@ -79,5 +82,5 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 | Final destructive confirmation | `solido` `error` |
 | Header button that opens a destructive action | `contorno` `error` |
 | Row action | `tamano="xs"`; destructive row action: `texto` `error` |
-| Cancel / Clear | `texto`, same size as the primary button next to it |
+| Cancel / Clear | `texto`, same size as the primary button next to it; clearing filters always reads "Limpiar" |
 | Navigation | `href`; form submit: `type="submit"` |
