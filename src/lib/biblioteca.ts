@@ -78,6 +78,12 @@ export const ESTADOS_VIVOS: EstadoPrestamo[] = [
   "vencido",
 ];
 
+/** Por qué un ejemplar no se puede dar de baja todavía. */
+export const bloqueoBaja = (estado: EstadoEjemplar) =>
+  ["apartado", "prestado", "en_sala"].includes(estado)
+    ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
+    : undefined;
+
 export type Titulo = {
   id: string;
   isbn: string;

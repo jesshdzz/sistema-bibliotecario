@@ -7,6 +7,7 @@ import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import {
+  bloqueoBaja,
   fecha,
   fechaHora,
   NO_ENCONTRADA,
@@ -68,25 +69,20 @@ export default async function EditarTitulo({
         }
         volver={volver}
         accion={
-          titulo &&
-          (titulo.migrado ? (
-            <span
-              className="tooltip tooltip-left"
-              data-tip="Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
-            >
-              <Boton disabled variante="contorno" color="error">
-                Eliminar título
-              </Boton>
-            </span>
-          ) : (
+          titulo && (
             <Boton
               href={`/admin/catalogo/${titulo.id}/eliminar`}
               variante="contorno"
               color="error"
+              bloqueo={
+                titulo.migrado
+                  ? "Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
+                  : undefined
+              }
             >
               Eliminar título
             </Boton>
-          ))
+          )
         }
       />
 
@@ -163,6 +159,7 @@ export default async function EditarTitulo({
                         variante="texto"
                         color="error"
                         tamano="xs"
+                        bloqueo={bloqueoBaja(e.estado)}
                       >
                         Dar de baja
                       </Boton>

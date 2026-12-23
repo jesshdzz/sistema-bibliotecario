@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Alerta } from "@/components/ui/alerta";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
+import { bloqueoBaja } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
@@ -20,6 +22,7 @@ export default async function EditarEjemplar({
   ]);
   const ejemplar = titulo?.ejemplares.find((e) => e.id === ejemplarId);
   if (!titulo || !ejemplar || ejemplar.estado === "baja") notFound();
+  const bloqueo = bloqueoBaja(ejemplar.estado);
 
   return (
     <>
@@ -39,13 +42,17 @@ export default async function EditarEjemplar({
       )}
       <div id="baja" className="scroll-mt-6">
         <Seccion titulo="Dar de baja">
-          <Tarjeta className="p-6">
-            <p className="mb-4 text-sm text-base-content/70">
-              El ejemplar no se borra y su número UTM queda libre para
-              reutilizarse.
-            </p>
-            <BajaEjemplar tituloId={titulo.id} id={ejemplar.id} />
-          </Tarjeta>
+          {bloqueo ? (
+            <Alerta tono="info">{bloqueo}</Alerta>
+          ) : (
+            <Tarjeta className="p-6">
+              <p className="mb-4 text-sm text-base-content/70">
+                El ejemplar no se borra y su número UTM queda libre para
+                reutilizarse.
+              </p>
+              <BajaEjemplar tituloId={titulo.id} id={ejemplar.id} />
+            </Tarjeta>
+          )}
         </Seccion>
       </div>
     </>

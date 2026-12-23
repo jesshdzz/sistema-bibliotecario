@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { BotonBloqueado } from "./boton-bloqueado";
 
 type Variante = "solido" | "contorno" | "texto";
 type Color = "primary" | "secondary" | "accent" | "error" | "neutral";
@@ -57,8 +58,10 @@ export function clasesBoton({
     .trim();
 }
 
-export type PropsBoton = Estilo &
-  (
+export type PropsBoton = Estilo & {
+  /** Por qué no se puede usar ahora: lo deshabilita y lo explica en una pista. */
+  bloqueo?: string;
+} & (
     | (Omit<ComponentProps<"button">, "className"> & { href?: undefined })
     | (Omit<ComponentProps<typeof Link>, "className" | "href"> & {
         href: string;
@@ -72,6 +75,7 @@ export function Boton({
   tamano,
   anchoCompleto,
   className,
+  bloqueo,
   ...props
 }: PropsBoton) {
   const clases = clasesBoton({
@@ -81,6 +85,12 @@ export function Boton({
     anchoCompleto,
     className,
   });
+  if (bloqueo)
+    return (
+      <BotonBloqueado motivo={bloqueo} className={clases}>
+        {props.children}
+      </BotonBloqueado>
+    );
   if (props.href !== undefined) return <Link {...props} className={clases} />;
   const { type = "button", ...resto } = props;
   return <button type={type} {...resto} className={clases} />;
