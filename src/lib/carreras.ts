@@ -27,7 +27,7 @@ export async function getCarreras(actual?: string | null): Promise<Carreras> {
       asc(schema.catalogoValor.orden),
       asc(schema.catalogoValor.etiqueta),
     );
-  return Object.fromEntries(
+  return new Map(
     filas.map((f) => [
       f.codigo,
       {
