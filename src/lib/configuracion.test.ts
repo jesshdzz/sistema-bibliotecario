@@ -30,6 +30,21 @@ describe("validarValor", () => {
     });
   });
 
+  it("países, idiomas, carreras y obtenciones no llevan números; las categorías sí", () => {
+    const etiqueta = "Corea 2";
+    for (const c of ["pais", "idioma", "carrera", "obtencion"] as const)
+      expect(validarValor({ ...base, etiqueta }, c).errores).toEqual({
+        etiqueta: "Usa solo letras, sin números ni símbolos.",
+      });
+    expect(validarValor({ ...base, etiqueta }, "categoria").errores).toEqual(
+      {},
+    );
+    for (const e of ["Guinea-Bisáu", "Estados Unidos (EE. UU.)"])
+      expect(validarValor({ ...base, etiqueta: e }, "pais").errores).toEqual(
+        {},
+      );
+  });
+
   it("la carrera acepta semestre máximo propio o vacío", () => {
     const semestre = (v: string) =>
       validarValor({ ...base, semestreMax: v }, "carrera");

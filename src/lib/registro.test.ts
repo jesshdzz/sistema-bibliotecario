@@ -46,6 +46,15 @@ test("la matrícula lleva 10 dígitos, sin letras", () => {
     });
 });
 
+test("el número de trabajador solo lleva dígitos", () => {
+  const entrada = { email, tipoSolicitado: "trabajador" };
+  for (const numeroTrabajador of ["T-9", "1 09"])
+    expect(datosRegistro({ ...entrada, numeroTrabajador }, ctx)).toEqual({
+      error: "El número de trabajador solo lleva dígitos.",
+      campo: "numeroTrabajador",
+    });
+});
+
 test("semestre 0 falla", () => {
   expect(datosRegistro({ ...alumno, semestre: 0 }, ctx)).toHaveProperty(
     "error",
@@ -78,7 +87,7 @@ test("trabajador sin número falla; con número descarta datos de alumno", () =>
       {
         ...alumno,
         tipoSolicitado: "trabajador",
-        numeroTrabajador: "T-9",
+        numeroTrabajador: "109",
       },
       ctx,
     ),
@@ -88,7 +97,7 @@ test("trabajador sin número falla; con número descarta datos de alumno", () =>
       matricula: null,
       carrera: null,
       semestre: null,
-      numeroTrabajador: "T-9",
+      numeroTrabajador: "109",
     },
   });
 });
@@ -110,7 +119,7 @@ test("público (o ausente) descarta campos extra", () => {
 
 const ok = (tipoSolicitado: string, email: string, extra = {}) =>
   datosRegistro(
-    { ...alumno, tipoSolicitado, numeroTrabajador: "T-9", email, ...extra },
+    { ...alumno, tipoSolicitado, numeroTrabajador: "109", email, ...extra },
     ctx,
   );
 
@@ -143,6 +152,11 @@ test("el error dice en qué campo está", () => {
 
 test("nombre: recorta y exige de 1 a 120 caracteres, con alguna letra", () => {
   expect(nombreRegistro("  Ana López ")).toEqual({ nombre: "Ana López" });
+  expect(nombreRegistro("Ma. José O’Neill-Peña")).toHaveProperty("nombre");
+  for (const nombre of ["Ana 2", "Ana <b>"])
+    expect(nombreRegistro(nombre)).toEqual({
+      error: "El nombre solo lleva letras, sin números ni símbolos.",
+    });
   expect(nombreRegistro("x".repeat(NOMBRE_MAX))).toHaveProperty("nombre");
   expect(nombreRegistro("x".repeat(NOMBRE_MAX + 1))).toHaveProperty("error");
   for (const vacio of ["", "   ", "\u200b", undefined])

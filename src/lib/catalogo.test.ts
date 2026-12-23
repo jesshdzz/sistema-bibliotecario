@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { faltaConfirmar, validarEjemplares, validarFicha } from "./catalogo";
+import {
+  faltaConfirmar,
+  validarEjemplares,
+  validarFicha,
+  validarNumeroFicha,
+} from "./catalogo";
 
 const CAT = "3f2b8c1e-5d4a-4b6e-9a7c-1d2e3f4a5b6c";
 const base = { titulo: "  Cien años  ", categoriaId: CAT };
@@ -119,6 +124,17 @@ describe("validarFicha", () => {
   });
 });
 
+it("validarNumeroFicha: vacío es automática y solo acepta enteros positivos", () => {
+  expect(validarNumeroFicha(" ")).toEqual({ numero: null });
+  expect(validarNumeroFicha(" 14 ")).toEqual({ numero: 14 });
+  for (const v of ["0", "-3", "1.5", "abc", "1234567890"])
+    expect(validarNumeroFicha(v).error).toBe(
+      "Escribe un número de ficha válido.",
+    );
+  // Al editar no hay forma de mandarla.
+  expect(ficha({ numeroFicha: "9" }).datos).not.toHaveProperty("numeroFicha");
+});
+
 describe("validarEjemplares", () => {
   it("exige UTM y normaliza los demás campos", () => {
     const { datos, errores } = validarEjemplares([
@@ -141,6 +157,23 @@ describe("validarEjemplares", () => {
     ]);
     expect(errores["ejemplares.1.numeroUtm"]).toMatch(/repetido/);
     expect(errores["ejemplares.1.volumen"]).toBe("Valor de relleno no válido.");
+  });
+
+  it("UTM, tomo y copia solo llevan dígitos", () => {
+    const de = (e: Record<string, unknown>) =>
+      validarEjemplares([{ numeroUtm: "5", ...e }], () => "");
+    // Un ISBN escaneado por error tiene 13.
+    for (const numeroUtm of ["B-7", "12 3", "9786071234567", "00"])
+      expect(de({ numeroUtm }).errores).toEqual({
+        numeroUtm: "Escribe solo dígitos, 9 como máximo.",
+      });
+    for (const campo of ["volumen", "copia"])
+      for (const v of ["II", "1a", "12345"])
+        expect(de({ [campo]: v }).errores).toEqual({
+          [campo]: "Escribe solo dígitos, 4 como máximo.",
+        });
+    // 0084 y 84 son el mismo número: no pueden ser dos ejemplares.
+    expect(de({ numeroUtm: "0084" }).datos[0].numeroUtm).toBe("84");
   });
 
   it("usa rutas sin prefijo para un solo ejemplar", () => {
