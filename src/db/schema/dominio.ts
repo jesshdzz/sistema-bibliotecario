@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -228,6 +229,22 @@ export const ejemplar = pgTable(
       "ejemplar_baja_coherente",
       sql`(${t.estado} = 'baja') = (${t.bajaEn} is not null and ${t.motivoBaja} is not null)`,
     ),
+  ],
+);
+
+// Números que el sistema anterior ya usaba y no se migraron: el libro puede seguir en el estante con
+// ellos, así que no se ofrecen como libres.
+// La llena scripts/migracion/libros.ts; la fila se queda aunque el número se use, por si se usó por error.
+export const numeroApartado = pgTable(
+  "numero_apartado",
+  {
+    tipo: text("tipo", { enum: ["ficha", "utm"] }).notNull(),
+    numero: integer("numero").notNull(),
+    motivo: text("motivo").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tipo, t.numero] }),
+    check("numero_apartado_tipo", sql`${t.tipo} in ('ficha', 'utm')`),
   ],
 );
 

@@ -4,6 +4,7 @@ import type {
   modalidadPrestamo,
   tipoMaterial,
 } from "@/db/schema";
+import type { Disponibles } from "./numeracion";
 import type { Rol, TipoUsuario } from "./usuarios";
 
 export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
@@ -50,6 +51,29 @@ export const filasEjemplares = (libros: number, copias: number) =>
     volumen: libros > 1 ? String(Math.floor(i / copias) + 1) : "",
     copia: copias > 1 ? String((i % copias) + 1) : "",
   }));
+
+/** Los libres, juntando los seguidos: sirven para los tomos de una misma obra. */
+export function enTiras(libres: Disponibles["libres"]) {
+  const tiras: Disponibles["libres"][] = [];
+  for (const x of libres) {
+    const ultima = tiras.at(-1);
+    if (ultima?.at(-1)?.numero === x.numero - 1) ultima.push(x);
+    else tiras.push([x]);
+  }
+  return tiras;
+}
+
+/** Los `cuantos` números por estrenar desde `siguiente`, sin los ya puestos en el formulario. */
+export function losQueSiguen(
+  siguiente: number,
+  cuantos: number,
+  puestos: string[],
+) {
+  const numeros: string[] = [];
+  for (let n = siguiente; numeros.length < cuantos; n++)
+    if (!puestos.includes(String(n))) numeros.push(String(n));
+  return numeros;
+}
 
 export const ROLES: Record<Rol, string> = {
   usuario: "Usuario",
