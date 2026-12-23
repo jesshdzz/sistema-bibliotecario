@@ -2,11 +2,14 @@
 
 import { type ComponentProps, useState } from "react";
 
-/** Campo de contraseña con un botón para mostrarla u ocultarla. Va dentro de `Campo`. */
+/**
+ * Campo de contraseña con un botón para mostrarla u ocultarla. Va dentro de `Campo`;
+ * `aria-label` repite su etiqueta para que el nombre no incluya el del botón.
+ */
 export function EntradaContrasena({
   className = "w-full",
   ...props
-}: Omit<ComponentProps<"input">, "type">) {
+}: Omit<ComponentProps<"input">, "type"> & { "aria-label": string }) {
   const [visible, setVisible] = useState(false);
   return (
     <div className={`input ${className}`}>

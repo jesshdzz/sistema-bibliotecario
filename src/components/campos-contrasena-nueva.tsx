@@ -29,10 +29,10 @@ export function CamposContrasenaNueva() {
     );
   }, [contrasena, confirmacion]);
 
+  // Sin `maxLength`: el navegador recortaría sin avisar lo que se pega; el máximo lo revisa `errorContrasena`.
   const comun = {
     required: true,
     minLength: CONTRASENA.min,
-    maxLength: CONTRASENA.max,
     autoComplete: "new-password",
   };
 
@@ -42,6 +42,7 @@ export function CamposContrasenaNueva() {
         <EntradaContrasena
           {...comun}
           name="password"
+          aria-label="Contraseña"
           aria-describedby={idReglas}
           value={contrasena}
           onChange={(e) => {
@@ -67,6 +68,7 @@ export function CamposContrasenaNueva() {
           {...comun}
           ref={confirmar}
           name="confirmar"
+          aria-label="Confirmar contraseña"
           aria-describedby={idCoincidencia}
           value={confirmacion}
           onChange={(e) => setConfirmacion(e.target.value)}

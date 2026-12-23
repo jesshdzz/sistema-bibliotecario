@@ -36,6 +36,7 @@ export default async function IniciarSesion({
         <Campo etiqueta="Contraseña">
           <EntradaContrasena
             name="password"
+            aria-label="Contraseña"
             required
             autoComplete="current-password"
           />
