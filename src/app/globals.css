@@ -33,7 +33,6 @@
     color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
   }
 
-  /* Bloqueado con motivo: tiene que recibir el cursor para mostrarlo. */
   .btn[aria-disabled="true"] {
     pointer-events: auto;
     cursor: not-allowed;
@@ -45,8 +44,15 @@
   @apply w-full max-w-340 mx-auto px-4 sm:px-6 lg:px-8;
 }
 
-/* Motivo de un botón bloqueado. Es un popover: va sobre todo y una tabla con desplazamiento no lo recorta.
-   El borde transparente lo separa del botón sin que el cursor salga de él al cruzar. */
+@utility con-pista {
+  display: contents;
+  anchor-scope: --pista;
+
+  & > :first-child {
+    anchor-name: --pista;
+  }
+}
+
 @utility pista {
   width: max-content;
   max-width: min(20rem, 100vw);
@@ -55,6 +61,7 @@
   border-radius: calc(var(--radius-field) + 6px);
   background: var(--color-neutral) padding-box;
   color: var(--color-neutral-content);
+  font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.25;
@@ -64,13 +71,149 @@
   /* Navegadores sin anchor positioning: al pie de la pantalla. */
   inset: auto 0 1rem;
   margin-inline: auto;
+  opacity: 0;
+  scale: 0.95;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease-out,
+    scale 120ms ease-out,
+    overlay 120ms allow-discrete,
+    display 120ms allow-discrete;
+
+  &:popover-open {
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+    transition:
+      opacity 180ms ease-out 100ms,
+      scale 220ms var(--ease-suave) 100ms;
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.95;
+    }
+  }
 
   @supports (position-area: top) {
     inset: auto;
     margin: 0;
-    position-anchor: --bloqueado;
+    position-anchor: --pista;
     position-area: top;
     position-try-fallbacks: flip-block;
+  }
+}
+
+/* ==========================================================================
+   MOVIMIENTO
+   ========================================================================== */
+@theme {
+  --ease-suave: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@utility aparece {
+  transition:
+    opacity 200ms ease-out,
+    translate 240ms var(--ease-suave);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@utility despliega {
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    block-size: 0;
+    overflow: clip;
+    /* Que no corte el contorno de foco de los campos de la orilla. */
+    overflow-clip-margin: 8px;
+    transition:
+      block-size 260ms var(--ease-suave),
+      content-visibility 260ms allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@keyframes desvanecer {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes llegar {
+  from {
+    translate: var(--lado);
+  }
+}
+@keyframes irse {
+  to {
+    translate: var(--lado);
+  }
+}
+
+@layer base {
+  /* Los clics durante la animación llegan a la página. */
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 240ms;
+    animation-timing-function: var(--ease-suave);
+  }
+  ::view-transition-old(.fundido) {
+    animation: 120ms ease-out both desvanecer;
+  }
+  ::view-transition-new(.fundido) {
+    animation: 200ms ease-out 40ms both aparecer;
+  }
+  ::view-transition-old(.adelante),
+  ::view-transition-old(.atras) {
+    animation:
+      120ms ease-out both desvanecer,
+      120ms ease-in both irse;
+  }
+  ::view-transition-new(.adelante),
+  ::view-transition-new(.atras) {
+    animation:
+      200ms ease-out 60ms both aparecer,
+      320ms var(--ease-suave) 60ms both llegar;
+  }
+  ::view-transition-old(.adelante),
+  ::view-transition-new(.atras) {
+    --lado: -28px;
+  }
+  ::view-transition-new(.adelante),
+  ::view-transition-old(.atras) {
+    --lado: 28px;
+  }
+  ::view-transition-group(.mueve) {
+    animation-duration: 380ms;
+    z-index: 1;
+  }
+}
+
+/* Fuera de las capas: gana a todo lo anterior. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::details-content {
+    transition-duration: 0s;
+    transition-delay: 0s;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
   }
 }
 
