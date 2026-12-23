@@ -1,0 +1,16 @@
+usuarios,dias,horario,tipo_prestamo,limite_recoger,devolucion
+Alumnos y empleados,Lunes a jueves,06:30-17:00,Sala,30 min tras reservar,"2 h después; si se prestó entre 15:40 y 17:30, máx. 17:40"
+Alumnos y empleados,Lunes a jueves,17:00-18:30,Sin préstamo a sala,,
+Alumnos y empleados,Lunes a jueves,18:30-23:10,Sala,30 min tras reservar,"2 h después; si se prestó entre 21:50 y 23:40, máx. 23:50"
+Alumnos y empleados,Lunes a jueves,06:30-20:30,Domicilio,De 18:00 a 21:00,Día siguiente antes de 10:00
+Alumnos y empleados,Lunes a jueves,20:30-23:20,Domicilio,30 min tras reservar,Día siguiente antes de 10:00
+Alumnos y empleados,Viernes,06:30-16:00,Sala,30 min tras reservar,"2 h después; si se prestó entre 14:40 y 16:30, máx. 16:40"
+Alumnos y empleados,Viernes,16:00-17:30,Sin préstamo a sala,,
+Alumnos y empleados,Viernes,17:30-23:10,Sala,30 min tras reservar,"2 h después; si se prestó entre 21:50 y 23:40, máx. 23:50"
+Alumnos y empleados,Viernes,06:30-19:30,Domicilio,De 17:00 a 20:00,Lunes antes de 10:00
+Alumnos y empleados,Viernes,19:30-23:20,Domicilio,30 min tras reservar,Lunes antes de 10:00
+Alumnos y empleados,Sábado,09:00-13:10,Sala,30 min tras reservar,"2 h después; si se prestó entre 11:50 y 13:40, máx. 13:50"
+Alumnos y empleados,Sábado,09:00-13:20,Domicilio,30 min tras reservar,Lunes antes de 10:00
+Profesores,Lunes a viernes,06:30-23:20,Inmediato,30 min tras reservar,Fecha señalada
+Profesores,Lunes a viernes,06:30-18:00,Después de las 18:00,De 18:00 a 21:00,Fecha señalada
+Profesores,Sábado,09:00-13:20,Inmediato,30 min tras reservar,Fecha señalada

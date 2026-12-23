@@ -12,9 +12,11 @@ Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documen
 | `04-informes-configuracion.md` | Estadísticas, impresión de inventario, parámetros y catálogos configurables | trabajes informes o configuración |
 | `05-requerimientos.md` | Requerimientos con prioridad y estado, y metas no funcionales | planees o priorices |
 | `06-preguntas-abiertas.md` | Dudas sin resolver, con propuesta por defecto, y las ya resueltas | tu tarea dependa de algo no decidido |
+| `fuentes/` | Reglas entregadas en CSV: `horarios.csv` (bloques y plazos) y `sanciones.csv` (66 reglas). Reproducen las tablas del sitio anterior (`horarios.html` y `sanciones.html`); se corrigieron contra él el 2026-12-23 (Contradicciones entre fuentes, en `03-circulacion.md`) | necesites el dato original de una regla de circulación |
 
 ## Convenciones
 
+- **Precedencia de las fuentes:** respuestas de la biblioteca (P y Q) > CSV de `fuentes/` > reglamento de 1999 (citado como "art. N"). La regla que pierde no se borra: se anota con su fuente en `03-circulacion.md`, "Contradicciones entre fuentes".
 - **Prioridad:** M indispensable para la primera versión, S deseable, C solo si hay tiempo. Las marcadas "(propuesta)" no las ha confirmado la universidad.
 - **Estado:** `pendiente`, `en curso` o `hecho`.
 - **"Por confirmar":** dato no validado. Constrúyelo configurable y aislado.
@@ -23,7 +25,7 @@ Versión: 2026-11-30. Cliente: Departamento de Servicios Bibliotecarios, Documen
 
 ## Punto de partida
 
-El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones y calendario), el registro e inicio de sesión con correo y contraseña (con límite de intentos), la configuración (parámetros y catálogos), la captura de títulos y ejemplares, la búsqueda y la ficha pública, la pantalla de usuarios, las estadísticas del acervo y la migración de los libros heredados. El panel `/admin` exige rol de personal. Préstamos (y sus estadísticas), devoluciones y sanciones siguen siendo vistas sin datos ni lógica. `01-dominio.md` indica qué falta del esquema.
+El proyecto es un prototipo de interfaz (componentes y vistas para mostrar el diseño al cliente). Ya están hechos: el esquema adaptado a esta spec en `src/db/schema/` (salvo sanciones, calendario y la división de `trabajador` en `empleado` y `profesor`), el registro e inicio de sesión con correo y contraseña (con límite de intentos), la configuración (parámetros y catálogos), la captura de títulos y ejemplares, la búsqueda y la ficha pública, la pantalla de usuarios, las estadísticas del acervo y la migración de los libros heredados. El panel `/admin` exige rol de personal. Préstamos (y sus estadísticas), devoluciones y sanciones siguen siendo vistas sin datos ni lógica. `01-dominio.md` indica qué falta del esquema.
 
 ## Orden de implementación sugerido
 
