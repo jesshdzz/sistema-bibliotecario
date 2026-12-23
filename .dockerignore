@@ -29,3 +29,6 @@ compose*.yml
 .DS_Store
 Thumbs.db
 *.log
+
+*.sql
+*.conflictos.csv
