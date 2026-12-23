@@ -72,7 +72,7 @@ Salen de comparar `fuentes/horarios.csv`, `fuentes/sanciones.csv` y el reglament
 
 **Q56. ¿Cuántos días corresponden a `RAD` (devolución tardía del material adicional)?** El CSV decía 1, 3, 5, 8 y definitiva, los mismos días que `DLT`; el sistema anterior difiere desde la 3.ª falta, y el sitio anterior (`sanciones.html`, 2026-12-23) da 1, 3, 8, 15, 30 y definitiva, en seis niveles. Por defecto: los del sitio; el CSV se corrigió así (2026-12-23).
 
-**Q57. ¿Qué días no son hábiles?** Falta el calendario de feriados y suspensiones, que decide el vencimiento a domicilio. Por defecto: vacío; solo se saltan sábados y domingos.
+**Q57. ¿Qué días no son hábiles?** Falta el calendario de feriados y suspensiones, que decide los días abiertos y el vencimiento a domicilio. Por defecto: la tabla `dia_no_habil` vacía; el vencimiento solo se salta sábados y domingos.
 
 **Q63. ¿Sigue vigente la restricción a domicilio de los libros muy solicitados?** Solo la menciona el sitio anterior (`restriccion.html`, 2026-12-23): si el usuario se llevó el mismo libro a domicilio en los últimos 2 días hábiles (lunes a viernes) y los ejemplares disponibles se agotaron el día hábil anterior, no puede reservarlo a domicilio hasta las 16:00; al elegirlo, el sistema le avisa «Este libro se le prestó recientemente a domicilio y es muy solicitado». Por defecto (propuesta): no se aplica; si sigue vigente, los 2 días y las 16:00 van en `parametro`.
 

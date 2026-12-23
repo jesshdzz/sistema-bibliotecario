@@ -45,7 +45,7 @@ Prioridad: M indispensable, S deseable, C solo si hay tiempo. Estado: pendiente,
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-18 | Solicitud en línea eligiendo modalidad (casa o sala), con cuenta regresiva de 30 minutos | M | pendiente |
+| RF-18 | Solicitud en línea eligiendo modalidad (casa o sala), solo dentro de un bloque del horario, con cuenta regresiva de 30 minutos o hasta el fin del bloque (`03-circulacion.md`, Plazos) | M | pendiente |
 | RF-19 | Apartado del ejemplar y liberación automática al vencer la ventana | M | pendiente |
 | RF-20 | Evitar doble apartado del mismo ejemplar y más de un préstamo vivo por alumno | M | pendiente |
 | RF-21 | El alumno puede cancelar su solicitud antes de recoger | M | pendiente |

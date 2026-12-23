@@ -39,11 +39,11 @@ Reglas de implementación:
 
 Valores por defecto tomados de las respuestas de la universidad. "Por definir" significa que no hay dato: crea la clave, no un valor inventado.
 
-Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `biblioteca.dias_no_habiles`, `usuarios.modalidades_por_tipo` y `prestamo.max_dias_profesor` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` sigue guardado con la forma anterior, `{ dias, abre, cierra }`; pasa a bloques con circulación (2026-12-23).
+Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `usuarios.modalidades_por_tipo` y `prestamo.max_dias_profesor` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` sigue guardado con la forma anterior, `{ dias, abre, cierra }`; pasa a bloques con circulación (2026-12-23).
 
 | Clave | Valor inicial | Origen |
 |---|---|---|
-| `prestamo.ventana_recogida_min` | 30, en todas las modalidades (Q51) | P6 |
+| `prestamo.ventana_recogida_min` | 30, en todas las modalidades (Q51), o hasta el fin del bloque si llega antes | P6 |
 | `prestamo.max_libros` | 3 | P8 |
 | `prestamo.hora_vencimiento` | `10:00` del siguiente día de vencimiento (`03-circulacion.md`, Plazos); alumnos y empleados a domicilio | P7 |
 | `prestamo.max_dias_profesor` | 15 (Q52) | Art. 20 |
@@ -54,8 +54,7 @@ Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.
 | `registro.dominios_alumno` | `["gs.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]`; vale para empleados y profesores | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } }` | Decisión 2026-11-21; `MAE` es propuesta (Q37) |
-| `biblioteca.horario` | Lista de bloques por día, con las modalidades que admite cada uno: `[{ dias: [1, 2, 3, 4, 5], desde: "07:00", hasta: "20:00", fin: "20:00", modalidades: ["domicilio", "sala", "fotocopia"] }]` (1 es lunes). Se solicita de `desde` a `hasta`; `fin` es la hora máxima de devolución en sala (el "máx." del CSV). Los bloques de una misma modalidad no se enciman en un mismo día. Se muestra en el inicio | Horas: P3; bloques: CSV, cuyas horas quedan por confirmar (Q50) |
-| `biblioteca.dias_no_habiles` | vacío; calendario por definir (suspensiones, feriados; Q57) | P7 |
+| `biblioteca.horario` | Lista de bloques por día, con las modalidades que admite cada uno: `[{ dias: [1, 2, 3, 4, 5], desde: "07:00", hasta: "20:00", fin: "20:00", modalidades: ["domicilio", "sala", "fotocopia"] }]` (1 es lunes). Se solicita desde `desde` y antes de `hasta`; `fin` es el límite para recoger y entregar en cualquier modalidad y para devolver en sala (el "máx." del CSV). En un mismo día, los bloques de una misma modalidad no se enciman contando hasta `fin`, no solo hasta `hasta`. Cómo se usan, en `03-circulacion.md`, Plazos. Se muestra en el inicio | Horas: P3; bloques: CSV, cuyas horas quedan por confirmar (Q50) |
 | `usuarios.modalidades_por_tipo` | alumno, empleado, profesor: casa, fotocopia, sala; público: sala y fotocopia | P1 |
 | `formulario.campos_obligatorios` | título, categoría y un ejemplar (propuesta) | Q10 |
 | `informes.encabezado` | nombre: Departamento de Servicios Bibliotecarios, Documentales y Archivo Histórico de Minería (nombre oficial, 2026-11-30); logotipo por definir | Q13 |
@@ -70,6 +69,7 @@ Catálogos iniciales:
 | Países | Lista de países; por definir si con códigos MARC | Q11; sembrados 198 sin códigos MARC (2026-12-16): los Estados de la ONU, Ciudad del Vaticano, Palestina, Taiwán, Puerto Rico y Hong Kong. Los que ya no existen (Unión Soviética, Checoslovaquia…) se agregan desde la configuración si hacen falta |
 | Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial; hoy es texto libre, falta el catálogo |
 | Tipos de usuario | Alumno, empleado, profesor, público | P1; `trabajador` se divide en empleado y profesor (2026-12-23) |
+| `dia_no_habil` | Vacío; calendario por definir (suspensiones, feriados; Q57) | P7. Tabla propia (fecha y motivo), no `catalogo_valor` ni parámetro; se edita aquí |
 | `sancion_regla` | Las 66 filas de `fuentes/sanciones.csv` | Tabla propia, no `catalogo_valor`; reemplaza al parámetro `sancion.tabla` (2026-12-23). Columnas en `01-dominio.md`; se edita aquí y solo tiene efecto con `sancion.multas_activas` |
 
 Cualquier regla nueva que mencione el cliente entra aquí primero como parámetro o catálogo, y recién después como código.
