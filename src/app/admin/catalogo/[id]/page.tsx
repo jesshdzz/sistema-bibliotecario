@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AvisoGuardado } from "@/components/aviso-guardado";
 import { Identificadores } from "@/components/identificadores";
-import { AvisoGuardado } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -14,6 +14,7 @@ import {
   uno,
 } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { getParametro } from "@/lib/parametros";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 import { FichaTitulo } from "./ficha-titulo";
@@ -46,9 +47,10 @@ export default async function EditarTitulo({
   const aviso = AVISOS[uno(sp.aviso)];
   const volver = rutaPropia(uno(sp.volver), "/admin/catalogo");
   const nuevo = id === "nuevo";
-  const [titulo, opciones] = await Promise.all([
+  const [titulo, opciones, obligatorios] = await Promise.all([
     nuevo ? undefined : obtenerTitulo(id),
     opcionesCatalogo(),
+    getParametro("formulario.campos_obligatorios"),
   ]);
   if (!nuevo && !titulo) notFound();
   // El sistema anterior solo guardaba el día. En un alta es la hora actual; la definitiva la pone la base al registrar.
@@ -64,6 +66,7 @@ export default async function EditarTitulo({
             ? "Ficha bibliográfica y ejemplares del título."
             : "Registra la ficha bibliográfica y sus ejemplares."
         }
+        volver={volver}
         accion={
           titulo &&
           (titulo.migrado ? (
@@ -100,12 +103,12 @@ export default async function EditarTitulo({
         </div>
       )}
 
+      <h2 className="sr-only">Datos del título</h2>
       {titulo && !edita ? (
         <FichaTitulo
           titulo={titulo}
           opciones={opciones}
           fechaCaptura={fechaCaptura}
-          volver={volver}
         />
       ) : (
         <FormularioTitulo
@@ -114,6 +117,7 @@ export default async function EditarTitulo({
           nuevo={nuevo}
           fechaCaptura={fechaCaptura}
           volver={volver}
+          obligatorios={obligatorios}
         />
       )}
 
