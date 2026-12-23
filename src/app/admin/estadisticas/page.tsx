@@ -26,7 +26,6 @@ export const metadata: Metadata = { title: "Estadísticas" };
 const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 const numero = (n: number) => n.toLocaleString("es-MX");
 
-// Clases principales de la clasificación de la Biblioteca del Congreso (LCC).
 const CLASES: Record<string, string> = {
   A: "Obras generales",
   B: "Filosofía, psicología y religión",
@@ -79,8 +78,6 @@ const SinDatos = () => (
   <p className="text-base-content/70">No hay datos con estos filtros.</p>
 );
 
-// El valor siempre va escrito: la barra sólo lo acompaña, así la lista se lee
-// igual sin color y con lector de pantalla.
 function Barra({
   etiqueta,
   valor,
@@ -138,39 +135,53 @@ function Barras({
   );
 }
 
+const MAX_COLUMNAS = 36;
+
 function Columnas({ filas }: { filas: Fila[] }) {
   if (!filas.length) return <SinDatos />;
   const max = Math.max(1, ...filas.map((f) => f.total));
+  const compacta = filas.length > MAX_COLUMNAS / 2;
+  const giro = compacta ? "rotate-180 [writing-mode:vertical-rl]" : "";
+  const largo = Math.max(...filas.map((f) => String(f.etiqueta).length));
   return (
-    // row-reverse: si no caben todas, el desplazamiento empieza en las más recientes.
-    <div className="flex flex-row-reverse overflow-x-auto">
-      {/* Orden invertido: se lee «sep, 163» pero el valor se ve sobre la columna. */}
-      <ol className="flex min-w-full flex-none">
-        {filas.map(({ clave, etiqueta, total }) => (
-          <li
-            key={clave}
-            className="flex min-w-8 flex-1 flex-col-reverse items-center"
-          >
-            <span className="w-full border-t border-base-300 pt-1.5 text-center text-xs text-base-content/70">
-              {etiqueta}
-            </span>
-            <div
-              aria-hidden="true"
-              className="w-5 rounded-t bg-primary"
-              style={{ height: (total / max) * 200 }}
-            />
-            <span className="mb-1 text-xs font-medium tabular-nums">
-              {numero(total)}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <>
+      {filas.length > 8 && (
+        <p className="mb-3 text-sm text-base-content/70 sm:hidden">
+          Desliza la gráfica para ver las columnas anteriores.
+        </p>
+      )}
+      <div className="flex flex-row-reverse overflow-x-auto">
+        <ol className="flex min-w-full flex-none">
+          {filas.map(({ clave, etiqueta, total }) => (
+            <li
+              key={clave}
+              className={`flex flex-1 flex-col-reverse items-center ${compacta ? "min-w-4" : "min-w-8"}`}
+            >
+              <span
+                className="flex w-full items-start justify-center border-t border-base-300 pt-1.5 text-center text-xs text-base-content/70"
+                style={
+                  compacta ? { height: `calc(${largo}ch + 1rem)` } : undefined
+                }
+              >
+                <span className={giro}>{etiqueta}</span>
+              </span>
+              <div
+                aria-hidden="true"
+                className={`rounded-t bg-primary ${compacta ? "w-3" : "w-5"}`}
+                style={{ height: (total / max) * 200 }}
+              />
+              <span
+                className={`mb-1 text-xs font-medium tabular-nums ${giro}`.trim()}
+              >
+                {numero(total)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
   );
 }
-
-// Más columnas ya no se leen: por mes, son los últimos tres años.
-const MAX_COLUMNAS = 36;
 
 export default async function Estadisticas({
   searchParams,
