@@ -47,7 +47,7 @@ test("la matrícula lleva 10 dígitos, sin letras", () => {
 });
 
 test("el número de trabajador solo lleva dígitos", () => {
-  const entrada = { email, tipoSolicitado: "trabajador" };
+  const entrada = { email, tipoSolicitado: "empleado" };
   for (const numeroTrabajador of ["T-9", "1 09"])
     expect(datosRegistro({ ...entrada, numeroTrabajador }, ctx)).toEqual({
       error: "El número de trabajador solo lleva dígitos.",
@@ -78,28 +78,34 @@ test("carrera y semestre contra el catálogo", () => {
   expect(con("ICO", 11)).toHaveProperty("error");
 });
 
-test("trabajador sin número falla; con número descarta datos de alumno", () => {
+test.each([
+  "empleado",
+  "profesor",
+])("%s sin número falla; con número descarta datos de alumno", (tipoSolicitado) => {
+  expect(datosRegistro({ tipoSolicitado, email }, ctx)).toEqual({
+    error: "El número de trabajador es obligatorio.",
+    campo: "numeroTrabajador",
+  });
   expect(
-    datosRegistro({ tipoSolicitado: "trabajador", email }, ctx),
-  ).toHaveProperty("error");
-  expect(
-    datosRegistro(
-      {
-        ...alumno,
-        tipoSolicitado: "trabajador",
-        numeroTrabajador: "109",
-      },
-      ctx,
-    ),
+    datosRegistro({ ...alumno, tipoSolicitado, numeroTrabajador: "109" }, ctx),
   ).toEqual({
     datos: {
-      tipoSolicitado: "trabajador",
+      tipoSolicitado,
       matricula: null,
       carrera: null,
       semestre: null,
       numeroTrabajador: "109",
     },
   });
+});
+
+test("«trabajador» ya no es un tipo", () => {
+  expect(
+    datosRegistro(
+      { email, tipoSolicitado: "trabajador", numeroTrabajador: "109" },
+      ctx,
+    ),
+  ).toHaveProperty("error");
 });
 
 test("público (o ausente) descarta campos extra", () => {
@@ -126,7 +132,11 @@ const ok = (tipoSolicitado: string, email: string, extra = {}) =>
 test("correo institucional según tipo", () => {
   expect(ok("alumno", "a@gs.utm.mx")).toHaveProperty("datos");
   expect(ok("alumno", "a@mixteco.utm.mx")).toHaveProperty("error");
-  expect(ok("trabajador", "a@mixteco.utm.mx")).toHaveProperty("datos");
+  for (const tipo of ["empleado", "profesor"]) {
+    expect(ok(tipo, "a@gs.utm.mx")).toHaveProperty("datos");
+    expect(ok(tipo, "a@mixteco.utm.mx")).toHaveProperty("datos");
+    expect(ok(tipo, "a@gmail.com")).toHaveProperty("error");
+  }
   expect(ok("publico", "a@gmail.com")).toHaveProperty("datos");
   expect(ok("alumno", "x@evilgs.utm.mx")).toHaveProperty("error");
   expect(ok("alumno", "X@GS.UTM.MX")).toHaveProperty("datos");
