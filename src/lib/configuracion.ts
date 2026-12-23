@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { normalizar } from "./biblioteca";
+import { CATEGORIA_TESIS, normalizar } from "./biblioteca";
 import type { Errores } from "./catalogo";
 import {
   type Cambios,
@@ -79,16 +79,14 @@ export function validarValor(
   };
 }
 
-/** Código de un valor nuevo, o null si no es válido. Ya no cambia: es lo que guardan títulos y cuentas. */
+/** Código que le toca a un valor, o null si no es válido. Es lo que guardan títulos y cuentas. */
 export function codigoDe(
   catalogo: Catalogo,
   entrada: Record<string, unknown>,
 ): string | null {
   if (catalogo === "carrera") {
-    const codigo = String(entrada.codigo ?? "")
-      .trim()
-      .toUpperCase();
-    return /^[A-Z0-9]{1,10}$/.test(codigo) ? codigo : null;
+    const codigo = String(entrada.codigo ?? "").trim();
+    return /^\d{1,10}$/.test(codigo) ? codigo : null;
   }
   return (
     normalizar(String(entrada.etiqueta ?? ""))
@@ -99,7 +97,7 @@ export function codigoDe(
 
 // ---------- Servicio (BD) ----------
 
-const { bitacora, catalogoValor, categoria, parametro } = schema;
+const { bitacora, catalogoValor, categoria, parametro, titulo, user } = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Resultado = { errores?: Errores };
 
@@ -209,33 +207,42 @@ export async function guardarValor({
   usuarioId: string;
 }): Promise<Resultado> {
   const { datos, errores } = validarValor(entrada, catalogo);
-  const codigo = id ? undefined : codigoDe(catalogo, entrada);
-  if (codigo === null) {
-    if (catalogo === "carrera")
-      errores.codigo = "Usa de 1 a 10 letras o números, sin espacios.";
-    else errores.etiqueta ??= "El nombre debe tener letras o números.";
-  }
-  if (Object.keys(errores).length) return { errores };
 
   return enTransaccion(async (tx) => {
     const filas = await tx
       .select()
       .from(catalogoValor)
       .where(eq(catalogoValor.catalogo, catalogo));
+    const antes = filas.find((f) => f.id === id);
+    // Solo el de las carreras se edita. El que ya tenía letras se conserva mientras no se cambie.
+    const conserva =
+      antes && (catalogo !== "carrera" || entrada.codigo === antes.codigo);
+    const codigo = conserva ? antes.codigo : codigoDe(catalogo, entrada);
+    if (codigo === null) {
+      if (catalogo === "carrera")
+        errores.codigo = "Usa de 1 a 10 dígitos, sin letras ni espacios.";
+      else errores.etiqueta ??= "El nombre debe tener letras o números.";
+    }
+    if (codigo === null || Object.keys(errores).length)
+      throw new Rechazo(errores);
     const orden = revisarLista(
       filas.map((f) => ({ ...f, nombre: f.etiqueta })),
       id,
       datos,
     );
-    const mismoCodigo = filas.find((f) => f.codigo === codigo);
+    const mismoCodigo = filas.find((f) => f.codigo === codigo && f.id !== id);
     if (mismoCodigo)
       throw new Rechazo({
         [catalogo === "carrera" ? "codigo" : "etiqueta"]:
           `Ya lo usa «${mismoCodigo.etiqueta}».`,
       });
 
-    const antes = filas.find((f) => f.id === id);
-    const nuevo = { etiqueta: datos.etiqueta, activo: datos.activo, orden };
+    const nuevo = {
+      codigo,
+      etiqueta: datos.etiqueta,
+      activo: datos.activo,
+      orden,
+    };
     if (!antes || !isDeepStrictEqual({ ...antes, ...nuevo }, antes)) {
       const [despues] = antes
         ? await tx
@@ -245,7 +252,7 @@ export async function guardarValor({
             .returning()
         : await tx
             .insert(catalogoValor)
-            .values({ catalogo, codigo: codigo as string, ...nuevo })
+            .values({ catalogo, ...nuevo })
             .returning();
       await tx.insert(bitacora).values({
         usuarioId,
@@ -256,16 +263,27 @@ export async function guardarValor({
         despues,
       });
     }
+    if (antes && antes.codigo !== codigo) {
+      await tx
+        .update(user)
+        .set({ carrera: codigo })
+        .where(eq(user.carrera, antes.codigo));
+      await tx
+        .update(titulo)
+        // La fecha se conserva: nadie editó la ficha, y cambiarla avisaría a quien la tenga abierta.
+        .set({ carrera: codigo, actualizadoEn: sql`${titulo.actualizadoEn}` })
+        .where(eq(titulo.carrera, antes.codigo));
+    }
     const { semestreMax } = datos;
     if (semestreMax !== undefined) {
-      const clave = antes?.codigo ?? (codigo as string);
+      const clave = antes?.codigo ?? codigo;
       const error = await aplicar(
         tx,
         "registro.semestre_max",
         ({ por_defecto, por_carrera: { [clave]: _, ...resto } }) => ({
           por_defecto,
           por_carrera:
-            semestreMax === null ? resto : { ...resto, [clave]: semestreMax },
+            semestreMax === null ? resto : { ...resto, [codigo]: semestreMax },
         }),
         usuarioId,
       );
@@ -293,10 +311,10 @@ export async function guardarCategoria({
       datos,
     );
     const antes = filas.find((f) => f.id === id);
-    if (antes?.nombre === "Tesis" && datos.etiqueta !== "Tesis")
+    if (antes?.nombre === CATEGORIA_TESIS && datos.etiqueta !== CATEGORIA_TESIS)
       throw new Rechazo({
         etiqueta:
-          "El sistema asigna «Tesis» al marcar «Es tesis»: no se puede renombrar.",
+          "El sistema reconoce las tesis por esta categoría: no se puede renombrar.",
       });
     const nuevo = {
       nombre: datos.etiqueta,
