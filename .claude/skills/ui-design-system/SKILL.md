@@ -63,6 +63,9 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 - **Buttons & Inputs Alignment:** Standard interactive controls must use default `md` sizing (`h-10` / `40px`). Only the public search bars over `bg-hero-background` (home and `/catalogo`) use `input-lg` + `btn-lg` (`h-12` / `48px`).
 - **Filter tabs:** `tabs tabs-border` inside a `-mx-3` wrapper; active `tab-active font-semibold text-primary`, the rest `text-base-content/70`.
 - **Result count:** body size, number in `font-semibold`.
+- **Public record (`/catalogo/[id]`):** title, then the availability card, then the record; from `lg` the card is a sticky right column. Links to it carry `volver` so «← Volver» returns to the same search.
+- **Accessibility (WCAG 2.1 AA, required by the spec):** field borders, placeholders and disabled button text get their contrast in `globals.css`; do not lighten them per component. Every layout with the `Navbar` puts `id="contenido"` on its content, the target of «Saltar al contenido».
+- **Column charts:** all columns must fit on desktop; a hidden tallest column makes the scale misleading.
 
 ## 5. Component Usage
 
@@ -81,6 +84,6 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 | Primary action | `solido` `primary`, `md`; `anchoCompleto` only in narrow cards/columns |
 | Final destructive confirmation | `solido` `error` |
 | Header button that opens a destructive action | `contorno` `error` |
-| Row action | `tamano="xs"`; destructive row action: `texto` `error` |
+| Row action | `tamano="xs"`: `contorno` if it opens a page to edit or view, `solido` if it performs the main task of the screen (Entregar, Registrar devolución); destructive: `texto` `error`. Leave out a row action that cannot be used |
 | Cancel / Clear | `texto`, same size as the primary button next to it; clearing filters always reads "Limpiar" |
 | Navigation | `href`; form submit: `type="submit"` |
