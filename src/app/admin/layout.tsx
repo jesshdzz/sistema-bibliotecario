@@ -100,7 +100,9 @@ export default async function AdminLayout({
             </nav>
           }
         >
-          <main className="space-y-8">{children}</main>
+          <main id="contenido" className="space-y-8">
+            {children}
+          </main>
         </PanelLateral>
       </div>
       <Footer />
