@@ -51,7 +51,7 @@ export default async function DetalleUsuario({
 
   return (
     <>
-      <Encabezado titulo={u.nombre} />
+      <Encabezado titulo={u.nombre} volver="/admin/usuarios" />
 
       {aviso && <AvisoGuardado>{aviso}</AvisoGuardado>}
 
