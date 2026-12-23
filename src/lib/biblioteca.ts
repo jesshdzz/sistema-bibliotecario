@@ -85,9 +85,17 @@ export const ROLES: Record<Rol, string> = {
 
 export const TIPOS_USUARIO: Record<TipoUsuario, string> = {
   alumno: "Alumno",
-  trabajador: "Trabajador",
+  empleado: "Empleado",
+  profesor: "Profesor",
   publico: "Público",
 };
+
+/** Los dos tipos con número de trabajador, que es único entre ambos. */
+export const TIPOS_TRABAJADOR = ["empleado", "profesor"] as const;
+export const esTrabajador = (
+  tipo: TipoUsuario,
+): tipo is (typeof TIPOS_TRABAJADOR)[number] =>
+  tipo === "empleado" || tipo === "profesor";
 
 export const MODALIDADES: Record<Modalidad, string> = {
   domicilio: "A domicilio",

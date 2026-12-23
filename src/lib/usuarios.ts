@@ -1,5 +1,6 @@
-import { and, asc, count, eq, ilike, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { TIPOS_TRABAJADOR } from "./biblioteca";
 import { getCarreras } from "./carreras";
 import type { Errores } from "./catalogo";
 import { type Carreras, datosRegistro } from "./registro";
@@ -220,7 +221,7 @@ export async function validarTipo({
               eq(user.matricula, despues.matricula ?? ""),
             )
           : and(
-              eq(user.tipoUsuario, "trabajador"),
+              inArray(user.tipoUsuario, TIPOS_TRABAJADOR),
               eq(user.numeroTrabajador, despues.numeroTrabajador ?? ""),
             ),
       );

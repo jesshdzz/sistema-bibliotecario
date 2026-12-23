@@ -53,10 +53,13 @@ export const auth = betterAuth({
         ],
         input: false,
       },
-      tipoUsuario: { type: ["alumno", "trabajador", "publico"], input: false },
+      tipoUsuario: {
+        type: ["alumno", "empleado", "profesor", "publico"],
+        input: false,
+      },
       estatus: { type: ["activo", "baja"], required: false, input: false },
       tipoSolicitado: {
-        type: ["alumno", "trabajador", "publico"],
+        type: ["alumno", "empleado", "profesor", "publico"],
         required: false,
         input: true,
       },
