@@ -34,7 +34,6 @@ export default async function Catalogo({
             base="/catalogo"
             b={b}
             opciones={opciones}
-            color="secondary"
             placeholder="Título, autor, tema, ISBN o signatura"
           />
         </div>
