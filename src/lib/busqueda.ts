@@ -95,8 +95,10 @@ export function leerBusqueda(
   return b;
 }
 
-const criterios = ({ interno: _, pagina: __, ...c }: Busqueda) => c;
+const criterios = ({ interno: _, pagina: __, ...c }: Busqueda) =>
+  Object.fromEntries(Object.entries(c).filter(([, v]) => v));
 
+/** Un criterio en `undefined` se quita de la ruta. */
 export function rutaBusqueda(base: string, b: Busqueda, pagina: number) {
   return `${base}?${new URLSearchParams({ ...criterios(b), pagina: String(pagina) })}`;
 }
