@@ -114,7 +114,7 @@ Base entregada: `biblioteca_20261119.sql` (PostgreSQL 8.2, sin claves ni restric
 
 | Fecha | Pregunta | Respuesta |
 |---|---|---|
-| 2026-12-23 | Tipos de usuario: empleado y profesor (decisión del equipo; reemplaza en parte la fila del 2026-11-21) | `trabajador` se divide en `empleado`, con plazos y sanciones de alumno, y `profesor`, con los suyos, porque los CSV los tratan distinto. Falta llevarlo al código |
+| 2026-12-23 | Tipos de usuario: empleado y profesor (decisión del equipo; reemplaza en parte la fila del 2026-11-21) | `trabajador` se divide en `empleado`, con plazos y sanciones de alumno, y `profesor`, con los suyos, porque los CSV los tratan distinto. Las cuentas `trabajador` pasan a `empleado` y el personal corrige a los profesores |
 | 2026-12-23 | Tabla de sanciones (decisión del equipo) | Tabla propia `sancion_regla` en lugar del parámetro `sancion.tabla`; la reincidencia se cuenta por tipo de falta. Sigue detrás de `sancion.multas_activas` y a la espera de Q58 a Q62 |
 | 2026-12-23 | Precedencia de las fuentes (decisión del equipo) | Respuestas P y Q > CSV de `fuentes/` > reglamento de 1999; lo que pierde se anota en `03-circulacion.md` |
 | 2026-12-22 | Qué admite cada campo | Cada campo solo deja escribir lo que le corresponde: dígitos en ficha, UTM, tomo, copia, matrícula y códigos; letras en nombres de personas, países, idiomas, carreras y obtenciones. El UTM deja de aceptar letras. Detalle en `02-catalogo-busqueda.md`, sección 1 |

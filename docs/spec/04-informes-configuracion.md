@@ -52,7 +52,7 @@ Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.
 | `sancion.multas_activas` | verdadero (la universidad evalúa eliminarlas) | P11 |
 | `sancion.dias_reposicion` | 30: el material dañado o perdido se repone en menos de esos días | Arts. 25 y 45 |
 | `registro.dominios_alumno` | `["gs.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
-| `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]` | Decisión 2026-11-21 (sin padrón aún) |
+| `registro.dominios_trabajador` | `["gs.utm.mx", "mixteco.utm.mx"]`; vale para empleados y profesores | Decisión 2026-11-21 (sin padrón aún) |
 | `registro.semestre_max` | `{ por_defecto: 10, por_carrera: { POS: 4, MAE: 4 } }` | Decisión 2026-11-21; `MAE` es propuesta (Q37) |
 | `biblioteca.horario` | Lista de bloques por día, con las modalidades que admite cada uno: `[{ dias: [1, 2, 3, 4, 5], desde: "07:00", hasta: "20:00", fin: "20:00", modalidades: ["domicilio", "sala", "fotocopia"] }]` (1 es lunes). Se solicita de `desde` a `hasta`; `fin` es la hora máxima de devolución en sala (el "máx." del CSV). Los bloques de una misma modalidad no se enciman en un mismo día. Se muestra en el inicio | Horas: P3; bloques: CSV, cuyas horas quedan por confirmar (Q50) |
 | `biblioteca.dias_no_habiles` | vacío; calendario por definir (suspensiones, feriados; Q57) | P7 |
