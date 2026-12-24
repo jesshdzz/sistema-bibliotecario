@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { EstadoAccion } from "@/app/admin/catalogo/acciones";
 import * as configuracion from "@/lib/configuracion";
@@ -26,11 +26,12 @@ export async function guardarParametros(
   const usuario = await exigir("gestion");
   const grupo = String(f.get("grupo"));
   if (!Object.hasOwn(GRUPOS, grupo)) return noValido("Grupo");
-  const { errores } = await configuracion.guardarParametros(
+  const r = await configuracion.guardarParametros(
     cambiosFormulario(grupo as Grupo, f),
     usuario.id,
+    f.getAll("confirmar").map(String),
   );
-  return errores ? { errores } : listo("Cambios guardados.");
+  return r.errores || r.avisos ? r : listo("Cambios guardados.");
 }
 
 export async function guardarValor(
@@ -64,4 +65,40 @@ export async function guardarCategoria(
     usuarioId: usuario.id,
   });
   return errores ? { errores } : listo(id.data ? "Guardado." : "Agregado.");
+}
+
+export async function agregarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const { errores, agregados, repetidos } =
+    await configuracion.agregarNoHabiles({
+      entrada: Object.fromEntries(f),
+      usuarioId: usuario.id,
+    });
+  if (errores) return { errores };
+  return listo(
+    `Días agregados: ${agregados}.${repetidos ? ` Ya estaban: ${repetidos}.` : ""}`,
+  );
+}
+
+export async function quitarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const rango = z
+    .object({ del: z.iso.date(), al: z.iso.date() })
+    .safeParse(Object.fromEntries(f));
+  if (!rango.success) return noValido("Rango");
+  const { errores, quitados } = await configuracion.quitarNoHabiles({
+    ...rango.data,
+    usuarioId: usuario.id,
+  });
+  if (errores) {
+    refresh();
+    return { errores };
+  }
+  return listo(`Días quitados: ${quitados}.`);
 }
