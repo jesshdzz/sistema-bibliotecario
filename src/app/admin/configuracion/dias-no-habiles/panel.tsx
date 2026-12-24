@@ -1,128 +1,190 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import type { EstadoAccion } from "@/app/admin/catalogo/acciones";
-import {
-  BotonEnviar,
-  CampoAccion,
-  FormularioAccion,
-} from "@/components/formulario-accion";
+import { escribirNumero } from "@/components/entrada-numero";
+import { BotonEnviar, FormularioAccion } from "@/components/formulario-accion";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
-import { Entrada } from "@/components/ui/campo";
 import { Modal } from "@/components/ui/modal";
 import { Seccion } from "@/components/ui/pagina";
 import { Tabla } from "@/components/ui/tabla";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
-import { dias } from "@/lib/biblioteca";
+import { dias, type TipoNoHabil } from "@/lib/biblioteca";
+import { sumarMeses, textoRango } from "@/lib/calendario";
 import type { GrupoNoHabil } from "@/lib/configuracion";
-import { agregarNoHabiles, quitarNoHabiles } from "../acciones";
+import {
+  agregarNoHabiles,
+  editarNoHabiles,
+  quitarNoHabiles,
+} from "../acciones";
+import { Calendario } from "./calendario";
+import { CamposNoHabil, EtiquetaTipo } from "./campos";
 
-/** `texto`: el rango ya escrito; la función que lo arma vive en el servidor. */
-type Grupo = GrupoNoHabil & { texto: string };
+const VACIO = { del: "", al: "", tipo: "otro" as TipoNoHabil };
+const enfocar = (b: HTMLButtonElement | null) => b?.focus();
 
 export function PanelNoHabiles({
-  proximos,
-  anteriores,
+  grupos,
+  hoy,
 }: {
-  proximos: Grupo[];
-  anteriores: Grupo[];
+  grupos: GrupoNoHabil[];
+  hoy: string;
 }) {
+  const campos = useRef<HTMLDivElement>(null);
   const modal = useRef<HTMLDialogElement>(null);
-  const aviso = useRef<HTMLDivElement>(null);
-  const [elegido, setElegido] = useState<Grupo>();
-  // Solo se ve el mensaje de lo último que se hizo: agregar o quitar.
-  const [ultima, setUltima] = useState<"agregar" | "quitar">();
-  const [quitado, quitar, quitando] = useActionState(
-    async (estado: EstadoAccion, f: FormData) => {
-      const r = await quitarNoHabiles(estado, f);
-      modal.current?.close();
-      setUltima("quitar");
-      return r;
-    },
-    undefined,
-  );
-  const error = quitado?.errores?.form;
+  const alerta = useRef<HTMLDivElement>(null);
+  const [mes, setMes] = useState(hoy.slice(0, 7));
+  const [rango, setRango] = useState(VACIO);
+  const [altas, setAltas] = useState(0);
+  const [apertura, setApertura] = useState(0);
+  const [elegido, setElegido] = useState<GrupoNoHabil>();
+  const [confirmando, setConfirmando] = useState(false);
+  const [quitando, iniciar] = useTransition();
+  const [aviso, setAviso] = useState<{
+    texto: string;
+    tono: "success" | "error";
+    foco?: boolean;
+  }>();
 
   useEffect(() => {
-    if (quitado) aviso.current?.focus();
-  }, [quitado]);
+    if (apertura) modal.current?.showModal();
+  }, [apertura]);
+  useEffect(() => {
+    if (aviso?.foco) alerta.current?.focus();
+  }, [aviso]);
 
-  const tabla = (grupos: Grupo[]) => (
-    <Tabla columnas={["Fechas", "Motivo", "Acciones"]}>
-      {grupos.map((g) => (
+  const abrir = (grupo: GrupoNoHabil) => {
+    setElegido(grupo);
+    setConfirmando(false);
+    setApertura((n) => n + 1);
+  };
+  const cerrar = (r: EstadoAccion) => {
+    modal.current?.close();
+    const error = r?.errores?.form;
+    setAviso({
+      texto: error ?? r?.mensaje ?? "",
+      tono: error ? "error" : "success",
+      foco: true,
+    });
+  };
+
+  const agregar = async (estado: EstadoAccion, f: FormData) => {
+    const r = await agregarNoHabiles(estado, f);
+    if (r?.mensaje) {
+      setAltas((n) => n + 1);
+      setRango(VACIO);
+      setAviso({ texto: r.mensaje, tono: "success" });
+    }
+    return r;
+  };
+  const editar = async (estado: EstadoAccion, f: FormData) => {
+    const r = await editarNoHabiles(estado, f);
+    if (r?.mensaje) cerrar(r);
+    return r;
+  };
+  const quitar = () =>
+    iniciar(async () => {
+      const f = new FormData();
+      f.set("del", elegido?.del ?? "");
+      f.set("al", elegido?.al ?? "");
+      cerrar(await quitarNoHabiles(undefined, f));
+    });
+
+  const alCambiar = (campo: HTMLInputElement) => {
+    const f = new FormData(campo.form ?? undefined);
+    setRango({
+      del: String(f.get("del")),
+      al: String(f.get("al")),
+      tipo: f.get("tipo") as TipoNoHabil,
+    });
+    setAviso(undefined);
+    const escrito = campo.value.slice(0, 7);
+    if (campo.type !== "date" || escrito < "2000" || escrito > "2100-12")
+      return;
+    const dosMeses = window.matchMedia("(min-width: 48rem)").matches;
+    if (escrito !== mes && !(dosMeses && escrito === sumarMeses(mes, 1)))
+      setMes(escrito);
+  };
+  const alMarcar = (del: string, al: string) => {
+    for (const [nombre, valor] of Object.entries({ del, al })) {
+      const campo = campos.current?.querySelector<HTMLInputElement>(
+        `[name="${nombre}"]`,
+      );
+      if (campo) escribirNumero(campo, valor);
+    }
+    setMes(mes);
+  };
+
+  const tabla = (lista: GrupoNoHabil[]) => (
+    <Tabla columnas={["Fechas", "Tipo", "Motivo", "Acciones"]}>
+      {lista.map((g) => (
         <tr key={g.del}>
-          <td>{g.texto}</td>
+          <td>{textoRango(g.del, g.al)}</td>
+          <td className="whitespace-nowrap">
+            <EtiquetaTipo tipo={g.tipo} />
+          </td>
           <td className="wrap-break-word">{g.motivo}</td>
           <td>
             <Boton
-              variante="texto"
-              color="error"
+              variante="contorno"
               tamano="xs"
-              className="-ml-2"
-              onClick={() => {
-                setElegido(g);
-                modal.current?.showModal();
-              }}
+              aria-label={`Editar ${g.motivo}: ${textoRango(g.del, g.al)}`}
+              onClick={() => abrir(g)}
             >
-              Quitar
-              <span className="sr-only">
-                {g.motivo}: {g.texto}
-              </span>
+              Editar
             </Boton>
           </td>
         </tr>
       ))}
     </Tabla>
   );
+  const proximos = grupos.filter((g) => g.al >= hoy);
+  const anteriores = grupos.filter((g) => g.al < hoy).reverse();
+  const cuantos = dias(elegido?.dias ?? 0);
 
   return (
     <>
-      <Seccion titulo="Agregar">
-        <Tarjeta>
-          <FormularioAccion
-            accion={async (estado, f) => {
-              const r = await agregarNoHabiles(estado, f);
-              setUltima("agregar");
-              return r;
-            }}
-            ocultarMensaje={ultima === "quitar"}
-            className="flex flex-col gap-x-4 p-4 sm:flex-row sm:flex-wrap sm:items-start"
-          >
-            <CampoAccion nombre="del" etiqueta="Del" obligatorio>
-              <Entrada
-                type="date"
-                name="del"
-                required
-                className="w-full sm:w-44"
-              />
-            </CampoAccion>
-            <CampoAccion nombre="al" etiqueta="Al">
-              <Entrada type="date" name="al" className="w-full sm:w-44" />
-            </CampoAccion>
-            <div className="min-w-56 flex-1">
-              <CampoAccion nombre="motivo" etiqueta="Motivo" obligatorio>
-                <Entrada name="motivo" required maxLength={120} />
-              </CampoAccion>
-            </div>
-            <div className="mt-2 sm:mt-10">
-              <BotonEnviar>Agregar</BotonEnviar>
+      <Seccion titulo="Calendario">
+        <Tarjeta className="p-4 sm:p-6">
+          <p className="text-sm text-base-content/70">
+            <span className="pointer-coarse:hidden">
+              Mantén pulsado el mouse del primer día al último, o haz clic en
+              cada uno. Para editar o quitar, haz clic en un día marcado.
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              Toca el primer día y luego el último. Para editar o quitar, toca
+              un día marcado.
+            </span>{" "}
+            Para un solo día, deja «Al» vacío.
+          </p>
+          <FormularioAccion accion={agregar} ocultarMensaje>
+            <div ref={campos}>
+              <CamposNoHabil
+                key={altas}
+                alCambiar={alCambiar}
+                accion={<BotonEnviar>Agregar</BotonEnviar>}
+              >
+                <Calendario
+                  grupos={grupos}
+                  rango={rango}
+                  mes={mes}
+                  hoy={hoy}
+                  alCambiarMes={setMes}
+                  alMarcar={alMarcar}
+                  alElegir={abrir}
+                />
+              </CamposNoHabil>
             </div>
           </FormularioAccion>
         </Tarjeta>
-        <p className="mt-3 text-sm text-base-content/70">
-          Para un solo día, deja «Al» vacío. Para corregir un rango, quítalo y
-          vuelve a capturarlo.
-        </p>
-      </Seccion>
-      <Seccion titulo="Próximos">
-        {ultima === "quitar" && quitado && (
-          <div ref={aviso} tabIndex={-1} className="aparece mb-4">
-            <Alerta tono={error ? "error" : "success"}>
-              {error ?? quitado.mensaje}
-            </Alerta>
+        {aviso && (
+          <div ref={alerta} tabIndex={-1} className="aparece mt-4">
+            <Alerta tono={aviso.tono}>{aviso.texto}</Alerta>
           </div>
         )}
+      </Seccion>
+      <Seccion titulo="Próximos">
         {proximos.length === 0 ? (
           <Vacio>No hay días no hábiles próximos.</Vacio>
         ) : (
@@ -139,23 +201,58 @@ export function PanelNoHabiles({
       )}
       <Modal
         ref={modal}
-        titulo={`¿Quitar ${dias(elegido?.dias ?? 0)}?`}
+        titulo={confirmando ? `¿Quitar ${cuantos}?` : "Editar días no hábiles"}
         acciones={
-          <>
-            <Boton variante="texto" onClick={() => modal.current?.close()}>
-              Cancelar
-            </Boton>
-            <form action={quitar}>
-              <input type="hidden" name="del" value={elegido?.del ?? ""} />
-              <input type="hidden" name="al" value={elegido?.al ?? ""} />
-              <Boton type="submit" color="error" disabled={quitando}>
-                Quitar {dias(elegido?.dias ?? 0)}
+          confirmando && (
+            <>
+              <Boton
+                ref={enfocar}
+                variante="texto"
+                onClick={() => setConfirmando(false)}
+              >
+                Volver
               </Boton>
-            </form>
-          </>
+              <Boton color="error" disabled={quitando} onClick={quitar}>
+                Quitar {cuantos}
+              </Boton>
+            </>
+          )
         }
       >
-        {elegido?.texto}: {elegido?.motivo}.
+        {elegido && (
+          <>
+            {confirmando && (
+              <p>
+                {textoRango(elegido.del, elegido.al)}: {elegido.motivo}.
+              </p>
+            )}
+            {/* Se oculta, no se desmonta: al volver sigue lo escrito. */}
+            <div hidden={confirmando}>
+              <FormularioAccion key={apertura} accion={editar} ocultarMensaje>
+                <input type="hidden" name="originalDel" value={elegido.del} />
+                <input type="hidden" name="originalAl" value={elegido.al} />
+                <CamposNoHabil inicial={elegido} />
+                <div className="mt-6 flex flex-wrap justify-end gap-2">
+                  <Boton
+                    variante="texto"
+                    color="error"
+                    className="mr-auto"
+                    onClick={() => setConfirmando(true)}
+                  >
+                    Quitar
+                  </Boton>
+                  <Boton
+                    variante="texto"
+                    onClick={() => modal.current?.close()}
+                  >
+                    Cancelar
+                  </Boton>
+                  <BotonEnviar>Guardar cambios</BotonEnviar>
+                </div>
+              </FormularioAccion>
+            </div>
+          </>
+        )}
       </Modal>
     </>
   );
