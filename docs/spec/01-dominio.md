@@ -36,7 +36,8 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | `titulo_busqueda`: un texto normalizado por título (título, autor, mención, datos anexos, materias y contenido) con índices GIN. La mantienen disparadores sobre `titulo` y `titulo_materia` (`drizzle/0014_texto_busqueda.sql`); el código no la escribe | Hecho (2026-12-15) |
 | Coherencia de préstamos: `check` de fechas según el estado y disparadores que exigen ítems vivos solo en préstamos vivos | Hecho (2026-12-22); la función de servicio que cambia los estados llega con circulación |
 | `numero_apartado`: fichas y UTM que la migración dejó fuera, para no ofrecerlos como libres | Hecho (2026-12-22). La llena `pnpm migracion:libros`: una base cargada antes de esa fecha los muestra como libres hasta repetir la migración |
-| `llamado_atencion`, `sancion`, `sancion_regla`, `dia_no_habil` | Pendiente |
+| `dia_no_habil` | Hecho (2026-12-23), `drizzle/0021_dia_no_habil.sql`; se captura y se quita por rango (`src/lib/configuracion.ts`). Falta el recálculo de préstamos, que llega con la función de cambios de estado |
+| `llamado_atencion`, `sancion`, `sancion_regla` | Pendiente |
 | `tipo_usuario`: dividir `trabajador` en `empleado` y `profesor` (enum, cuentas existentes, registro y validación) | Hecho (2026-12-23), `drizzle/0019_dividir_trabajador.sql`. Las cuentas `trabajador` pasan a `empleado`; el personal corrige a los profesores en `/admin/usuarios` |
 | Semilla de `categoria` (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) | Hecho (2026-11-24) |
 | `titulo_isbn` (varios ISBN por título, sin unicidad global; se quitó `titulo.isbn`), `ejemplar.obtencion` con el catálogo editable `obtencion` (compra, donación, reposición) | Hecho (2026-11-24) |

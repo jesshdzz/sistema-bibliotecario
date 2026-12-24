@@ -39,7 +39,7 @@ Reglas de implementación:
 
 Valores por defecto tomados de las respuestas de la universidad. "Por definir" significa que no hay dato: crea la clave, no un valor inventado.
 
-Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. Se agregarán al usarse `usuarios.modalidades_por_tipo`, `prestamo.dias_domicilio` y `prestamo.max_dias_profesor` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` sigue guardado con la forma anterior, `{ dias, abre, cierra }`; pasa a bloques con circulación (2026-12-23).
+Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.horario`, `prestamo.*`, `sala.horas`, `sancion.llamados_para_sancion`, `sancion.multas_activas`, `registro.*` y `formulario.campos_obligatorios`. Las de préstamos y sanciones todavía no tienen efecto: las leerá circulación. `prestamo.dias_domicilio` y `prestamo.max_dias_profesor` se editan desde 2026-12-23. Se agregarán al usarse `usuarios.modalidades_por_tipo` (circulación), `sancion.dias_reposicion` (sanciones) e `informes.encabezado` (informes). `biblioteca.horario` se guarda y se edita por bloques (2026-12-23); `drizzle/0020_horario_bloques.sql` convierte el que tuviera la forma anterior, `{ dias, abre, cierra }`, con `hasta` 30 minutos antes del cierre.
 
 | Clave | Valor inicial | Origen |
 |---|---|---|
@@ -70,7 +70,7 @@ Catálogos iniciales:
 | Países | Lista de países; por definir si con códigos MARC | Q11; sembrados 198 sin códigos MARC (2026-12-16): los Estados de la ONU, Ciudad del Vaticano, Palestina, Taiwán, Puerto Rico y Hong Kong. Los que ya no existen (Unión Soviética, Checoslovaquia…) se agregan desde la configuración si hacen falta |
 | Motivos de baja | Extravío, deterioro, donación (del informe; por confirmar) | Baja con historial; hoy es texto libre, falta el catálogo |
 | Tipos de usuario | Alumno, empleado, profesor, público | P1; `trabajador` se divide en empleado y profesor (2026-12-23) |
-| `dia_no_habil` | Vacío; calendario por definir (suspensiones, feriados; Q57) | P7. Tabla propia (fecha y motivo), no `catalogo_valor` ni parámetro; se edita aquí: se captura por rango (del, al, motivo) y se guarda una fila por fecha |
+| `dia_no_habil` | Vacío; calendario por definir (suspensiones, feriados; Q57) | P7. Tabla propia (fecha y motivo), no `catalogo_valor` ni parámetro; se edita en `/admin/configuracion/dias-no-habiles` (2026-12-23): se captura y se quita por rango (del, al, motivo; sin «Al», es un solo día) y se guarda una fila por fecha. Quién los captura, en Q67 |
 | `sancion_regla` | Las 66 filas de `fuentes/sanciones.csv` | Tabla propia, no `catalogo_valor`; reemplaza al parámetro `sancion.tabla` (2026-12-23). Columnas en `01-dominio.md`; se edita aquí y solo tiene efecto con `sancion.multas_activas` |
 
 Cualquier regla nueva que mencione el cliente entra aquí primero como parámetro o catálogo, y recién después como código.

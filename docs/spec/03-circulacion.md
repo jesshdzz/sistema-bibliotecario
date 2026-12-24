@@ -30,7 +30,7 @@ Los bloques son los de `biblioteca.horario` (`desde`, `hasta`, `fin` y las modal
 | Préstamo | Vence | Fuente |
 |---|---|---|
 | Sala | `min(entrega + sala.horas, fin del bloque)`, con el bloque de la entrega; su `fin` es el "máx." del CSV | P14, CSV |
-| Domicilio, `alumno` y `empleado` | A `prestamo.hora_vencimiento` del **día de vencimiento** que resulte de contar `prestamo.dias_domicilio` después del día de la entrega; con 1, el siguiente | P7, CSV, art. 5 |
+| Domicilio, `alumno`, `empleado` y `publico` (este, solo si `usuarios.modalidades_por_tipo` le permite domicilio; el cálculo no lo revisa) | A `prestamo.hora_vencimiento` del **día de vencimiento** que resulte de contar `prestamo.dias_domicilio` después del día de la entrega; con 1, el siguiente | P7, CSV, art. 5 |
 | Domicilio, `profesor` | Al cierre de la fecha que fija el bibliotecario al entregar. Se rechaza una fecha en día cerrado (no tiene hora de cierre), anterior a la entrega o a más de `prestamo.max_dias_profesor` días de ella | CSV, arts. 5 y 20 (Q52) |
 | Fotocopia | Provisional: el mismo plazo que sala | Decisión del equipo (2026-12-23); ninguna fuente lo dice |
 
@@ -41,7 +41,7 @@ Dos conceptos distintos, que no se deben calcular con la misma función:
 
 **Al agregar un día no hábil** (2026-12-23). Se captura un rango (del, al, motivo) y se guarda una fila por fecha. En la misma transacción, ya guardadas todas las fechas, se recalculan los préstamos a domicilio `activo` o `vencido` que vencían en una de ellas:
 
-- Los de alumnos y empleados pasan al siguiente día de vencimiento, a la misma hora; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
+- Los de alumnos, empleados y público pasan al siguiente día de vencimiento, a la misma hora; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
 - `vence_en` solo se mueve hacia adelante. Quitar un día no hábil no acorta plazos.
 - Un `vencido` vuelve a `activo` si su nueva fecha aún no pasa.
 - Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan, en la misma transacción (propuesta, Q66).

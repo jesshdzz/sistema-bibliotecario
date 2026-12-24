@@ -78,6 +78,8 @@ Salen de comparar `fuentes/horarios.csv`, `fuentes/sanciones.csv` y el reglament
 
 **Q66. ¿Qué pasa con los apartados y los préstamos en sala o de fotocopia vivos si la biblioteca suspende labores ese mismo día?** Nadie podría recoger los apartados, y al vencer la ventana contarían como no recogidos. Por defecto (propuesta, 2026-12-23): al marcar el día en curso como no hábil, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción, sus ejemplares se liberan y queda en `bitacora`, en la misma transacción que el recálculo de vencimientos (`03-circulacion.md`, Plazos). Los préstamos en sala y de fotocopia ya entregados no se recalculan: al cerrar, el personal recoge los libros y registra su devolución; si alguno queda como `vencido`, el bibliotecario registra la devolución y descarta el llamado o la sanción. Este caso no lleva reglas ni estados propios.
 
+**Q67. ¿Quién captura los días no hábiles?** Si solo pueden los administradores, una suspensión repentina espera a que uno de ellos la registre; si pueden todos los bibliotecarios, cualquiera cambia los plazos de todos. Por defecto (2026-12-23): el permiso `gestion` (administrador bibliotecario y administrador), como el resto de la configuración.
+
 Las siguientes **bloquean la etapa de sanciones** (RF-30 a RF-35) y no tienen valor por defecto: no se construye hasta tener respuesta.
 
 **Q58. ¿Las sanciones por retraso siguen la tabla o el art. 44?** La tabla (`sanciones.csv`) sube con la reincidencia; el art. 44 da 3 días más 1 por cada día de retraso.
