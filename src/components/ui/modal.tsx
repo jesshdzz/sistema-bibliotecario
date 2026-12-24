@@ -7,8 +7,7 @@ export function Modal({
 }: {
   ref: React.Ref<HTMLDialogElement>;
   titulo: string;
-  /** Botones; el primero recibe el foco al abrir, así que va primero el que no hace nada. */
-  acciones: React.ReactNode;
+  acciones?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -16,7 +15,7 @@ export function Modal({
       <div className="modal-box">
         <p className="text-lg font-semibold">{titulo}</p>
         <div className="mt-2">{children}</div>
-        <div className="modal-action">{acciones}</div>
+        {acciones && <div className="modal-action">{acciones}</div>}
       </div>
     </dialog>
   );

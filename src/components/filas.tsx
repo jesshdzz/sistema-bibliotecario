@@ -20,11 +20,9 @@ export function useFilas<T>(inicial: T[]) {
 export function Quitar({
   grupo,
   onClick,
-  className = "mt-12",
 }: {
   grupo: string;
   onClick: () => void;
-  className?: string;
 }) {
   const { corregir } = useEstadoFormulario();
   return (
@@ -32,7 +30,7 @@ export function Quitar({
       variante="texto"
       color="error"
       tamano="xs"
-      className={className}
+      className="mt-12"
       onClick={() => {
         corregir(grupo);
         onClick();
