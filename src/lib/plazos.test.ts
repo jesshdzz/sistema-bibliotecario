@@ -91,6 +91,38 @@ it("domicilio: cuenta varios días sin fines de semana", () => {
   ).toEqual({ fecha: mx("2026-12-23T10:00") });
 });
 
+it("domicilio: no vence un día sin horario", () => {
+  const sinMiercoles = [{ ...DEFECTO[0], dias: [1, 2, 4, 5] }];
+  expect(
+    vencimiento(
+      {
+        entrega: mx("2026-12-15T08:00"),
+        modalidad: "domicilio",
+        tipoUsuario: "alumno",
+      },
+      cal(sinMiercoles),
+      P,
+    ),
+  ).toEqual({ fecha: mx("2026-12-17T10:00") });
+});
+
+it("domicilio: si solo abre en sábado, no hay día en que venza", () => {
+  expect(
+    vencimiento(
+      {
+        entrega: mx("2026-12-19T10:00"),
+        modalidad: "domicilio",
+        tipoUsuario: "alumno",
+      },
+      cal([{ ...DEFECTO[0], dias: [6] }]),
+      P,
+    ),
+  ).toEqual({
+    error:
+      "No hay ningún día para devolverlo en los próximos 366 días. Revisa el horario y los días no hábiles.",
+  });
+});
+
 it.each([
   ["a las 20:00 en punto", "2026-12-15T20:00", "sala", cal()],
   ["entre dos bloques de sala", "2026-12-14T17:50", "sala", cal(CSV)],
