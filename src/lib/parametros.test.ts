@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { DATOS_ANEXOS } from "./biblioteca";
+import { DATOS_ANEXOS, textoHorario } from "./biblioteca";
 
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 
-const { CAMPOS_EXIGIBLES, cambiosFormulario, PARAMETROS, textoHorario } =
-  await import("./parametros");
+const { CAMPOS_EXIGIBLES, cambiosFormulario, PARAMETROS } = await import(
+  "./parametros"
+);
 
 function formulario(campos: Record<string, string | string[]>) {
   const f = new FormData();
@@ -40,12 +41,16 @@ describe("formulario de configuración", () => {
       resultado("prestamos", {
         "prestamo.ventana_recogida_min": "45",
         "prestamo.max_libros": "2",
+        "prestamo.dias_domicilio": "3",
+        "prestamo.max_dias_profesor": "20",
         "prestamo.hora_vencimiento": "09:30",
         "sala.horas": "3",
       }),
     ).toEqual({
       "prestamo.ventana_recogida_min": 45,
       "prestamo.max_libros": 2,
+      "prestamo.dias_domicilio": 3,
+      "prestamo.max_dias_profesor": 20,
       "prestamo.hora_vencimiento": "09:30",
       "sala.horas": 3,
     });
@@ -56,12 +61,16 @@ describe("formulario de configuración", () => {
       resultado("prestamos", {
         "prestamo.ventana_recogida_min": "",
         "prestamo.max_libros": "0",
+        "prestamo.dias_domicilio": "0",
+        "prestamo.max_dias_profesor": "0",
         "prestamo.hora_vencimiento": "25:00",
         "sala.horas": "1.5",
       }),
     ).toEqual({
       "prestamo.ventana_recogida_min": "✗ Escribe un número entero.",
       "prestamo.max_libros": "✗ Debe ser al menos 1.",
+      "prestamo.dias_domicilio": "✗ Debe ser al menos 1.",
+      "prestamo.max_dias_profesor": "✗ Debe ser al menos 1.",
       "prestamo.hora_vencimiento": "✗ Escribe una hora válida.",
       "sala.horas": "✗ Escribe un número entero.",
     });
@@ -114,35 +123,122 @@ describe("formulario de configuración", () => {
       resultado("libros", { "formulario.campos_obligatorios": "rol" }),
     ).toEqual({ "formulario.campos_obligatorios": "✗ Campo no válido." });
   });
-
-  it("horario: exige un día y que cierre después de abrir", () => {
-    const horario = (dias: string[], abre: string, cierra: string) =>
-      resultado("biblioteca", {
-        "biblioteca.horario.dias": dias,
-        "biblioteca.horario.abre": abre,
-        "biblioteca.horario.cierra": cierra,
-      })["biblioteca.horario"];
-    expect(horario(["1", "6"], "08:00", "14:00")).toEqual({
-      dias: [1, 6],
-      abre: "08:00",
-      cierra: "14:00",
-    });
-    expect(horario([], "08:00", "14:00")).toBe("✗ Elige al menos un día.");
-    expect(horario(["1"], "14:00", "08:00")).toBe(
-      "✗ La hora de cierre debe ser posterior a la de apertura.",
-    );
-    expect(horario(["8"], "08:00", "14:00")).toBe("✗ Día no válido.");
-  });
 });
 
-it.each([
-  [[1, 2, 3, 4, 5], "Lunes a viernes, de 07:00 a 20:00"],
-  [[1, 3, 5], "Lunes, miércoles y viernes, de 07:00 a 20:00"],
-  [[1, 2, 3, 4, 5, 7], "Lunes a viernes y domingo, de 07:00 a 20:00"],
-  [[6, 7], "Sábado y domingo, de 07:00 a 20:00"],
-  [[6], "Sábado, de 07:00 a 20:00"],
-])("textoHorario %j", (dias, esperado) => {
-  expect(textoHorario({ dias, abre: "07:00", cierra: "20:00" })).toBe(esperado);
+const L_V = [1, 2, 3, 4, 5];
+const bloque = (cambios = {}) => ({
+  dias: L_V,
+  desde: "07:00",
+  hasta: "19:30",
+  fin: "20:00",
+  modalidades: ["domicilio", "sala", "fotocopia"],
+  ...cambios,
+});
+
+describe("horario por bloques", () => {
+  const revisar = (bloques: object[]) => {
+    const r = PARAMETROS["biblioteca.horario"].esquema.safeParse(bloques);
+    if (r.success) return "ok";
+    const { path, message } = r.error.issues[0];
+    return path.length ? `${path.join(".")}: ${message}` : message;
+  };
+
+  it.each([
+    ["por defecto", [bloque()], "ok"],
+    ["hasta igual a fin", [bloque({ hasta: "20:00" })], "ok"],
+    [
+      "contiguos",
+      [bloque({ hasta: "12:00", fin: "12:30" }), bloque({ desde: "12:30" })],
+      "ok",
+    ],
+    [
+      "encimados con otra modalidad",
+      [
+        bloque({ modalidades: ["sala"] }),
+        bloque({ modalidades: ["domicilio"] }),
+      ],
+      "ok",
+    ],
+    ["encimados otros días", [bloque(), bloque({ dias: [6] })], "ok"],
+    ["sin bloques", [], "Agrega al menos un bloque."],
+    [
+      "sin días",
+      [bloque(), bloque({ dias: [] })],
+      "1.dias: Elige al menos un día.",
+    ],
+    [
+      "sin modalidades",
+      [bloque({ modalidades: [] })],
+      "0.modalidades: Elige al menos una modalidad.",
+    ],
+    [
+      "desde igual a hasta",
+      [bloque({ desde: "19:30" })],
+      "0.hasta: Debe ser posterior a «Solicitudes desde».",
+    ],
+    [
+      "fin antes de hasta",
+      [bloque({ fin: "19:00" })],
+      "0.fin: No puede ser anterior a «Solicitudes hasta».",
+    ],
+    [
+      "encimados solo por fin",
+      [bloque({ hasta: "12:00", fin: "12:30" }), bloque({ desde: "12:15" })],
+      "Los bloques 1 y 2 se enciman: comparten días y modalidades.",
+    ],
+    ["día inventado", [bloque({ dias: [8] })], "0.dias.0: Día no válido."],
+    [
+      "hora inventada",
+      [bloque({ desde: "7:00" })],
+      "0.desde: Escribe una hora válida.",
+    ],
+  ])("%s", (_, bloques, esperado) => {
+    expect(revisar(bloques)).toBe(esperado);
+  });
+
+  it("al quitar un bloque de en medio no se mezclan los campos de los demás", () => {
+    const campos = (key: string, desde: string, dias: string[]) => ({
+      [`biblioteca.horario.${key}.dias`]: dias,
+      [`biblioteca.horario.${key}.desde`]: desde,
+      [`biblioteca.horario.${key}.hasta`]: "19:30",
+      [`biblioteca.horario.${key}.fin`]: "20:00",
+      [`biblioteca.horario.${key}.modalidades`]: ["sala"],
+    });
+    expect(
+      resultado("biblioteca", {
+        "biblioteca.horario": ["0", "2"],
+        ...campos("0", "07:00", ["1"]),
+        ...campos("2", "09:00", ["6", "7"]),
+      }),
+    ).toEqual({
+      "biblioteca.horario": [
+        bloque({ dias: [1], modalidades: ["sala"] }),
+        bloque({ dias: [6, 7], desde: "09:00", modalidades: ["sala"] }),
+      ],
+    });
+  });
+
+  it.each([
+    [L_V, "Lunes a viernes, de 07:00 a 20:00"],
+    [[1, 3, 5], "Lunes, miércoles y viernes, de 07:00 a 20:00"],
+    [[1, 2, 3, 4, 5, 7], "Lunes a viernes y domingo, de 07:00 a 20:00"],
+    [[6, 7], "Sábado y domingo, de 07:00 a 20:00"],
+    [[6], "Sábado, de 07:00 a 20:00"],
+  ])("textoHorario %j", (dias, esperado) => {
+    expect(textoHorario([bloque({ dias })] as never)).toEqual([esperado]);
+  });
+
+  it("textoHorario: una línea por bloque, con las modalidades si no son todas", () => {
+    expect(
+      textoHorario([
+        bloque({ modalidades: ["sala", "fotocopia"] }),
+        bloque({ dias: [6] }),
+      ] as never),
+    ).toEqual([
+      "Lunes a viernes, de 07:00 a 20:00 (en sala y fotocopia)",
+      "Sábado, de 07:00 a 20:00",
+    ]);
+  });
 });
 
 it("los datos anexos se pueden exigir al capturar", () => {
