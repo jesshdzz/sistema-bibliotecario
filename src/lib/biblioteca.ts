@@ -5,6 +5,7 @@ import type {
   tipoMaterial,
 } from "@/db/schema";
 import type { Disponibles } from "./numeracion";
+import type { Parametros } from "./parametros";
 import type { Rol, TipoUsuario } from "./usuarios";
 
 export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
@@ -102,6 +103,46 @@ export const MODALIDADES: Record<Modalidad, string> = {
   sala: "En sala",
   fotocopia: "Fotocopia",
 };
+
+/** En el orden de `biblioteca.horario`, donde 1 es lunes. */
+export const DIAS = [
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+  "domingo",
+];
+
+const LISTA = new Intl.ListFormat("es");
+
+function textoDias(lista: number[]): string {
+  const tramos: number[][] = [];
+  for (const d of [...lista].sort()) {
+    const ultimo = tramos.at(-1);
+    if (ultimo?.at(-1) === d - 1) ultimo.push(d);
+    else tramos.push([d]);
+  }
+  const dias = LISTA.format(
+    tramos.flatMap((t) =>
+      t.length > 2
+        ? `${DIAS[t[0] - 1]} a ${DIAS[t[t.length - 1] - 1]}`
+        : t.map((d) => DIAS[d - 1]),
+    ),
+  );
+  return `${dias[0].toUpperCase()}${dias.slice(1)}`;
+}
+
+/** Una línea por bloque: «Lunes a viernes, de 07:00 a 20:00», y las modalidades si no son todas. */
+export const textoHorario = (horario: Parametros["biblioteca.horario"]) =>
+  horario.map(({ dias, desde, fin, modalidades }) => {
+    const todas = modalidades.length === Object.keys(MODALIDADES).length;
+    const cuales = LISTA.format(
+      modalidades.map((m) => MODALIDADES[m].toLowerCase()),
+    );
+    return `${textoDias(dias)}, de ${desde} a ${fin}${todas ? "" : ` (${cuales})`}`;
+  });
 
 /** Estados que cuentan como préstamo vivo (uno por usuario, según el esquema). */
 export const ESTADOS_VIVOS: EstadoPrestamo[] = [
