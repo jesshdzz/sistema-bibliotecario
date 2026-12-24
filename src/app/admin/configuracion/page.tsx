@@ -61,10 +61,7 @@ function CamposObligatorios({ valor }: { valor: string[] }) {
   );
 }
 
-/** El control sale del tipo del valor; los compuestos tienen el suyo. */
 function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
-  if (clave === "biblioteca.horario")
-    return <EditorHorario valor={valores[clave]} />;
   if (clave === "formulario.campos_obligatorios")
     return <CamposObligatorios valor={valores[clave]} />;
   const { etiqueta } = PARAMETROS[clave];
@@ -170,14 +167,23 @@ export default async function Configuracion() {
             )}
             <FormularioAccion accion={guardarParametros} avisarSinGuardar>
               <input type="hidden" name="grupo" value={grupo} />
-              {(Object.keys(PARAMETROS) as Clave[])
-                .filter((clave) => PARAMETROS[clave].grupo === grupo)
-                .map((clave) => (
-                  <Parametro key={clave} clave={clave} valores={valores} />
-                ))}
-              <div className="mt-4 flex justify-end">
-                <BotonEnviar>Guardar cambios</BotonEnviar>
-              </div>
+              {grupo === "biblioteca" ? (
+                <EditorHorario
+                  bloques={valores["biblioteca.horario"]}
+                  ventana={valores["prestamo.ventana_recogida_min"]}
+                />
+              ) : (
+                <>
+                  {(Object.keys(PARAMETROS) as Clave[])
+                    .filter((clave) => PARAMETROS[clave].grupo === grupo)
+                    .map((clave) => (
+                      <Parametro key={clave} clave={clave} valores={valores} />
+                    ))}
+                  <div className="mt-4 flex justify-end">
+                    <BotonEnviar>Guardar cambios</BotonEnviar>
+                  </div>
+                </>
+              )}
             </FormularioAccion>
           </Tarjeta>
         </Seccion>

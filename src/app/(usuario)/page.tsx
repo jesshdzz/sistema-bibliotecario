@@ -1,14 +1,19 @@
 import Form from "next/form";
 import Link from "next/link";
+import { HorarioAtencion } from "@/components/horario-atencion";
 import { Papeleta } from "@/components/papeleta";
 import { TarjetaTitulo } from "@/components/tarjeta-titulo";
 import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
-import { ESTADOS_VIVOS, type Prestamo, textoHorario } from "@/lib/biblioteca";
+import { atencion } from "@/lib/atencion";
+import { ESTADOS_VIVOS, type Prestamo } from "@/lib/biblioteca";
 import { buscarTitulos, opcionesFiltro } from "@/lib/busqueda";
+import { sumarDias } from "@/lib/calendario";
+import { listarNoHabiles } from "@/lib/configuracion";
 import { getParametro } from "@/lib/parametros";
+import { fechaLocal } from "@/lib/plazos";
 import { usuarioSesion } from "@/lib/sesion";
 
 const PASOS = [
@@ -27,13 +32,22 @@ const PASOS = [
 ];
 
 export default async function Inicio() {
-  const [usuario, { filas: novedades }, { categorias }, horario] =
-    await Promise.all([
-      usuarioSesion(),
-      buscarTitulos({ interno: true, pagina: 1, orden: "captura" }, 4),
-      opcionesFiltro(),
-      getParametro("biblioteca.horario"),
-    ]);
+  const ahora = new Date();
+  const [
+    usuario,
+    { filas: novedades },
+    { categorias },
+    horario,
+    ventana,
+    noHabiles,
+  ] = await Promise.all([
+    usuarioSesion(),
+    buscarTitulos({ interno: true, pagina: 1, orden: "captura" }, 4),
+    opcionesFiltro(),
+    getParametro("biblioteca.horario"),
+    getParametro("prestamo.ventana_recogida_min"),
+    listarNoHabiles(sumarDias(fechaLocal(ahora), -6)),
+  ]);
   // shortcut: sin préstamos hasta circulación (RF-18)
   const prestamos: Prestamo[] = [];
   const vivo = prestamos.find((p) => ESTADOS_VIVOS.includes(p.estado));
@@ -84,7 +98,6 @@ export default async function Inicio() {
             )}
           </div>
 
-          {/* Papeleta: el préstamo vigente del usuario o, sin sesión, el horario. */}
           <aside className="rounded-box border-t-4 border-secondary bg-base-100 p-6 text-base-content">
             {vivo ? (
               <>
@@ -98,12 +111,9 @@ export default async function Inicio() {
               </>
             ) : (
               <>
-                <p className="text-lg font-semibold">Horario de atención</p>
-                <div className="mt-3 text-base-content/70">
-                  {textoHorario(horario).map((linea) => (
-                    <p key={linea}>{linea}</p>
-                  ))}
-                </div>
+                <HorarioAtencion
+                  {...atencion(ahora, { horario, ventana, noHabiles })}
+                />
                 {!usuario && (
                   <Boton href="/iniciar-sesion" anchoCompleto className="mt-5">
                     Iniciar sesión para solicitar préstamos

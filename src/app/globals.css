@@ -39,6 +39,23 @@
   }
 }
 
+/* Horario de la semana: la parte en que ya no se solicita, y las líneas cada `--paso`. */
+@utility rayado {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-primary) 0 2px,
+    var(--color-base-100) 2px 6px
+  );
+}
+
+@utility cuadricula {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--color-base-300) 0 1px,
+    transparent 1px var(--paso)
+  );
+}
+
 /* Ancho máximo de página (1360px) */
 @utility contenedor {
   @apply w-full max-w-340 mx-auto px-4 sm:px-6 lg:px-8;
