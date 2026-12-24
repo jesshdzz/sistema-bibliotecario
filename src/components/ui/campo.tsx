@@ -3,10 +3,13 @@ import type { ComponentProps } from "react";
 /** Marca de obligatorio; el formulario debe explicar qué significa. */
 export const Obligatorio = () => <span className="text-error">*</span>;
 
-/** Si todos los controles `required` del formulario, o de una parte, tienen algo escrito. El formato lo revisan el navegador, al enviar, y el servidor. */
+/** Si todos los controles `required` del formulario, o de una parte, tienen algo escrito, y cada `Grupo` obligatorio, algo marcado. El formato lo revisan el navegador, al enviar, y el servidor. */
 export const requeridosLlenos = (form: HTMLElement) =>
   [...form.querySelectorAll<HTMLInputElement>(":required")].every(
     (c) => c.value.trim() !== "",
+  ) &&
+  [...form.querySelectorAll("[data-obligatorio]")].every((g) =>
+    g.querySelector(":checked"),
   );
 
 export function Campo({
@@ -89,15 +92,32 @@ export function AreaTexto(props: ComponentProps<"textarea">) {
 /** Conjunto de radios o checkboxes con título. */
 export function Grupo({
   etiqueta,
+  nombre,
+  obligatorio = false,
+  error,
   children,
 }: {
   etiqueta: string;
+  /** Clave de su error en la acción, como en `Campo`. */
+  nombre?: string;
+  /** Hay que marcar al menos una opción. */
+  obligatorio?: boolean;
+  error?: string;
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="fieldset">
-      <legend className="fieldset-legend">{etiqueta}</legend>
+    <fieldset
+      className="fieldset"
+      data-campo={nombre}
+      data-obligatorio={obligatorio || undefined}
+      data-error={error ? true : undefined}
+    >
+      <legend className="fieldset-legend gap-1">
+        {etiqueta}
+        {obligatorio && <Obligatorio />}
+      </legend>
       {children}
+      {error && <p className="text-sm text-error">{error}</p>}
     </fieldset>
   );
 }

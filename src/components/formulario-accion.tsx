@@ -28,12 +28,15 @@ const Contexto = createContext<{
   obligatorios: string[];
   /** Quita el error de un campo, o los de un grupo de campos. */
   corregir: (campo: string) => void;
+  /** Vuelve a mirar si hay cambios. Para quien agrega o quita campos sin que el formulario se vuelva a renderizar. */
+  revisar: () => void;
 }>({
   estado: undefined,
   errores: {},
   pending: false,
   obligatorios: [],
   corregir: () => {},
+  revisar: () => {},
 });
 
 export const useEstadoFormulario = () => useContext(Contexto);
@@ -101,7 +104,8 @@ function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
       const salida = (e.target as Element).closest<HTMLElement>(
         "a[href]:not([href^='#']), [data-salida]",
       );
-      if (!salida || !hayCambios()) return;
+      // Con varios formularios en la página, pregunta uno a la vez.
+      if (!salida || e.defaultPrevented || !hayCambios()) return;
       e.preventDefault();
       e.stopPropagation();
       preguntar(() => salida.click());
@@ -111,7 +115,12 @@ function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
     const { navigation } = window as { navigation?: Navegacion };
     const alRetroceder = (e: Event) => {
       const { navigationType, destination } = e as EventoNavegar;
-      if (navigationType !== "traverse" || !e.cancelable || !hayCambios())
+      if (
+        navigationType !== "traverse" ||
+        !e.cancelable ||
+        e.defaultPrevented ||
+        !hayCambios()
+      )
         return;
       e.preventDefault();
       preguntar(() => navigation?.traverseTo(destination.key));
@@ -163,6 +172,7 @@ export function FormularioAccion({
   avisarSinGuardar = false,
   obligatorios = [],
   exigirCambios = true,
+  ocultarMensaje = false,
 }: {
   accion: (estado: EstadoAccion, datos: FormData) => Promise<EstadoAccion>;
   id?: string;
@@ -175,6 +185,8 @@ export function FormularioAccion({
   obligatorios?: string[];
   /** `false` si enviar sin cambiar nada también sirve, como al confirmar un borrado. */
   exigirCambios?: boolean;
+  /** Quita el mensaje de éxito cuando otra acción de la página ya dio uno más reciente. */
+  ocultarMensaje?: boolean;
 }) {
   const [estado, enviar, pending] = useActionState(accion, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -186,8 +198,10 @@ export function FormularioAccion({
       setCambios({ estado, campos: [...corregidos, campo] });
   };
   const errores = erroresVigentes(estado?.errores ?? {}, corregidos);
-  // El mensaje de éxito es de lo que ya se envió: se quita al capturar algo más.
-  const mensaje = corregidos.length ? undefined : estado?.mensaje;
+  // El mensaje de éxito y los avisos son de lo que ya se envió: se quitan al capturar algo más.
+  const vigente = corregidos.length === 0;
+  const mensaje = vigente && !ocultarMensaje ? estado?.mensaje : undefined;
+  const avisos = (vigente && estado?.avisos) || [];
 
   const [cambio, setCambio] = useState(false);
   // Lleno mientras no se revise: así el aviso de que falta algo no parpadea al abrir.
@@ -225,8 +239,12 @@ export function FormularioAccion({
   };
 
   useEffect(() => {
-    if (estado?.mensaje) ref.current?.reset();
-    irAlCampo(ref.current?.querySelector("[data-error]"));
+    if (estado?.mensaje) {
+      ref.current?.reset();
+      // Lo guardado es el nuevo punto de partida, aunque ahora haya más o menos filas que al abrir.
+      inicio.current = null;
+    }
+    irAlCampo(ref.current?.querySelector("[data-error], [data-avisos]"));
   }, [estado]);
 
   // En cada render y no solo en onChange: agregar o quitar una fila también es un cambio.
@@ -238,9 +256,13 @@ export function FormularioAccion({
         estado,
         errores,
         pending,
-        bloqueo,
+        // Volver a enviar lo mismo solo repetiría el aviso: queda un botón, el de confirmar.
+        bloqueo: avisos.length
+          ? "Corrige lo que dice el aviso o confírmalo."
+          : bloqueo,
         obligatorios,
         corregir,
+        revisar,
       }}
     >
       <form
@@ -265,7 +287,7 @@ export function FormularioAccion({
           );
           // Se confirman solo los avisos mostrados: si aparece otro, el servidor vuelve a preguntar.
           if (datos.has("confirmar"))
-            for (const a of estado?.avisos ?? [])
+            for (const a of avisos)
               datos.append("confirmar", a.clave ?? a.texto);
           startTransition(() => enviar(datos));
         }}
@@ -278,17 +300,20 @@ export function FormularioAccion({
         )}
         {(errores.form ||
           Object.keys(errores).some((k) => k !== "form") ||
-          estado?.avisos?.length ||
+          avisos.length > 0 ||
           mensaje) && (
-          <div className="aparece mt-4 flex flex-col gap-3 basis-full">
+          <div
+            data-avisos={avisos.length > 0 || undefined}
+            className="aparece mt-4 flex flex-col gap-3 basis-full"
+          >
             {errores.form && <Alerta tono="error">{errores.form}</Alerta>}
             {Object.keys(errores).some((k) => k !== "form") && (
               <Alerta tono="error">Revisa los campos marcados.</Alerta>
             )}
-            {estado?.avisos && estado.avisos.length > 0 && (
+            {avisos.length > 0 && (
               <Alerta tono="warning">
                 <ul className="list-disc pl-4">
-                  {estado.avisos.map((a) => (
+                  {avisos.map((a) => (
                     <li key={a.texto}>
                       {a.href ? (
                         <Link href={a.href} className="link">
@@ -302,7 +327,7 @@ export function FormularioAccion({
                 </ul>
               </Alerta>
             )}
-            {estado?.avisos && estado.avisos.length > 0 && (
+            {avisos.length > 0 && (
               <div>
                 <Boton
                   type="submit"
