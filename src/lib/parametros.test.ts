@@ -39,7 +39,6 @@ describe("formulario de configuración", () => {
   it("préstamos: convierte números y horas", () => {
     expect(
       resultado("prestamos", {
-        "prestamo.ventana_recogida_min": "45",
         "prestamo.max_libros": "2",
         "prestamo.dias_domicilio": "3",
         "prestamo.max_dias_profesor": "20",
@@ -47,7 +46,6 @@ describe("formulario de configuración", () => {
         "sala.horas": "3",
       }),
     ).toEqual({
-      "prestamo.ventana_recogida_min": 45,
       "prestamo.max_libros": 2,
       "prestamo.dias_domicilio": 3,
       "prestamo.max_dias_profesor": 20,
@@ -59,7 +57,6 @@ describe("formulario de configuración", () => {
   it("préstamos: vacío, cero, decimales y horas imposibles se rechazan", () => {
     expect(
       resultado("prestamos", {
-        "prestamo.ventana_recogida_min": "",
         "prestamo.max_libros": "0",
         "prestamo.dias_domicilio": "0",
         "prestamo.max_dias_profesor": "0",
@@ -67,7 +64,6 @@ describe("formulario de configuración", () => {
         "sala.horas": "1.5",
       }),
     ).toEqual({
-      "prestamo.ventana_recogida_min": "✗ Escribe un número entero.",
       "prestamo.max_libros": "✗ Debe ser al menos 1.",
       "prestamo.dias_domicilio": "✗ Debe ser al menos 1.",
       "prestamo.max_dias_profesor": "✗ Debe ser al menos 1.",
@@ -129,38 +125,21 @@ const L_V = [1, 2, 3, 4, 5];
 const bloque = (cambios = {}) => ({
   dias: L_V,
   desde: "07:00",
-  hasta: "19:30",
   fin: "20:00",
   modalidades: ["domicilio", "sala", "fotocopia"],
   ...cambios,
 });
 
 describe("horario por bloques", () => {
-  const revisar = (bloques: object[]) => {
+  const revisar = (bloques: unknown) => {
     const r = PARAMETROS["biblioteca.horario"].esquema.safeParse(bloques);
-    if (r.success) return "ok";
+    if (r.success) return r.data;
     const { path, message } = r.error.issues[0];
     return path.length ? `${path.join(".")}: ${message}` : message;
   };
 
   it.each([
-    ["por defecto", [bloque()], "ok"],
-    ["hasta igual a fin", [bloque({ hasta: "20:00" })], "ok"],
-    [
-      "contiguos",
-      [bloque({ hasta: "12:00", fin: "12:30" }), bloque({ desde: "12:30" })],
-      "ok",
-    ],
-    [
-      "encimados con otra modalidad",
-      [
-        bloque({ modalidades: ["sala"] }),
-        bloque({ modalidades: ["domicilio"] }),
-      ],
-      "ok",
-    ],
-    ["encimados otros días", [bloque(), bloque({ dias: [6] })], "ok"],
-    ["sin bloques", [], "Agrega al menos un bloque."],
+    ["sin bloques", [], "Abre al menos un día."],
     [
       "sin días",
       [bloque(), bloque({ dias: [] })],
@@ -172,19 +151,14 @@ describe("horario por bloques", () => {
       "0.modalidades: Elige al menos una modalidad.",
     ],
     [
-      "desde igual a hasta",
-      [bloque({ desde: "19:30" })],
-      "0.hasta: Debe ser posterior a «Solicitudes desde».",
+      "cierra al abrir",
+      [bloque({ fin: "07:00" })],
+      "0.fin: Debe ser después de abrir.",
     ],
     [
-      "fin antes de hasta",
-      [bloque({ fin: "19:00" })],
-      "0.fin: No puede ser anterior a «Solicitudes hasta».",
-    ],
-    [
-      "encimados solo por fin",
-      [bloque({ hasta: "12:00", fin: "12:30" }), bloque({ desde: "12:15" })],
-      "Los bloques 1 y 2 se enciman: comparten días y modalidades.",
+      "día repetido",
+      [bloque(), bloque({ dias: [5, 6] })],
+      "1.dias: Cada día lleva un solo horario.",
     ],
     ["día inventado", [bloque({ dias: [8] })], "0.dias.0: Día no válido."],
     [
@@ -196,26 +170,25 @@ describe("horario por bloques", () => {
     expect(revisar(bloques)).toBe(esperado);
   });
 
-  it("al quitar un bloque de en medio no se mezclan los campos de los demás", () => {
-    const campos = (key: string, desde: string, dias: string[]) => ({
-      [`biblioteca.horario.${key}.dias`]: dias,
-      [`biblioteca.horario.${key}.desde`]: desde,
-      [`biblioteca.horario.${key}.hasta`]: "19:30",
-      [`biblioteca.horario.${key}.fin`]: "20:00",
-      [`biblioteca.horario.${key}.modalidades`]: ["sala"],
-    });
+  it("los días de cada bloque no se repiten y lo guardado con «hasta» se lee sin él", () => {
     expect(
+      revisar([bloque(), bloque({ dias: [6], fin: "14:00" })]),
+    ).toHaveLength(2);
+    expect(revisar([bloque({ hasta: "19:30" })])).toEqual([bloque()]);
+  });
+
+  it("el formulario manda el horario en un solo campo", () => {
+    const enviar = (horario: string) =>
       resultado("biblioteca", {
-        "biblioteca.horario": ["0", "2"],
-        ...campos("0", "07:00", ["1"]),
-        ...campos("2", "09:00", ["6", "7"]),
-      }),
-    ).toEqual({
-      "biblioteca.horario": [
-        bloque({ dias: [1], modalidades: ["sala"] }),
-        bloque({ dias: [6, 7], desde: "09:00", modalidades: ["sala"] }),
-      ],
+        "biblioteca.horario": horario,
+        "prestamo.ventana_recogida_min": "45",
+      });
+    expect(enviar(JSON.stringify([bloque()]))).toEqual({
+      "biblioteca.horario": [bloque()],
+      "prestamo.ventana_recogida_min": 45,
     });
+    for (const roto of ["", "{", "null", "[3]"])
+      expect(enviar(roto)["biblioteca.horario"]).toMatch(/^✗/);
   });
 
   it.each([

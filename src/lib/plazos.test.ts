@@ -7,7 +7,6 @@ const DEFECTO: Calendario["horario"] = [
   {
     dias: [1, 2, 3, 4, 5],
     desde: "07:00",
-    hasta: "19:30",
     fin: "20:00",
     modalidades: ["domicilio", "sala", "fotocopia"],
   },
@@ -17,28 +16,24 @@ const CSV: Calendario["horario"] = [
   {
     dias: [1, 2, 3, 4],
     desde: "06:30",
-    hasta: "17:00",
     fin: "17:40",
     modalidades: ["sala"],
   },
   {
     dias: [1, 2, 3, 4],
     desde: "18:30",
-    hasta: "23:10",
     fin: "23:50",
     modalidades: ["sala"],
   },
   {
     dias: [1, 2, 3, 4, 5],
     desde: "06:30",
-    hasta: "23:20",
     fin: "23:50",
     modalidades: ["domicilio"],
   },
   {
     dias: [6],
     desde: "09:00",
-    hasta: "13:20",
     fin: "13:50",
     modalidades: ["domicilio"],
   },
@@ -179,30 +174,15 @@ it.each([
 });
 
 it.each([
-  ["2026-12-15T10:00", DEFECTO, { fecha: mx("2026-12-15T10:30") }],
-  ["2026-12-15T19:29", DEFECTO, { fecha: mx("2026-12-15T19:59") }],
-  [
-    "2026-12-15T19:45",
-    [{ ...DEFECTO[0], hasta: "19:50" }],
-    { fecha: mx("2026-12-15T20:00") },
-  ],
-  [
-    "2026-12-15T19:30",
-    DEFECTO,
-    { error: "A esta hora no se aceptan solicitudes." },
-  ],
-  [
-    "2026-12-15T19:45",
-    DEFECTO,
-    { error: "A esta hora no se aceptan solicitudes." },
-  ],
-  [
-    "2026-12-15T06:59",
-    DEFECTO,
-    { error: "A esta hora no se aceptan solicitudes." },
-  ],
-])("límite de recogida de %s", (solicitud, horario, esperado) => {
-  expect(limiteRecogida(mx(solicitud), "sala", cal(horario), 30)).toEqual(
+  ["2026-12-15T10:00", 30, { fecha: mx("2026-12-15T10:30") }],
+  ["2026-12-15T19:29", 30, { fecha: mx("2026-12-15T19:59") }],
+  ["2026-12-15T19:30", 30, { error: "A esta hora no se aceptan solicitudes." }],
+  ["2026-12-15T19:45", 30, { error: "A esta hora no se aceptan solicitudes." }],
+  ["2026-12-15T06:59", 30, { error: "A esta hora no se aceptan solicitudes." }],
+  ["2026-12-15T19:45", 10, { fecha: mx("2026-12-15T19:55") }],
+  ["2026-12-15T19:00", 60, { error: "A esta hora no se aceptan solicitudes." }],
+])("límite de recogida de %s con %i minutos", (solicitud, ventana, esperado) => {
+  expect(limiteRecogida(mx(solicitud), "sala", cal(), ventana)).toEqual(
     esperado,
   );
 });

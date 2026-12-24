@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import type { TipoNoHabil } from "./biblioteca";
 
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 
-const {
-  agruparNoHabiles,
-  avisosHorario,
-  codigoDe,
-  textoRango,
-  validarRango,
-  validarValor,
-} = await import("./configuracion");
+const { agruparNoHabiles, codigoDe, validarRango, validarValor } = await import(
+  "./configuracion"
+);
 
 describe("validarValor", () => {
   const base = { etiqueta: "Ingeniería Civil", orden: "1", activo: "1" };
@@ -80,85 +76,67 @@ describe("codigoDe", () => {
   });
 });
 
-it("avisa de cada bloque en el que no cabe la ventana de recogida", () => {
-  const b = (hasta: string, desde = "07:00") => ({
-    dias: [1],
-    desde,
-    hasta,
-    fin: "20:00",
-    modalidades: ["sala" as const],
-  });
-  expect(avisosHorario([b("19:30")], 30)).toEqual([]);
-  expect(avisosHorario([b("19:30"), b("19:50")], 30)).toEqual([
-    {
-      texto:
-        "Bloque 2: quien pida al final tendrá 10 minutos para recoger, no 30. Para dar los 30, termina las solicitudes a las 19:30.",
-    },
-  ]);
-  // No cabe adelantar las solicitudes: el bloque es más corto que la ventana.
-  expect(avisosHorario([b("19:59", "19:40")], 30)).toEqual([
-    {
-      texto:
-        "Bloque 1: quien pida al final tendrá 1 minuto para recoger, no 30. Para dar los 30, pon un cierre más tarde.",
-    },
-  ]);
-});
+const filas = (tipo: TipoNoHabil, motivo: string, ...fechas: string[]) =>
+  fechas.map((fecha) => ({ fecha, tipo, motivo }));
 
-const filas = (motivo: string, ...fechas: string[]) =>
-  fechas.map((fecha) => ({ fecha, motivo }));
-
-it("agrupa las fechas seguidas con el mismo motivo", () => {
+it("agrupa las fechas seguidas con el mismo tipo y motivo", () => {
   expect(
     agruparNoHabiles([
-      ...filas("Vacaciones", "2027-12-31", "2028-01-01"),
-      ...filas("Paro", "2028-01-02"), // otro motivo
-      ...filas("Vacaciones", "2028-01-03"),
-      ...filas("Mantenimiento", "2028-02-28", "2028-02-29", "2028-03-01"), // bisiesto
-      ...filas("Mantenimiento", "2028-03-03"), // hueco
-    ]),
+      ...filas("vacaciones", "Invierno", "2027-12-31", "2028-01-01"),
+      ...filas("suspension", "Paro", "2028-01-02"), // otro motivo
+      ...filas("otro", "Paro", "2028-01-03"), // otro tipo
+      ...filas("otro", "Obra", "2028-02-28", "2028-02-29", "2028-03-01"), // bisiesto
+      ...filas("otro", "Obra", "2028-03-03"), // hueco
+    ]).map((g) => Object.values(g)),
   ).toEqual([
-    { del: "2027-12-31", al: "2028-01-01", motivo: "Vacaciones", dias: 2 },
-    { del: "2028-01-02", al: "2028-01-02", motivo: "Paro", dias: 1 },
-    { del: "2028-01-03", al: "2028-01-03", motivo: "Vacaciones", dias: 1 },
-    { del: "2028-02-28", al: "2028-03-01", motivo: "Mantenimiento", dias: 3 },
-    { del: "2028-03-03", al: "2028-03-03", motivo: "Mantenimiento", dias: 1 },
+    ["2027-12-31", "2028-01-01", "vacaciones", "Invierno", 2],
+    ["2028-01-02", "2028-01-02", "suspension", "Paro", 1],
+    ["2028-01-03", "2028-01-03", "otro", "Paro", 1],
+    ["2028-02-28", "2028-03-01", "otro", "Obra", 3],
+    ["2028-03-03", "2028-03-03", "otro", "Obra", 1],
   ]);
   expect(agruparNoHabiles([])).toEqual([]);
-});
-
-it("textoRango no se corre de día", () => {
-  expect(textoRango("2026-12-21", "2027-01-08")).toBe(
-    "Del 21 de diciembre de 2026 al 8 de enero de 2027",
-  );
-  expect(textoRango("2027-02-01", "2027-02-01")).toBe("1 de febrero de 2027");
 });
 
 it.each([
   [
     "un día",
-    { del: "2027-02-01", al: "2027-02-01", motivo: " Constitución " },
+    {
+      del: "2027-02-01",
+      al: "2027-02-01",
+      motivo: " Constitución ",
+      tipo: "otro",
+    },
     {},
   ],
-  ["366 días", { del: "2027-01-01", al: "2028-01-01", motivo: "x" }, {}],
+  [
+    "366 días",
+    { del: "2027-01-01", al: "2028-01-01", motivo: "x", tipo: "otro" },
+    {},
+  ],
   [
     "367 días",
-    { del: "2027-01-01", al: "2028-01-02", motivo: "x" },
+    { del: "2027-01-01", al: "2028-01-02", motivo: "x", tipo: "otro" },
     { al: "Captura 366 días como máximo." },
   ],
   [
     "al revés",
-    { del: "2027-02-02", al: "2027-02-01", motivo: "x" },
+    { del: "2027-02-02", al: "2027-02-01", motivo: "x", tipo: "otro" },
     { al: "No puede ser anterior a «Del»." },
   ],
   [
     "fechas que no existen",
-    { del: "2027-02-30", al: "2027-02-31", motivo: "x" },
+    { del: "2027-02-30", al: "2027-02-31", motivo: "x", tipo: "otro" },
     { del: "Escribe una fecha válida.", al: "Escribe una fecha válida." },
   ],
-  ["«Al» vacío: un solo día", { del: "2027-02-01", al: "", motivo: "x" }, {}],
+  [
+    "«Al» vacío: un solo día",
+    { del: "2027-02-01", al: "", motivo: "x", tipo: "otro" },
+    {},
+  ],
   [
     "año de dos dígitos",
-    { del: "0026-12-24", al: "0026-12-24", motivo: "x" },
+    { del: "0026-12-24", al: "0026-12-24", motivo: "x", tipo: "otro" },
     {
       del: "Revisa el año: va de 2000 a 2100.",
       al: "Revisa el año: va de 2000 a 2100.",
@@ -166,7 +144,7 @@ it.each([
   ],
   [
     "último año posible",
-    { del: "9998-12-31", al: "9999-12-31", motivo: "x" },
+    { del: "9998-12-31", al: "9999-12-31", motivo: "x", tipo: "otro" },
     {
       del: "Revisa el año: va de 2000 a 2100.",
       al: "Revisa el año: va de 2000 a 2100.",
@@ -174,24 +152,48 @@ it.each([
   ],
   [
     "sin motivo",
-    { del: "2027-02-01", al: "2027-02-01", motivo: "  " },
+    { del: "2027-02-01", al: "2027-02-01", motivo: "  ", tipo: "otro" },
     { motivo: "Escribe el motivo." },
   ],
   [
     "motivo largo",
-    { del: "2027-02-01", al: "2027-02-01", motivo: "x".repeat(121) },
+    {
+      del: "2027-02-01",
+      al: "2027-02-01",
+      motivo: "x".repeat(121),
+      tipo: "otro",
+    },
     { motivo: "Usa 120 caracteres como máximo." },
   ],
 ])("validarRango: %s", (_, entrada, errores) => {
   expect(validarRango(entrada).errores).toEqual(errores);
 });
 
+it("validarRango: el motivo vacío toma el nombre del tipo, salvo en «Otro»", () => {
+  const con = (tipo: string, motivo = " ") =>
+    validarRango({ del: "2027-02-01", al: "", tipo, motivo });
+  expect(con("festivo").datos.motivo).toBe("Día festivo");
+  expect(con("festivo", "Constitución").datos).toEqual({
+    del: "2027-02-01",
+    al: "2027-02-01",
+    tipo: "festivo",
+    motivo: "Constitución",
+  });
+  expect(con("festivo").errores).toEqual({});
+  expect(con("otro").errores).toEqual({ motivo: "Escribe el motivo." });
+  for (const tipo of ["", "toString"])
+    expect(con(tipo).errores).toEqual({ tipo: "Elige un tipo." });
+});
+
 it("validarRango: con «Al» vacío, el rango es de un día", () => {
   expect(
-    validarRango({ del: "2027-02-01", al: "", motivo: "x" }).datos,
-  ).toEqual({ del: "2027-02-01", al: "2027-02-01", motivo: "x" });
+    validarRango({ del: "2027-02-01", al: "", tipo: "otro", motivo: "x" })
+      .datos,
+  ).toMatchObject({ del: "2027-02-01", al: "2027-02-01" });
   // Sin ninguna fecha, el error va solo en la que falta.
-  expect(validarRango({ del: "", al: "", motivo: "x" }).errores).toEqual({
+  expect(
+    validarRango({ del: "", al: "", tipo: "otro", motivo: "x" }).errores,
+  ).toEqual({
     del: "Escribe una fecha válida.",
   });
 });
