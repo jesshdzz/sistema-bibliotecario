@@ -6,9 +6,9 @@ import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
-import { ESTADOS_VIVOS, type Prestamo } from "@/lib/biblioteca";
+import { ESTADOS_VIVOS, type Prestamo, textoHorario } from "@/lib/biblioteca";
 import { buscarTitulos, opcionesFiltro } from "@/lib/busqueda";
-import { getParametro, textoHorario } from "@/lib/parametros";
+import { getParametro } from "@/lib/parametros";
 import { usuarioSesion } from "@/lib/sesion";
 
 const PASOS = [
@@ -99,9 +99,11 @@ export default async function Inicio() {
             ) : (
               <>
                 <p className="text-lg font-semibold">Horario de atención</p>
-                <p className="mt-3 text-base-content/70">
-                  {textoHorario(horario)}
-                </p>
+                <div className="mt-3 text-base-content/70">
+                  {textoHorario(horario).map((linea) => (
+                    <p key={linea}>{linea}</p>
+                  ))}
+                </div>
                 {!usuario && (
                   <Boton href="/iniciar-sesion" anchoCompleto className="mt-5">
                     Iniciar sesión para solicitar préstamos

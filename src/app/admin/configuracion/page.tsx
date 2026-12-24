@@ -10,19 +10,20 @@ import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Cifra, Tarjeta } from "@/components/ui/tarjeta";
 import { opcionesCatalogo } from "@/lib/catalogo";
-import { CATALOGOS } from "@/lib/configuracion";
+import { CATALOGOS, listarNoHabiles } from "@/lib/configuracion";
 import {
   CAMPOS_EXIGIBLES,
   type Clave,
-  DIAS,
   GRUPOS,
   type Grupo as GrupoParametros,
   getParametros,
   PARAMETROS,
   type Parametros,
 } from "@/lib/parametros";
+import { fechaLocal } from "@/lib/plazos";
 import { exigir } from "@/lib/sesion";
 import { guardarParametros } from "./acciones";
+import { EditorHorario } from "./editor-horario";
 
 export const metadata: Metadata = { title: "Configuración" };
 
@@ -34,46 +35,6 @@ const NOTAS: Partial<Record<GrupoParametros, string>> = {
   registro:
     "Solo cambian los registros nuevos. Escribe un dominio por línea, sin la arroba.",
 };
-
-function Horario({ valor }: { valor: Parametros["biblioteca.horario"] }) {
-  return (
-    <>
-      <Grupo etiqueta="Días abiertos">
-        <div className="flex flex-wrap gap-x-6">
-          {DIAS.map((dia, i) => (
-            <Opcion
-              key={dia}
-              tipo="checkbox"
-              name="biblioteca.horario.dias"
-              value={i + 1}
-              etiqueta={`${dia[0].toUpperCase()}${dia.slice(1)}`}
-              defaultChecked={valor.dias.includes(i + 1)}
-            />
-          ))}
-        </div>
-      </Grupo>
-      <div className="flex flex-wrap gap-x-4">
-        {(["abre", "cierra"] as const).map((k) => (
-          <CampoAccion
-            key={k}
-            nombre={`biblioteca.horario.${k}`}
-            etiqueta={k === "abre" ? "Abre" : "Cierra"}
-            obligatorio
-          >
-            <Entrada
-              type="time"
-              required
-              name={`biblioteca.horario.${k}`}
-              defaultValue={valor[k]}
-              className="w-36"
-            />
-          </CampoAccion>
-        ))}
-      </div>
-      <ErrorCampo nombre="biblioteca.horario" />
-    </>
-  );
-}
 
 function CamposObligatorios({ valor }: { valor: string[] }) {
   return (
@@ -102,7 +63,8 @@ function CamposObligatorios({ valor }: { valor: string[] }) {
 
 /** El control sale del tipo del valor; los compuestos tienen el suyo. */
 function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
-  if (clave === "biblioteca.horario") return <Horario valor={valores[clave]} />;
+  if (clave === "biblioteca.horario")
+    return <EditorHorario valor={valores[clave]} />;
   if (clave === "formulario.campos_obligatorios")
     return <CamposObligatorios valor={valores[clave]} />;
   const { etiqueta } = PARAMETROS[clave];
@@ -156,10 +118,12 @@ function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
 
 export default async function Configuracion() {
   await exigir("gestion");
-  const [valores, opciones] = await Promise.all([
+  const [valores, opciones, noHabiles] = await Promise.all([
     getParametros(),
     opcionesCatalogo(),
+    listarNoHabiles(),
   ]);
+  const hoy = fechaLocal(new Date());
   const activos = (lista: { activo: boolean }[]) =>
     lista.filter((v) => v.activo).length;
 
@@ -170,7 +134,7 @@ export default async function Configuracion() {
         descripcion="Reglas de la biblioteca y listas que se usan en los formularios. Cada cambio queda registrado con tu nombre."
       />
       <Seccion titulo="Listas">
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Cifra
             etiqueta="Categorías"
             valor={opciones.categorias.filter((c) => c.activa).length}
@@ -188,6 +152,12 @@ export default async function Configuracion() {
               />
             ),
           )}
+          <Cifra
+            etiqueta="Días no hábiles próximos"
+            valor={noHabiles.filter((d) => d.fecha >= hoy).length}
+            nota="Editar"
+            href="/admin/configuracion/dias-no-habiles"
+          />
         </div>
       </Seccion>
       {(Object.keys(GRUPOS) as GrupoParametros[]).map((grupo) => (
@@ -198,7 +168,7 @@ export default async function Configuracion() {
                 {NOTAS[grupo]}
               </p>
             )}
-            <FormularioAccion accion={guardarParametros}>
+            <FormularioAccion accion={guardarParametros} avisarSinGuardar>
               <input type="hidden" name="grupo" value={grupo} />
               {(Object.keys(PARAMETROS) as Clave[])
                 .filter((clave) => PARAMETROS[clave].grupo === grupo)

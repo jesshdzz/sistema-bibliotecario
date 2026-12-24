@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import { CampoFicha } from "@/components/campo-ficha";
 import { EntradaNumero, escribirNumero } from "@/components/entrada-numero";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
+import { Quitar, useFilas } from "@/components/filas";
 import {
   BotonEnviar,
   CampoAccion,
   ErrorCampo,
   FormularioAccion,
-  useEstadoFormulario,
 } from "@/components/formulario-accion";
 import { OpcionesCatalogo } from "@/components/opciones-catalogo";
 import { PestanasFormulario } from "@/components/pestanas-formulario";
@@ -69,39 +69,6 @@ function nombreEjemplar({
   if (volumen) return { largo: `el tomo ${volumen}`, corto: `tomo ${volumen}` };
   if (copia) return { largo: `la copia ${copia}`, corto: `copia ${copia}` };
   return { largo: "", corto: "puesta" };
-}
-
-/** Filas repetibles con clave estable: quitar una no altera los campos de las demás. */
-function useFilas<T>(inicial: T[]) {
-  const siguiente = useRef(inicial.length);
-  const [filas, setFilas] = useState(() =>
-    inicial.map((valor, key) => ({ key, valor })),
-  );
-  return {
-    filas,
-    agregar: (valor: T) =>
-      setFilas((f) => [...f, { key: siguiente.current++, valor }]),
-    quitar: (key: number) => setFilas((f) => f.filter((x) => x.key !== key)),
-  };
-}
-
-function Quitar({ grupo, onClick }: { grupo: string; onClick: () => void }) {
-  const { corregir } = useEstadoFormulario();
-  return (
-    <Boton
-      variante="texto"
-      color="error"
-      tamano="xs"
-      className="mt-12"
-      onClick={() => {
-        // Los errores van por posición: al quitar una fila pasarían a la siguiente.
-        corregir(grupo);
-        onClick();
-      }}
-    >
-      Quitar
-    </Boton>
-  );
 }
 
 function Cantidad({
