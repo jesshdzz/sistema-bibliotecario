@@ -37,7 +37,7 @@ Los bloques son los de `biblioteca.horario` (`desde`, `fin` y las modalidades qu
 Dos conceptos distintos, que no se deben calcular con la misma función:
 
 - **Día abierto:** tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil`. El cierre es el fin de su último bloque.
-- **Día de vencimiento:** de lunes a viernes y fuera de `dia_no_habil`, aunque la biblioteca abra en sábado. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado, el martes.
+- **Día de vencimiento:** día abierto de lunes a viernes: tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil` (2026-12-24). El sábado no cuenta, aunque la biblioteca abra. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado o la biblioteca no abre los lunes, el martes. Si no hay ninguno en los 366 días siguientes (por ejemplo, si solo abre en sábado), el cálculo devuelve un error y no hay fecha de vencimiento.
 
 **Al agregar un día no hábil** (2026-12-23). Se captura un rango (del, al, motivo) y se guarda una fila por fecha. En la misma transacción, ya guardadas todas las fechas, se recalculan los préstamos a domicilio `activo` o `vencido` que vencían en una de ellas:
 
@@ -57,6 +57,8 @@ Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día no háb
 | Sala, entregado el martes a las 19:10 | Martes 20:00 |
 | Domicilio, alumno, entregado el martes a las 08:00 | Miércoles 10:00 |
 | Domicilio, empleado, entregado el viernes a las 12:00, lunes no hábil | Martes 10:00 |
+| Domicilio, alumno, entregado el martes a las 08:00, miércoles sin horario | Jueves 10:00 |
+| Domicilio, alumno, la biblioteca solo abre en sábado | Error: no hay día de vencimiento |
 | Solicitud a las 19:45 | Rechazada: ya no se aceptan apartados |
 | Profesor, con fecha en día cerrado | Rechazada |
 | Entrega a las 20:00 en punto | Rechazada: fuera del horario |
