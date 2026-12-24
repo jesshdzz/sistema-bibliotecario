@@ -9,6 +9,7 @@ import { exigir } from "@/lib/sesion";
 
 const noValido = (que: string) => ({ errores: { form: `${que} no válido.` } });
 const idOpcional = z.uuid().optional();
+const rangoGuardado = z.object({ del: z.iso.date(), al: z.iso.date() });
 const catalogos = z.enum(
   Object.values(configuracion.CATALOGOS).map((c) => c.catalogo),
 );
@@ -29,9 +30,8 @@ export async function guardarParametros(
   const r = await configuracion.guardarParametros(
     cambiosFormulario(grupo as Grupo, f),
     usuario.id,
-    f.getAll("confirmar").map(String),
   );
-  return r.errores || r.avisos ? r : listo("Cambios guardados.");
+  return r.errores ? r : listo("Cambios guardados.");
 }
 
 export async function guardarValor(
@@ -67,6 +67,9 @@ export async function guardarCategoria(
   return errores ? { errores } : listo(id.data ? "Guardado." : "Agregado.");
 }
 
+const yaEstaban = (repetidos = 0) =>
+  repetidos ? ` Ya estaban: ${repetidos}.` : "";
+
 export async function agregarNoHabiles(
   _estado: EstadoAccion,
   f: FormData,
@@ -78,9 +81,28 @@ export async function agregarNoHabiles(
       usuarioId: usuario.id,
     });
   if (errores) return { errores };
-  return listo(
-    `Días agregados: ${agregados}.${repetidos ? ` Ya estaban: ${repetidos}.` : ""}`,
-  );
+  return listo(`Días agregados: ${agregados}.${yaEstaban(repetidos)}`);
+}
+
+export async function editarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const { originalDel, originalAl, ...entrada } = Object.fromEntries(f);
+  const original = rangoGuardado.safeParse({
+    del: originalDel,
+    al: originalAl,
+  });
+  if (!original.success) return noValido("Rango");
+  const { errores, repetidos } = await configuracion.editarNoHabiles({
+    original: original.data,
+    entrada,
+    usuarioId: usuario.id,
+  });
+  if (errores?.form) refresh();
+  if (errores) return { errores };
+  return listo(`Cambios guardados.${yaEstaban(repetidos)}`);
 }
 
 export async function quitarNoHabiles(
@@ -88,9 +110,7 @@ export async function quitarNoHabiles(
   f: FormData,
 ): Promise<EstadoAccion> {
   const usuario = await exigir("gestion");
-  const rango = z
-    .object({ del: z.iso.date(), al: z.iso.date() })
-    .safeParse(Object.fromEntries(f));
+  const rango = rangoGuardado.safeParse(Object.fromEntries(f));
   if (!rango.success) return noValido("Rango");
   const { errores, quitados } = await configuracion.quitarNoHabiles({
     ...rango.data,
