@@ -42,7 +42,7 @@ export default async function Categorias() {
       <Encabezado
         titulo="Categorías"
         descripcion="Grupos del acervo. Sin «A domicilio», sus libros solo se usan en la biblioteca."
-        volver="/admin/configuracion"
+        volver="/admin/configuracion?seccion=listas"
       />
       <Seccion titulo="Agregar">
         <Tarjeta>

@@ -74,7 +74,7 @@ export default async function ValoresCatalogo({
       <Encabezado
         titulo={titulo}
         descripcion={descripcion}
-        volver="/admin/configuracion"
+        volver="/admin/configuracion?seccion=listas"
       />
       <Seccion titulo="Agregar">
         <Tarjeta>

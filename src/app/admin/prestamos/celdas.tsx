@@ -4,19 +4,20 @@ import { Indicador } from "@/components/ui/movimiento";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { dias, diasRetraso, fecha, type Prestamo } from "@/lib/biblioteca";
 
-/** Pestañas de filtro por `?estado=`; conservan la búsqueda `q` en curso. */
 export function Pestanas({
   filtros,
   activo,
   q,
+  parametro = "estado",
 }: {
-  filtros: { valor: string; etiqueta: string; total: number }[];
+  filtros: { valor: string; etiqueta: string; total?: number }[];
   activo: string;
   q?: string;
+  parametro?: string;
 }) {
   const href = (valor: string) => {
     const params = new URLSearchParams();
-    if (valor) params.set("estado", valor);
+    if (valor) params.set(parametro, valor);
     if (q) params.set("q", q);
     return `?${params}`;
   };
@@ -33,9 +34,11 @@ export function Pestanas({
             className={`tab gap-2 before:hidden ${activo === valor ? "tab-active font-semibold text-primary" : "text-base-content/70"}`}
           >
             {etiqueta}
-            <span className="text-base-content/70">
-              <Mono>{total}</Mono>
-            </span>
+            {total !== undefined && (
+              <span className="text-base-content/70">
+                <Mono>{total}</Mono>
+              </span>
+            )}
             {activo === valor && (
               <Indicador
                 nombre="pestana-activa"
@@ -60,7 +63,6 @@ export function CeldaUsuario({ usuario }: { usuario: Prestamo["usuario"] }) {
   );
 }
 
-/** Títulos del préstamo; mientras siguen fuera muestra el código de barras de cada ejemplar. */
 export function CeldaMaterial({ p }: { p: Prestamo }) {
   const fuera = p.estado === "activo" || p.estado === "vencido";
   return (
@@ -81,7 +83,6 @@ export function CeldaMaterial({ p }: { p: Prestamo }) {
   );
 }
 
-/** Préstamos que siguen fuera, con su retraso. `accion` dibuja el control de cada fila. */
 export function TablaPendientes({
   prestamos,
   accion,

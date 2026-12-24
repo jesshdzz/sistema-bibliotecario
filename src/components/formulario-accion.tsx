@@ -19,11 +19,9 @@ import { Modal } from "@/components/ui/modal";
 import { erroresVigentes } from "@/lib/biblioteca";
 
 const Contexto = createContext<{
-  /** Última respuesta del servidor. */
   estado: EstadoAccion;
   errores: Record<string, string>;
   pending: boolean;
-  /** Por qué no se puede enviar todavía. */
   bloqueo?: string;
   obligatorios: string[];
   corregir: (campo: string) => void;
@@ -39,7 +37,6 @@ const Contexto = createContext<{
 
 export const useEstadoFormulario = () => useContext(Contexto);
 
-/** Lleva a la persona a un campo (`Campo`) o a un mensaje de error. */
 export function irAlCampo(campo?: Element | null) {
   if (campo instanceof HTMLLabelElement)
     campo.control?.focus({ preventScroll: true });
@@ -73,17 +70,18 @@ function valorOriginal(c: Control) {
     : c.defaultValue.trim();
 }
 
-/** Pide confirmar la salida si hay cambios sin guardar. */
+let salidaConfirmada = false;
+
 function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
   const modal = useRef<HTMLDialogElement>(null);
   const salir = useRef(() => {});
 
   useEffect(() => {
-    let confirmada = false;
-    const hayCambios = () => cambio && !confirmada;
+    salidaConfirmada = false;
+    const hayCambios = () => cambio && !salidaConfirmada;
     const preguntar = (repetir: () => void) => {
       salir.current = () => {
-        confirmada = true;
+        salidaConfirmada = true;
         repetir();
       };
       modal.current?.showModal();
@@ -97,8 +95,12 @@ function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
       const salida = (e.target as Element).closest<HTMLElement>(
         "a[href]:not([href^='#']), [data-salida]",
       );
-      // Con varios formularios en la página, pregunta uno a la vez.
       if (!salida || e.defaultPrevented || !hayCambios()) return;
+      if (
+        salida instanceof HTMLAnchorElement &&
+        salida.pathname + salida.search === location.pathname + location.search
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
       preguntar(() => salida.click());
