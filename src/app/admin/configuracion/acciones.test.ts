@@ -7,6 +7,7 @@ const servicio = {
   guardarCategoria: vi.fn(async () => ({})),
   agregarNoHabiles: vi.fn(async (): Promise<object> => ({})),
   quitarNoHabiles: vi.fn(async (): Promise<object> => ({})),
+  editarNoHabiles: vi.fn(async (): Promise<object> => ({})),
 };
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 vi.mock("@/lib/sesion", () => ({ exigir }));
@@ -37,6 +38,7 @@ describe("acciones de configuración", () => {
     "guardarCategoria",
     "agregarNoHabiles",
     "quitarNoHabiles",
+    "editarNoHabiles",
   ] as const)("%s exige gestion antes de guardar", async (nombre) => {
     exigir.mockRejectedValue(new Error("sin permiso"));
     await expect(acciones[nombre](undefined, new FormData())).rejects.toThrow(
@@ -79,22 +81,6 @@ describe("acciones de configuración", () => {
         id: undefined,
         usuarioId: "u1",
       }),
-    );
-  });
-
-  it("los avisos vuelven sin guardar, y lo confirmado llega al servicio", async () => {
-    const avisos = [{ texto: "No cabe" }];
-    servicio.guardarParametros.mockResolvedValueOnce({ avisos });
-    expect(
-      await acciones.guardarParametros(
-        undefined,
-        formulario({ grupo: "biblioteca", confirmar: "No cabe" }),
-      ),
-    ).toEqual({ avisos });
-    expect(servicio.guardarParametros).toHaveBeenCalledWith(
-      expect.anything(),
-      "u1",
-      ["No cabe"],
     );
   });
 
@@ -149,5 +135,40 @@ describe("acciones de configuración", () => {
       ...rango,
       usuarioId: "u1",
     });
+  });
+
+  it("editar días no hábiles separa el rango original del nuevo", async () => {
+    const original = { del: "2027-01-04", al: "2027-01-08" };
+    const entrada = { del: "2027-01-04", al: "2027-01-06", tipo: "festivo" };
+    const enviar = (al = original.al) =>
+      acciones.editarNoHabiles(
+        undefined,
+        formulario({ ...entrada, originalDel: original.del, originalAl: al }),
+      );
+    expect(await enviar("2027-02-30")).toHaveProperty("errores.form");
+    expect(servicio.editarNoHabiles).not.toHaveBeenCalled();
+
+    servicio.editarNoHabiles.mockResolvedValueOnce({ repetidos: 0 });
+    expect(await enviar()).toEqual({ mensaje: "Cambios guardados." });
+    expect(servicio.editarNoHabiles).toHaveBeenCalledWith({
+      original,
+      entrada: expect.objectContaining(entrada),
+      usuarioId: "u1",
+    });
+    servicio.editarNoHabiles.mockResolvedValueOnce({ repetidos: 1 });
+    expect(await enviar()).toEqual({
+      mensaje: "Cambios guardados. Ya estaban: 1.",
+    });
+  });
+
+  it("si alguien más cambió los días, la edición trae la lista al día", async () => {
+    const f = () =>
+      formulario({ originalDel: "2027-01-04", originalAl: "2027-01-08" });
+    servicio.editarNoHabiles.mockResolvedValueOnce({ errores: { al: "No" } });
+    await acciones.editarNoHabiles(undefined, f());
+    expect(refresh).not.toHaveBeenCalled();
+    servicio.editarNoHabiles.mockResolvedValueOnce({ errores: { form: "No" } });
+    await acciones.editarNoHabiles(undefined, f());
+    expect(refresh).toHaveBeenCalled();
   });
 });

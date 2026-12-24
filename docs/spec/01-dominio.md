@@ -36,7 +36,7 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | `titulo_busqueda`: un texto normalizado por título (título, autor, mención, datos anexos, materias y contenido) con índices GIN. La mantienen disparadores sobre `titulo` y `titulo_materia` (`drizzle/0014_texto_busqueda.sql`); el código no la escribe | Hecho (2026-12-15) |
 | Coherencia de préstamos: `check` de fechas según el estado y disparadores que exigen ítems vivos solo en préstamos vivos | Hecho (2026-12-22); la función de servicio que cambia los estados llega con circulación |
 | `numero_apartado`: fichas y UTM que la migración dejó fuera, para no ofrecerlos como libres | Hecho (2026-12-22). La llena `pnpm migracion:libros`: una base cargada antes de esa fecha los muestra como libres hasta repetir la migración |
-| `dia_no_habil` | Hecho (2026-12-23), `drizzle/0021_dia_no_habil.sql`; se captura y se quita por rango (`src/lib/configuracion.ts`). Falta el recálculo de préstamos, que llega con la función de cambios de estado |
+| `dia_no_habil` | Hecho (2026-12-23), `drizzle/0021_dia_no_habil.sql` y `0022_tipo_no_habil.sql`; se captura, se edita y se quita por rango (`src/lib/configuracion.ts`). Falta el recálculo de préstamos, que llega con la función de cambios de estado |
 | `llamado_atencion`, `sancion`, `sancion_regla` | Pendiente |
 | `tipo_usuario`: dividir `trabajador` en `empleado` y `profesor` (enum, cuentas existentes, registro y validación) | Hecho (2026-12-23), `drizzle/0019_dividir_trabajador.sql`. Las cuentas `trabajador` pasan a `empleado`; el personal corrige a los profesores en `/admin/usuarios` |
 | Semilla de `categoria` (Consulta, Tesis, Posgrado, INEGI, Libros y revistas) | Hecho (2026-11-24) |
@@ -65,7 +65,7 @@ El esquema inicial está en `src/db/schema/` (`auth.ts` y `dominio.ts`). Este mo
 | `llamado_atencion` y `sancion` | Usuario, motivo, fechas, quién la confirmó | Detrás de `sancion.multas_activas` |
 | `sancion_regla` | `clave` única (la del CSV, p. ej. `2R1D`), `tipos_usuario`, `tipo_falta`, `nivel`, `dias`, `definitiva` | Reemplaza al parámetro `sancion.tabla` (2026-12-23). Valores iniciales: `fuentes/sanciones.csv`. Editable desde la configuración; cómo se lee, en `03-circulacion.md` |
 | `parametro` | `clave`, `valor` (JSON), `actualizado_por`, `actualizado_en` | Validación por clave; ver `04-informes-configuracion.md` |
-| `dia_no_habil` | Fecha (única) y motivo | Calendario institucional de feriados y suspensiones; vacío al inicio (Q57). Se captura por rango y se guarda una fila por fecha. Es el único lugar donde se guardan: no hay parámetro. Decide los días abiertos y los de vencimiento, y agregar uno recalcula préstamos ya entregados (`03-circulacion.md`, Plazos) |
+| `dia_no_habil` | Fecha (única), tipo (`vacaciones`, `festivo`, `suspension`, `otro`; solo informa, no cambia plazos) y motivo | Calendario institucional de feriados y suspensiones; vacío al inicio (Q57). Se captura por rango y se guarda una fila por fecha. Es el único lugar donde se guardan: no hay parámetro. Decide los días abiertos y los de vencimiento, y agregar uno recalcula préstamos ya entregados (`03-circulacion.md`, Plazos) |
 | `bitacora` | Quién, cuándo, acción, entidad, antes y después | Auditoría (RF-06) |
 
 El UTM de un libro dado de baja: el cliente pidió listar los UTM disponibles y **reutilizar los libres** (Q02). El historial de préstamos referencia `ejemplar.id`, nunca el número. Detalle y automatización en `02-catalogo-busqueda.md`.
@@ -75,7 +75,7 @@ El UTM de un libro dado de baja: el cliente pidió listar los UTM disponibles y 
 | Regla | Decisión | Dónde se aplica |
 |---|---|---|
 | Quién pide (P1) | Alumno con credencial y trabajador (`profesor` o `empleado`) con número de trabajador: casa, fotocopia o sala. Público: solo sala o fotocopia. El art. 8 deja sin domicilio a los tesistas; no se aplica (Q54) | Tipos de usuario y modalidades permitidas, configurables |
-| Ventana de recogida (P6) | 30 minutos, fija, o hasta el fin del bloque del horario si llega antes; el CSV pone otra franja a domicilio (Q51). Apartar cerca de `hasta` y no recoger antes del cierre cuenta como no recogido (Q59) | `prestamo.ventana_recogida_min` |
+| Ventana de recogida (P6) | 30 minutos, igual todos los días y en todas las modalidades; el CSV pone otra franja a domicilio (Q51). Las solicitudes terminan esos minutos antes del cierre, así que la ventana siempre cabe. No recoger a tiempo cuenta como no recogido (Q59) | `prestamo.ventana_recogida_min` |
 | Vencimiento (P7) | 10:00 del día siguiente; con suspensiones, el siguiente día hábil. Vale para alumnos y empleados a domicilio; los profesores devuelven en la fecha que fija el bibliotecario (Q52). Reglas por modalidad en `03-circulacion.md`, Plazos | `prestamo.dias_domicilio`, `prestamo.hora_vencimiento`, `prestamo.max_dias_profesor` y calendario |
 | Préstamo vivo (P8) | Una solicitud sin recoger cuenta (pre-préstamo); el uso en sala cuenta; máximo 3 libros por préstamo | Índice único parcial en la base; tope de 3 en el servicio |
 | Libros prestados (P9) | Se puede apartar un libro que está prestado. Renovaciones: sin respuesta; se registra la regla del reglamento (art. 20) | Lista de espera (RF-29); renovación (RF-28) |
