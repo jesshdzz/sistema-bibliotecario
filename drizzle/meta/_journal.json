@@ -155,6 +155,13 @@
       "when": 1798065116939,
       "tag": "0021_dia_no_habil",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798078840914,
+      "tag": "0022_tipo_no_habil",
+      "breakpoints": true
     }
   ]
 }
