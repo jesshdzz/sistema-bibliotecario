@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { DATOS_ANEXOS } from "./biblioteca";
+import { DATOS_ANEXOS, MODALIDADES, type Modalidad } from "./biblioteca";
 
 // ---------- Registro único de claves (spec 04, sección 2) ----------
 
@@ -16,6 +16,24 @@ const entero = (max: number) =>
 const hora = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escribe una hora válida.");
+
+const DIA = "Día no válido.";
+const HORARIO = "Horario no válido.";
+const bloque = z.object(
+  {
+    /** 1 es lunes y 7 es domingo. */
+    dias: z.array(z.number({ error: DIA }).int(DIA).min(1, DIA).max(7, DIA)),
+    desde: hora,
+    /** Cierre. Las solicitudes terminan `prestamo.ventana_recogida_min` antes. */
+    fin: hora,
+    modalidades: z.array(
+      z.enum(Object.keys(MODALIDADES) as Modalidad[], {
+        error: "Modalidad no válida.",
+      }),
+    ),
+  },
+  { error: HORARIO },
+);
 
 // Sin dominios, nadie podría registrarse con ese tipo de cuenta.
 const dominios = z
@@ -68,30 +86,38 @@ export const PARAMETROS = {
   "biblioteca.horario": {
     grupo: "biblioteca",
     etiqueta: "Horario",
-    defecto: { dias: [1, 2, 3, 4, 5], abre: "07:00", cierra: "20:00" },
-    // `dias`: 1 es lunes y 7 es domingo.
-    // shortcut: un mismo horario para todos los días abiertos; pasar a uno por día si la biblioteca lo pide.
+    defecto: [
+      {
+        dias: [1, 2, 3, 4, 5],
+        desde: "07:00",
+        fin: "20:00",
+        modalidades: ["domicilio", "sala", "fotocopia"],
+      },
+    ],
     esquema: z
-      .object({
-        dias: z
-          .array(
-            z
-              .number({ error: "Día no válido." })
-              .int("Día no válido.")
-              .min(1, "Día no válido.")
-              .max(7, "Día no válido."),
-          )
-          .min(1, "Elige al menos un día."),
-        abre: hora,
-        cierra: hora,
-      })
-      .refine(
-        (h) => h.abre < h.cierra,
-        "La hora de cierre debe ser posterior a la de apertura.",
-      ),
+      .array(bloque, { error: HORARIO })
+      .min(1, "Abre al menos un día.")
+      .superRefine((bloques, ctx) => {
+        const vistos = new Set<number>();
+        bloques.forEach((b, i) => {
+          const error = (campo: string, message: string) =>
+            ctx.addIssue({ code: "custom", message, path: [i, campo] });
+          if (!b.dias.length) error("dias", "Elige al menos un día.");
+          for (const d of b.dias) {
+            if (vistos.has(d)) {
+              error("dias", "Cada día lleva un solo horario.");
+              break;
+            }
+            vistos.add(d);
+          }
+          if (!b.modalidades.length)
+            error("modalidades", "Elige al menos una modalidad.");
+          if (b.fin <= b.desde) error("fin", "Debe ser después de abrir.");
+        });
+      }),
   },
   "prestamo.ventana_recogida_min": {
-    grupo: "prestamos",
+    grupo: "biblioteca",
     etiqueta: "Minutos para recoger una solicitud",
     defecto: 30,
     esquema: entero(1440),
@@ -102,11 +128,24 @@ export const PARAMETROS = {
     defecto: 3,
     esquema: entero(50),
   },
+  "prestamo.dias_domicilio": {
+    grupo: "prestamos",
+    etiqueta: "Días hábiles para devolver un préstamo a domicilio",
+    defecto: 1,
+    esquema: entero(30),
+  },
   "prestamo.hora_vencimiento": {
     grupo: "prestamos",
-    etiqueta: "Hora de devolución, el siguiente día hábil",
+    etiqueta: "Hora de devolución de los préstamos a domicilio",
     defecto: "10:00",
     esquema: hora,
+  },
+  "prestamo.max_dias_profesor": {
+    grupo: "prestamos",
+    etiqueta:
+      "Máximo de días que puede tener un préstamo a domicilio de un profesor",
+    defecto: 15,
+    esquema: entero(365),
   },
   "sala.horas": {
     grupo: "prestamos",
@@ -202,11 +241,13 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
       ...FIJOS,
       ...f.getAll("formulario.campos_obligatorios"),
     ],
-    "biblioteca.horario": () => ({
-      dias: f.getAll("biblioteca.horario.dias").map(Number),
-      abre: texto("biblioteca.horario.abre"),
-      cierra: texto("biblioteca.horario.cierra"),
-    }),
+    "biblioteca.horario": () => {
+      try {
+        return JSON.parse(texto("biblioteca.horario"));
+      } catch {
+        return undefined;
+      }
+    },
   };
   return Object.fromEntries(
     Object.entries(PARAMETROS)
@@ -224,34 +265,6 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
                   : texto(clave)),
       ]),
   );
-}
-
-export const DIAS = [
-  "lunes",
-  "martes",
-  "miércoles",
-  "jueves",
-  "viernes",
-  "sábado",
-  "domingo",
-];
-
-/** «Lunes a viernes, de 07:00 a 20:00». */
-export function textoHorario(h: Parametros["biblioteca.horario"]): string {
-  const tramos: number[][] = [];
-  for (const d of [...h.dias].sort()) {
-    const ultimo = tramos.at(-1);
-    if (ultimo?.at(-1) === d - 1) ultimo.push(d);
-    else tramos.push([d]);
-  }
-  const dias = new Intl.ListFormat("es").format(
-    tramos.flatMap((t) =>
-      t.length > 2
-        ? `${DIAS[t[0] - 1]} a ${DIAS[t[t.length - 1] - 1]}`
-        : t.map((d) => DIAS[d - 1]),
-    ),
-  );
-  return `${dias[0].toUpperCase()}${dias.slice(1)}, de ${h.abre} a ${h.cierra}`;
 }
 
 // ---------- Lectura ----------

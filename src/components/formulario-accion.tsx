@@ -19,33 +19,30 @@ import { Modal } from "@/components/ui/modal";
 import { erroresVigentes } from "@/lib/biblioteca";
 
 const Contexto = createContext<{
-  /** Última respuesta del servidor. */
   estado: EstadoAccion;
   errores: Record<string, string>;
   pending: boolean;
-  /** Por qué no se puede enviar todavía. */
   bloqueo?: string;
   obligatorios: string[];
-  /** Quita el error de un campo, o los de un grupo de campos. */
   corregir: (campo: string) => void;
+  revisar: () => void;
 }>({
   estado: undefined,
   errores: {},
   pending: false,
   obligatorios: [],
   corregir: () => {},
+  revisar: () => {},
 });
 
 export const useEstadoFormulario = () => useContext(Contexto);
 
-/** Lleva a la persona a un campo (`Campo`) o a un mensaje de error. */
 export function irAlCampo(campo?: Element | null) {
   if (campo instanceof HTMLLabelElement)
     campo.control?.focus({ preventScroll: true });
   campo?.scrollIntoView({ block: "nearest" });
 }
 
-// TypeScript 5 aún no trae los tipos de la Navigation API.
 type Navegacion = EventTarget & { traverseTo(clave: string): void };
 type EventoNavegar = Event & {
   navigationType: string;
@@ -65,7 +62,6 @@ const valorActual = (c: Control) =>
     ? String((c as HTMLInputElement).checked)
     : c.value.trim();
 
-/** El que mandó el servidor, aunque el navegador haya restaurado otro; `undefined` si no se sabe (`<select>` controlado). */
 function valorOriginal(c: Control) {
   if (c instanceof HTMLSelectElement)
     return [...c.options].find((o) => o.defaultSelected)?.value;
@@ -74,44 +70,50 @@ function valorOriginal(c: Control) {
     : c.defaultValue.trim();
 }
 
-/** Pide confirmar la salida si hay cambios sin guardar. */
+let salidaConfirmada = false;
+
 function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
   const modal = useRef<HTMLDialogElement>(null);
   const salir = useRef(() => {});
 
   useEffect(() => {
-    let confirmada = false;
-    const hayCambios = () => cambio && !confirmada;
-    // El modal no detiene la salida como lo haría confirm(): se cancela y, si se confirma, se repite.
+    salidaConfirmada = false;
+    const hayCambios = () => cambio && !salidaConfirmada;
     const preguntar = (repetir: () => void) => {
       salir.current = () => {
-        confirmada = true;
+        salidaConfirmada = true;
         repetir();
       };
       modal.current?.showModal();
     };
 
-    // Cerrar, recargar o ir a otro sitio: ahí el navegador solo permite su propio aviso.
     const alDescargar = (e: BeforeUnloadEvent) => {
       if (hayCambios()) e.preventDefault();
     };
-    // En fase de captura, antes que Link: así cubre todos los enlaces de la página sin envolver cada uno.
     const alHacerClic = (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const salida = (e.target as Element).closest<HTMLElement>(
         "a[href]:not([href^='#']), [data-salida]",
       );
-      if (!salida || !hayCambios()) return;
+      if (!salida || e.defaultPrevented || !hayCambios()) return;
+      if (
+        salida instanceof HTMLAnchorElement &&
+        salida.pathname + salida.search === location.pathname + location.search
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
       preguntar(() => salida.click());
     };
-    // Atrás y adelante: Next no permite cancelarlos, la Navigation API sí.
-    // shortcut: los navegadores sin Navigation API retroceden sin aviso, revisar si la biblioteca usa alguno.
     const { navigation } = window as { navigation?: Navegacion };
     const alRetroceder = (e: Event) => {
       const { navigationType, destination } = e as EventoNavegar;
-      if (navigationType !== "traverse" || !e.cancelable || !hayCambios())
+      if (
+        navigationType !== "traverse" ||
+        !e.cancelable ||
+        e.defaultPrevented ||
+        !hayCambios()
+      )
         return;
       e.preventDefault();
       preguntar(() => navigation?.traverseTo(destination.key));
@@ -153,7 +155,6 @@ function AvisoSinGuardar({ cambio }: { cambio: boolean }) {
   );
 }
 
-/** Envía con `onSubmit` y no con `action` para que React no vacíe los campos cuando hay errores. */
 export function FormularioAccion({
   accion,
   id,
@@ -163,34 +164,37 @@ export function FormularioAccion({
   avisarSinGuardar = false,
   obligatorios = [],
   exigirCambios = true,
+  ocultarMensaje = false,
 }: {
   accion: (estado: EstadoAccion, datos: FormData) => Promise<EstadoAccion>;
   id?: string;
   className?: string;
   children: React.ReactNode;
   textoConfirmar?: string;
-  /** Pide confirmar antes de salir de la página con cambios sin guardar. */
   avisarSinGuardar?: boolean;
-  /** `name` de los campos que se exigen aunque no lleven `required`; `CampoAccion` los marca con asterisco. */
   obligatorios?: string[];
-  /** `false` si enviar sin cambiar nada también sirve, como al confirmar un borrado. */
   exigirCambios?: boolean;
+  ocultarMensaje?: boolean;
 }) {
   const [estado, enviar, pending] = useActionState(accion, undefined);
   const ref = useRef<HTMLFormElement>(null);
-  // Junto con su estado: la respuesta de otro envío los descarta sin un render intermedio.
   const [cambios, setCambios] = useState({ estado, campos: [] as string[] });
   const corregidos = cambios.estado === estado ? cambios.campos : [];
   const corregir = (campo: string) => {
-    if (estado && !corregidos.includes(campo))
-      setCambios({ estado, campos: [...corregidos, campo] });
+    if (estado)
+      setCambios((c) => {
+        const campos = c.estado === estado ? c.campos : [];
+        return campos.includes(campo)
+          ? c
+          : { estado, campos: [...campos, campo] };
+      });
   };
   const errores = erroresVigentes(estado?.errores ?? {}, corregidos);
-  // El mensaje de éxito es de lo que ya se envió: se quita al capturar algo más.
-  const mensaje = corregidos.length ? undefined : estado?.mensaje;
+  const vigente = corregidos.length === 0;
+  const mensaje = vigente && !ocultarMensaje ? estado?.mensaje : undefined;
+  const avisos = (vigente && estado?.avisos) || [];
 
   const [cambio, setCambio] = useState(false);
-  // Lleno mientras no se revise: así el aviso de que falta algo no parpadea al abrir.
   const [lleno, setLleno] = useState(true);
   const porEnviar = cambio || !exigirCambios;
   const bloqueo = !lleno
@@ -206,7 +210,6 @@ export function FormularioAccion({
     const foto = (valor: (c: Control) => string | undefined) =>
       JSON.stringify(controles.map((c) => [c.name, valor(c) ?? c.value]));
     const previo = inicio.current;
-    // Mismos controles y sin tocar: si algo es distinto, lo trajo el servidor (al guardar, o porque otra persona lo cambió).
     const sinTocar =
       controles.length === previo?.controles.length &&
       controles.every(
@@ -225,11 +228,13 @@ export function FormularioAccion({
   };
 
   useEffect(() => {
-    if (estado?.mensaje) ref.current?.reset();
-    irAlCampo(ref.current?.querySelector("[data-error]"));
+    if (estado?.mensaje) {
+      ref.current?.reset();
+      inicio.current = null;
+    }
+    irAlCampo(ref.current?.querySelector("[data-error], [data-avisos]"));
   }, [estado]);
 
-  // En cada render y no solo en onChange: agregar o quitar una fila también es un cambio.
   useEffect(revisar);
 
   return (
@@ -238,16 +243,18 @@ export function FormularioAccion({
         estado,
         errores,
         pending,
-        bloqueo,
+        bloqueo: avisos.length
+          ? "Corrige lo que dice el aviso o confírmalo."
+          : bloqueo,
         obligatorios,
         corregir,
+        revisar,
       }}
     >
       <form
         ref={ref}
         id={id}
         className={className}
-        // onInput y no onChange: si el navegador restauró un campo, React no avisa cuando se deja como estaba.
         onInput={revisar}
         onChange={(e) => {
           const control = e.target as HTMLElement & { name?: string };
@@ -263,9 +270,8 @@ export function FormularioAccion({
             e.currentTarget,
             (e.nativeEvent as SubmitEvent).submitter,
           );
-          // Se confirman solo los avisos mostrados: si aparece otro, el servidor vuelve a preguntar.
           if (datos.has("confirmar"))
-            for (const a of estado?.avisos ?? [])
+            for (const a of avisos)
               datos.append("confirmar", a.clave ?? a.texto);
           startTransition(() => enviar(datos));
         }}
@@ -278,17 +284,20 @@ export function FormularioAccion({
         )}
         {(errores.form ||
           Object.keys(errores).some((k) => k !== "form") ||
-          estado?.avisos?.length ||
+          avisos.length > 0 ||
           mensaje) && (
-          <div className="aparece mt-4 flex flex-col gap-3 basis-full">
+          <div
+            data-avisos={avisos.length > 0 || undefined}
+            className="aparece mt-4 flex flex-col gap-3 basis-full"
+          >
             {errores.form && <Alerta tono="error">{errores.form}</Alerta>}
             {Object.keys(errores).some((k) => k !== "form") && (
               <Alerta tono="error">Revisa los campos marcados.</Alerta>
             )}
-            {estado?.avisos && estado.avisos.length > 0 && (
+            {avisos.length > 0 && (
               <Alerta tono="warning">
                 <ul className="list-disc pl-4">
-                  {estado.avisos.map((a) => (
+                  {avisos.map((a) => (
                     <li key={a.texto}>
                       {a.href ? (
                         <Link href={a.href} className="link">
@@ -302,7 +311,7 @@ export function FormularioAccion({
                 </ul>
               </Alerta>
             )}
-            {estado?.avisos && estado.avisos.length > 0 && (
+            {avisos.length > 0 && (
               <div>
                 <Boton
                   type="submit"

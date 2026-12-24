@@ -1,0 +1,2 @@
+CREATE TYPE "public"."tipo_no_habil" AS ENUM('vacaciones', 'festivo', 'suspension', 'otro');--> statement-breakpoint
+ALTER TABLE "dia_no_habil" ADD COLUMN "tipo" "tipo_no_habil" DEFAULT 'otro' NOT NULL;

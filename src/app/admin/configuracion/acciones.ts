@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { EstadoAccion } from "@/app/admin/catalogo/acciones";
 import * as configuracion from "@/lib/configuracion";
@@ -9,6 +9,7 @@ import { exigir } from "@/lib/sesion";
 
 const noValido = (que: string) => ({ errores: { form: `${que} no válido.` } });
 const idOpcional = z.uuid().optional();
+const rangoGuardado = z.object({ del: z.iso.date(), al: z.iso.date() });
 const catalogos = z.enum(
   Object.values(configuracion.CATALOGOS).map((c) => c.catalogo),
 );
@@ -26,11 +27,11 @@ export async function guardarParametros(
   const usuario = await exigir("gestion");
   const grupo = String(f.get("grupo"));
   if (!Object.hasOwn(GRUPOS, grupo)) return noValido("Grupo");
-  const { errores } = await configuracion.guardarParametros(
+  const r = await configuracion.guardarParametros(
     cambiosFormulario(grupo as Grupo, f),
     usuario.id,
   );
-  return errores ? { errores } : listo("Cambios guardados.");
+  return r.errores ? r : listo("Cambios guardados.");
 }
 
 export async function guardarValor(
@@ -64,4 +65,60 @@ export async function guardarCategoria(
     usuarioId: usuario.id,
   });
   return errores ? { errores } : listo(id.data ? "Guardado." : "Agregado.");
+}
+
+const yaEstaban = (repetidos = 0) =>
+  repetidos ? ` Ya estaban: ${repetidos}.` : "";
+
+export async function agregarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const { errores, agregados, repetidos } =
+    await configuracion.agregarNoHabiles({
+      entrada: Object.fromEntries(f),
+      usuarioId: usuario.id,
+    });
+  if (errores) return { errores };
+  return listo(`Días agregados: ${agregados}.${yaEstaban(repetidos)}`);
+}
+
+export async function editarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const { originalDel, originalAl, ...entrada } = Object.fromEntries(f);
+  const original = rangoGuardado.safeParse({
+    del: originalDel,
+    al: originalAl,
+  });
+  if (!original.success) return noValido("Rango");
+  const { errores, repetidos } = await configuracion.editarNoHabiles({
+    original: original.data,
+    entrada,
+    usuarioId: usuario.id,
+  });
+  if (errores?.form) refresh();
+  if (errores) return { errores };
+  return listo(`Cambios guardados.${yaEstaban(repetidos)}`);
+}
+
+export async function quitarNoHabiles(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("gestion");
+  const rango = rangoGuardado.safeParse(Object.fromEntries(f));
+  if (!rango.success) return noValido("Rango");
+  const { errores, quitados } = await configuracion.quitarNoHabiles({
+    ...rango.data,
+    usuarioId: usuario.id,
+  });
+  if (errores) {
+    refresh();
+    return { errores };
+  }
+  return listo(`Días quitados: ${quitados}.`);
 }

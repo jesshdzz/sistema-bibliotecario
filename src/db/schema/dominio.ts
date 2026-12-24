@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -53,6 +54,13 @@ export const tipoAutor = pgEnum("tipo_autor", [
 export const condicionDevolucion = pgEnum("condicion_devolucion", [
   "bueno",
   "danado",
+]);
+
+export const tipoNoHabil = pgEnum("tipo_no_habil", [
+  "vacaciones",
+  "festivo",
+  "suspension",
+  "otro",
 ]);
 
 export const categoria = pgTable("categoria", {
@@ -325,6 +333,13 @@ export const parametro = pgTable("parametro", {
   actualizadoPor: text("actualizado_por").references(() => user.id, {
     onDelete: "set null",
   }),
+});
+
+/** Feriados y suspensiones, una fila por fecha. Se capturan y se quitan por rango (src/lib/configuracion.ts). */
+export const diaNoHabil = pgTable("dia_no_habil", {
+  fecha: date("fecha").primaryKey(),
+  tipo: tipoNoHabil("tipo").notNull().default("otro"),
+  motivo: text("motivo").notNull(),
 });
 
 export const bitacora = pgTable(

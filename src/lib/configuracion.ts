@@ -1,9 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, between, eq, gte, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db, schema } from "@/db";
-import { CATEGORIA_TESIS, normalizar } from "./biblioteca";
+import {
+  CATEGORIA_TESIS,
+  normalizar,
+  TIPOS_NO_HABIL,
+  type TipoNoHabil,
+} from "./biblioteca";
+import { sumarDias } from "./calendario";
 import type { Errores } from "./catalogo";
 import { admite } from "./formatos";
+import { erroresHorario } from "./horario";
 import {
   type Cambios,
   type Clave,
@@ -98,9 +106,79 @@ export function codigoDe(
   );
 }
 
+type NoHabil = { fecha: string; tipo: TipoNoHabil; motivo: string };
+type Rango = { del: string; al: string; tipo: TipoNoHabil; motivo: string };
+export type GrupoNoHabil = Rango & { dias: number };
+
+// `datos` solo es utilizable si `errores` viene vacío.
+export function validarRango(entrada: Record<string, unknown>): {
+  datos: Rango;
+  errores: Errores;
+} {
+  const errores: Errores = {};
+  const texto = (campo: string) => String(entrada[campo] ?? "").trim();
+  const del = texto("del");
+  const al = texto("al");
+  // Un solo día: basta con «Del».
+  const tipo = texto("tipo") as TipoNoHabil;
+  const conocido = Object.hasOwn(TIPOS_NO_HABIL, tipo);
+  if (!conocido) errores.tipo = "Elige un tipo.";
+  // «Otro» no dice nada por sí solo.
+  const nombre = conocido && tipo !== "otro" ? TIPOS_NO_HABIL[tipo] : "";
+  const datos = {
+    del,
+    al: al || del,
+    tipo,
+    motivo: texto("motivo") || nombre,
+  };
+  for (const campo of al ? (["del", "al"] as const) : (["del"] as const))
+    if (!z.iso.date().safeParse(datos[campo]).success)
+      errores[campo] = "Escribe una fecha válida.";
+    // Al teclear «26», el navegador manda el año 0026.
+    else if (datos[campo] < "2000" || datos[campo] > "2100-12-31")
+      errores[campo] = "Revisa el año: va de 2000 a 2100.";
+  if (!errores.del && !errores.al) {
+    if (datos.al < datos.del) errores.al = "No puede ser anterior a «Del».";
+    // Un año mal escrito llenaría la tabla.
+    else if (datos.al > sumarDias(datos.del, 365))
+      errores.al = "Captura 366 días como máximo.";
+  }
+  if (!datos.motivo && tipo === "otro") errores.motivo = "Escribe el motivo.";
+  else if (datos.motivo.length > 120)
+    errores.motivo = "Usa 120 caracteres como máximo.";
+  return { datos, errores };
+}
+
+const porFecha = (a: NoHabil, b: NoHabil) => a.fecha.localeCompare(b.fecha);
+
+/** Junta las fechas seguidas con el mismo tipo y motivo; `filas` viene en orden de fecha. */
+export function agruparNoHabiles(filas: NoHabil[]): GrupoNoHabil[] {
+  const grupos: GrupoNoHabil[] = [];
+  for (const { fecha, tipo, motivo } of filas) {
+    const ultimo = grupos.at(-1);
+    if (
+      ultimo?.tipo === tipo &&
+      ultimo.motivo === motivo &&
+      sumarDias(ultimo.al, 1) === fecha
+    ) {
+      ultimo.al = fecha;
+      ultimo.dias++;
+    } else grupos.push({ del: fecha, al: fecha, tipo, motivo, dias: 1 });
+  }
+  return grupos;
+}
+
 // ---------- Servicio (BD) ----------
 
-const { bitacora, catalogoValor, categoria, parametro, titulo, user } = schema;
+const {
+  bitacora,
+  catalogoValor,
+  categoria,
+  diaNoHabil,
+  parametro,
+  titulo,
+  user,
+} = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Resultado = { errores?: Errores };
 
@@ -129,21 +207,27 @@ async function enTransaccion(
   }
 }
 
-/** Guarda un parámetro y lo anota en la bitácora; devuelve el error si el valor no es válido. */
+async function leer<K extends Clave>(tx: Tx, clave: K) {
+  const [fila] = await tx
+    .select({ valor: parametro.valor })
+    .from(parametro)
+    .where(eq(parametro.clave, clave));
+  return valorDe(clave, fila?.valor);
+}
+
+/** Guarda un parámetro y lo anota en la bitácora; si el valor no es válido, devuelve el error. */
 async function aplicar<K extends Clave>(
   tx: Tx,
   clave: K,
   cambio: (actual: Parametros[K]) => unknown,
   usuarioId: string,
-): Promise<string | undefined> {
-  const [fila] = await tx
-    .select({ valor: parametro.valor })
-    .from(parametro)
-    .where(eq(parametro.clave, clave));
-  const antes = valorDe(clave, fila?.valor);
+): Promise<Errores> {
+  const antes = await leer(tx, clave);
   const r = PARAMETROS[clave].esquema.safeParse(cambio(antes));
-  if (!r.success) return r.error.issues[0].message;
-  if (isDeepStrictEqual(antes, r.data)) return;
+  if (!r.success) {
+    return { [clave]: r.error.issues[0].message };
+  }
+  if (isDeepStrictEqual(antes, r.data)) return {};
   const nuevo = {
     valor: r.data,
     actualizadoPor: usuarioId,
@@ -161,6 +245,7 @@ async function aplicar<K extends Clave>(
     antes,
     despues: r.data,
   });
+  return {};
 }
 
 export function guardarParametros(
@@ -171,10 +256,14 @@ export function guardarParametros(
     const errores: Errores = {};
     for (const clave of Object.keys(cambios) as Clave[]) {
       const cambio = cambios[clave] as (actual: unknown) => unknown;
-      const error = await aplicar(tx, clave, cambio, usuarioId);
-      if (error) errores[clave] = error;
+      Object.assign(errores, await aplicar(tx, clave, cambio, usuarioId));
     }
     if (Object.keys(errores).length) throw new Rechazo(errores);
+    const [error] = erroresHorario({
+      bloques: await leer(tx, "biblioteca.horario"),
+      ventana: await leer(tx, "prestamo.ventana_recogida_min"),
+    });
+    if (error) throw new Rechazo({ "biblioteca.horario": error });
   });
 }
 
@@ -280,15 +369,19 @@ export async function guardarValor({
     const { semestreMax } = datos;
     if (semestreMax !== undefined) {
       const clave = antes?.codigo ?? codigo;
-      const error = await aplicar(
-        tx,
-        "registro.semestre_max",
-        ({ por_defecto, por_carrera: { [clave]: _, ...resto } }) => ({
-          por_defecto,
-          por_carrera:
-            semestreMax === null ? resto : { ...resto, [codigo]: semestreMax },
-        }),
-        usuarioId,
+      const [error] = Object.values(
+        await aplicar(
+          tx,
+          "registro.semestre_max",
+          ({ por_defecto, por_carrera: { [clave]: _, ...resto } }) => ({
+            por_defecto,
+            por_carrera:
+              semestreMax === null
+                ? resto
+                : { ...resto, [codigo]: semestreMax },
+          }),
+          usuarioId,
+        ),
       );
       if (error) throw new Rechazo({ semestreMax: error });
     }
@@ -344,6 +437,125 @@ export async function guardarCategoria({
     });
   });
 }
+
+// shortcut: no recalcula préstamos; hacerlo aquí, con la función de cambios de estado, antes de registrar el primer préstamo (spec 03, Plazos).
+/** Guarda una fila por fecha. Las que ya estaban conservan su tipo y motivo y se cuentan en `repetidos`. */
+async function guardarRango(tx: Tx, { del, al, tipo, motivo }: Rango) {
+  const filas: NoHabil[] = [];
+  for (let fecha = del; fecha <= al; fecha = sumarDias(fecha, 1))
+    filas.push({ fecha, tipo, motivo });
+  const nuevas = await tx
+    .insert(diaNoHabil)
+    .values(filas)
+    .onConflictDoNothing()
+    .returning({ fecha: diaNoHabil.fecha });
+  if (!nuevas.length)
+    throw new Rechazo({ form: "Esos días ya estaban capturados." });
+  return {
+    fechas: nuevas.map((n) => n.fecha),
+    repetidos: filas.length - nuevas.length,
+  };
+}
+
+export async function agregarNoHabiles({
+  entrada,
+  usuarioId,
+}: {
+  entrada: Record<string, unknown>;
+  usuarioId: string;
+}): Promise<Resultado & { agregados?: number; repetidos?: number }> {
+  const { datos, errores } = validarRango(entrada);
+  if (Object.keys(errores).length) return { errores };
+  let agregados = 0;
+  let repetidos = 0;
+  const r = await enTransaccion(async (tx) => {
+    const guardado = await guardarRango(tx, datos);
+    agregados = guardado.fechas.length;
+    repetidos = guardado.repetidos;
+    await tx.insert(bitacora).values({
+      usuarioId,
+      accion: "crear",
+      entidad: "dia_no_habil",
+      entidadId: datos.del,
+      despues: { ...datos, fechas: guardado.fechas },
+    });
+  });
+  return r.errores ? r : { agregados, repetidos };
+}
+
+/** Cambia un grupo completo, `original`, por lo que trae `entrada`. */
+export async function editarNoHabiles({
+  original,
+  entrada,
+  usuarioId,
+}: {
+  original: { del: string; al: string };
+  entrada: Record<string, unknown>;
+  usuarioId: string;
+}): Promise<Resultado & { repetidos?: number }> {
+  const { datos, errores } = validarRango(entrada);
+  if (Object.keys(errores).length) return { errores };
+  let repetidos = 0;
+  const r = await enTransaccion(async (tx) => {
+    const quitadas = await tx
+      .delete(diaNoHabil)
+      .where(between(diaNoHabil.fecha, original.del, original.al))
+      .returning();
+    const [antes, ...otros] = agruparNoHabiles(quitadas.sort(porFecha));
+    if (antes?.del !== original.del || antes.al !== original.al || otros.length)
+      throw new Rechazo({
+        form: "Alguien más cambió esos días. Cierra este cuadro y revisa la lista.",
+      });
+    const guardado = await guardarRango(tx, datos);
+    repetidos = guardado.repetidos;
+    await tx.insert(bitacora).values({
+      usuarioId,
+      accion: "editar",
+      entidad: "dia_no_habil",
+      entidadId: original.del,
+      antes,
+      despues: { ...datos, fechas: guardado.fechas },
+    });
+  });
+  return r.errores ? r : { repetidos };
+}
+
+/** Quita todas las fechas guardadas de `del` a `al`. */
+export async function quitarNoHabiles({
+  del,
+  al,
+  usuarioId,
+}: {
+  del: string;
+  al: string;
+  usuarioId: string;
+}): Promise<Resultado & { quitados?: number }> {
+  let quitados = 0;
+  const r = await enTransaccion(async (tx) => {
+    const quitadas = await tx
+      .delete(diaNoHabil)
+      .where(between(diaNoHabil.fecha, del, al))
+      .returning();
+    if (!quitadas.length)
+      throw new Rechazo({ form: "Esos días ya no están en la lista." });
+    quitados = quitadas.length;
+    await tx.insert(bitacora).values({
+      usuarioId,
+      accion: "eliminar",
+      entidad: "dia_no_habil",
+      entidadId: del,
+      antes: quitadas.sort(porFecha),
+    });
+  });
+  return r.errores ? r : { quitados };
+}
+
+export const listarNoHabiles = (desde?: string) =>
+  db
+    .select()
+    .from(diaNoHabil)
+    .where(desde ? gte(diaNoHabil.fecha, desde) : undefined)
+    .orderBy(asc(diaNoHabil.fecha));
 
 export const listarValores = (catalogo: Catalogo) =>
   db

@@ -141,6 +141,27 @@
       "when": 1798053971879,
       "tag": "0019_dividir_trabajador",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798064820253,
+      "tag": "0020_horario_bloques",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798065116939,
+      "tag": "0021_dia_no_habil",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798078840914,
+      "tag": "0022_tipo_no_habil",
+      "breakpoints": true
     }
   ]
 }

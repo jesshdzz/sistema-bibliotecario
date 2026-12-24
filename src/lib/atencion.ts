@@ -1,0 +1,131 @@
+import { DIAS, MODALIDADES, textoDias } from "./biblioteca";
+import { sumarDias, textoDiaMes } from "./calendario";
+import { type Bloque, bloqueDe, finSolicitudes } from "./horario";
+import { diaSemana, fechaLocal, horaLocal } from "./plazos";
+
+const CERRADO = "Cerrado";
+const LISTA = new Intl.ListFormat("es");
+
+export type Tramo = { dias: { dia: number; esHoy: boolean }[]; horas: string };
+
+export function atencion(
+  ahora: Date,
+  {
+    horario,
+    ventana,
+    noHabiles,
+  }: {
+    horario: Bloque[];
+    ventana: number;
+    noHabiles: { fecha: string; motivo: string }[];
+  },
+) {
+  const hoy = fechaLocal(ahora);
+  const hora = horaLocal(ahora);
+  const nombre = (fecha: string) => DIAS[diaSemana(fecha) - 1];
+  const normal = (fecha: string) => bloqueDe(horario, diaSemana(fecha));
+  const motivos = new Map(noHabiles.map((d) => [d.fecha, d.motivo]));
+  const motivo = (fecha: string) =>
+    normal(fecha) ? motivos.get(fecha) : undefined;
+  const abierto = (fecha: string) =>
+    motivos.has(fecha) ? undefined : normal(fecha);
+
+  const lunes = sumarDias(hoy, 1 - diaSemana(hoy));
+  const fechas = DIAS.map((_, i) => sumarDias(lunes, i));
+  const horas = (b?: Bloque) => (b ? `${b.desde} a ${b.fin}` : CERRADO);
+  const cinta = (bloque: (fecha: string) => Bloque | undefined) => {
+    const tramos: Tramo[] = [];
+    for (const fecha of fechas) {
+      const suyas = horas(bloque(fecha));
+      const dia = { dia: diaSemana(fecha), esHoy: fecha === hoy };
+      const ultimo = tramos.at(-1);
+      if (ultimo?.horas === suyas) ultimo.dias.push(dia);
+      else tramos.push({ horas: suyas, dias: [dia] });
+    }
+    return tramos;
+  };
+
+  const bloqueHoy = abierto(hoy);
+  const semana = cinta(abierto);
+  const comun = { hoy: nombre(hoy), horas: horas(bloqueHoy), semana };
+  const notas = [
+    ...notasNoHabiles(fechas, motivo, hoy, nombre),
+    ...horario
+      .filter((b) => b.modalidades.length < Object.keys(MODALIDADES).length)
+      .map((b) => {
+        const cuales = b.modalidades.map((m) => MODALIDADES[m].toLowerCase());
+        return `${textoDias(b.dias)}: solo ${LISTA.format(cuales)}.`;
+      }),
+  ];
+
+  if (bloqueHoy && bloqueHoy.desde <= hora && hora < bloqueHoy.fin) {
+    const porCerrar = hora >= finSolicitudes(bloqueHoy, ventana);
+    return {
+      ...comun,
+      notas,
+      estado: porCerrar ? ("por_cerrar" as const) : ("abierto" as const),
+      titulo: porCerrar ? "Por cerrar" : "Abierto",
+      detalle: porCerrar
+        ? `Ya no se aceptan solicitudes. Se recoge y se devuelve hasta las ${bloqueHoy.fin}.`
+        : `Cierra a las ${bloqueHoy.fin}.`,
+      regreso: undefined,
+    };
+  }
+
+  const faltan =
+    bloqueHoy && hora < bloqueHoy.desde
+      ? 0
+      : Array.from({ length: 366 }, (_, i) => i + 1).find((n) =>
+          abierto(sumarDias(hoy, n)),
+        );
+  const abre = faltan === undefined ? undefined : sumarDias(hoy, faltan);
+  const larga = abre && `${nombre(abre)} ${textoDiaMes(abre)}`;
+  const cuando =
+    faltan === 0
+      ? "hoy"
+      : faltan === 1
+        ? "mañana"
+        : `el ${abre && faltan && faltan < 7 ? nombre(abre) : larga}`;
+  return {
+    ...comun,
+    notas,
+    estado: "cerrado" as const,
+    titulo: motivo(hoy) ?? "Cerrado por ahora",
+    detalle: abre ? `Abre ${cuando} a las ${abierto(abre)?.desde}.` : "",
+    regreso:
+      larga && semana.length === 1 && semana[0].horas === CERRADO
+        ? { fecha: larga, semana: cinta(normal) }
+        : undefined,
+  };
+}
+
+function notasNoHabiles(
+  fechas: string[],
+  motivo: (fecha: string) => string | undefined,
+  hoy: string,
+  nombre: (fecha: string) => string,
+) {
+  const grupos: { motivo: string; fechas: string[] }[] = [];
+  for (const fecha of fechas) {
+    const suyo = motivo(fecha);
+    const ultimo = grupos.at(-1);
+    if (!suyo) continue;
+    if (
+      ultimo?.motivo === suyo &&
+      ultimo.fechas.at(-1) === sumarDias(fecha, -1)
+    )
+      ultimo.fechas.push(fecha);
+    else grupos.push({ motivo: suyo, fechas: [fecha] });
+  }
+  const dia = (fecha: string) => `${nombre(fecha)} ${Number(fecha.slice(8))}`;
+  return grupos
+    .filter((g) => !g.fechas.includes(hoy))
+    .map((g) => {
+      const [del, al] = [dia(g.fechas[0]), dia(g.fechas[g.fechas.length - 1])];
+      const cuando =
+        del === al
+          ? `${del[0].toUpperCase()}${del.slice(1)}`
+          : `Del ${del} al ${al}`;
+      return `${cuando}: ${g.motivo}.`;
+    });
+}

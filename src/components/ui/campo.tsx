@@ -1,9 +1,7 @@
 import type { ComponentProps } from "react";
 
-/** Marca de obligatorio; el formulario debe explicar qué significa. */
 export const Obligatorio = () => <span className="text-error">*</span>;
 
-/** Si todos los controles `required` del formulario, o de una parte, tienen algo escrito. El formato lo revisan el navegador, al enviar, y el servidor. */
 export const requeridosLlenos = (form: HTMLElement) =>
   [...form.querySelectorAll<HTMLInputElement>(":required")].every(
     (c) => c.value.trim() !== "",
@@ -20,7 +18,6 @@ export function Campo({
   etiqueta: string;
   ayuda?: string;
   error?: string;
-  /** Clave de su error en la acción, si no es el `name` del control (filas repetibles). */
   nombre?: string;
   obligatorio?: boolean;
   children: React.ReactNode;
@@ -49,7 +46,6 @@ const MONO = "font-mono text-[13px] font-medium";
 
 type Comun = { tamano?: "sm" | "md" | "lg"; mono?: boolean };
 
-// Sin `className` ocupan todo el ancho; con `className` el ancho lo decide quien llama.
 export function Entrada({
   tamano = "md",
   mono = false,
@@ -86,18 +82,26 @@ export function AreaTexto(props: ComponentProps<"textarea">) {
   return <textarea {...props} className="textarea w-full" />;
 }
 
-/** Conjunto de radios o checkboxes con título. */
 export function Grupo({
   etiqueta,
+  nombre,
+  error,
   children,
 }: {
   etiqueta: string;
+  nombre?: string;
+  error?: string;
   children: React.ReactNode;
 }) {
   return (
-    <fieldset className="fieldset">
-      <legend className="fieldset-legend">{etiqueta}</legend>
+    <fieldset
+      className="fieldset"
+      data-campo={nombre}
+      data-error={error ? true : undefined}
+    >
+      <legend className="fieldset-legend gap-1">{etiqueta}</legend>
       {children}
+      {error && <p className="text-sm text-error">{error}</p>}
     </fieldset>
   );
 }
@@ -106,7 +110,7 @@ export function Opcion({
   tipo,
   etiqueta,
   ...props
-}: { tipo: "radio" | "checkbox"; etiqueta: string } & Omit<
+}: { tipo: "radio" | "checkbox"; etiqueta: React.ReactNode } & Omit<
   ComponentProps<"input">,
   "type" | "className"
 >) {
@@ -126,7 +130,6 @@ export function Opcion({
   );
 }
 
-/** Radios con aspecto de botones unidos. `valor` lo vuelve controlado. */
 export function Segmentado({
   name,
   opciones,
@@ -152,6 +155,36 @@ export function Segmentado({
           className="join-item btn min-w-0 flex-auto px-1"
         />
       ))}
+    </div>
+  );
+}
+
+export function Interruptores<T extends string | number>({
+  opciones,
+  puestos,
+  alAlternar,
+}: {
+  opciones: readonly (readonly [T, string, string?])[];
+  puestos: readonly T[];
+  alAlternar: (valor: T) => void;
+}) {
+  return (
+    <div className="join">
+      {opciones.map(([valor, texto, nombre]) => {
+        const puesto = puestos.includes(valor);
+        return (
+          <button
+            key={valor}
+            type="button"
+            aria-pressed={puesto}
+            aria-label={nombre}
+            onClick={() => alAlternar(valor)}
+            className={`join-item btn px-3 ${puesto ? "btn-primary not-first:border-l-primary-content/60" : ""}`}
+          >
+            {texto}
+          </button>
+        );
+      })}
     </div>
   );
 }
