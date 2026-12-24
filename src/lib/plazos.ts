@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { dias, type Modalidad } from "./biblioteca";
+import { sumarDias } from "./calendario";
+import { type Bloque, finSolicitudes } from "./horario";
 import type { Parametros } from "./parametros";
 import type { TipoUsuario } from "./usuarios";
 
@@ -14,17 +16,11 @@ export type Plazo = { fecha: Date } | { error: string };
 const DESFASE = 6 * 3_600_000;
 const local = (d: Date) => new Date(d.getTime() - DESFASE).toISOString();
 export const fechaLocal = (d: Date) => local(d).slice(0, 10);
-const horaLocal = (d: Date) => local(d).slice(11, 16);
+export const horaLocal = (d: Date) => local(d).slice(11, 16);
 const instante = (fecha: string, hora: string) =>
   new Date(Date.parse(`${fecha}T${hora}Z`) + DESFASE);
 
-export function sumarDias(fecha: string, n: number): string {
-  const d = new Date(`${fecha}T00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-const diaSemana = (fecha: string) =>
+export const diaSemana = (fecha: string) =>
   new Date(`${fecha}T00:00Z`).getUTCDay() || 7;
 
 const bloquesDe = (fecha: string, { horario, noHabiles }: Calendario) =>
@@ -36,13 +32,13 @@ const bloqueEn = (
   cuando: Date,
   modalidad: Modalidad,
   calendario: Calendario,
-  tope: "hasta" | "fin",
+  tope: (b: Bloque) => string = (b) => b.fin,
 ) =>
   bloquesDe(fechaLocal(cuando), calendario).find(
     (b) =>
       b.modalidades.includes(modalidad) &&
       b.desde <= horaLocal(cuando) &&
-      horaLocal(cuando) < b[tope],
+      horaLocal(cuando) < tope(b),
   );
 
 const cierreDe = (fecha: string, calendario: Calendario) =>
@@ -63,14 +59,12 @@ export function limiteRecogida(
   calendario: Calendario,
   ventanaMin: number,
 ): Plazo {
-  const bloque = bloqueEn(solicitud, modalidad, calendario, "hasta");
-  if (!bloque) return { error: "A esta hora no se aceptan solicitudes." };
-  return {
-    fecha: loPrimero(
-      new Date(solicitud.getTime() + ventanaMin * 60_000),
-      instante(fechaLocal(solicitud), bloque.fin),
-    ),
-  };
+  const bloque = bloqueEn(solicitud, modalidad, calendario, (b) =>
+    finSolicitudes(b, ventanaMin),
+  );
+  return bloque
+    ? { fecha: new Date(solicitud.getTime() + ventanaMin * 60_000) }
+    : { error: "A esta hora no se aceptan solicitudes." };
 }
 
 /**
@@ -98,7 +92,7 @@ export function vencimiento(
     | "sala.horas"
   >,
 ): Plazo {
-  const bloque = bloqueEn(entrega, modalidad, calendario, "fin");
+  const bloque = bloqueEn(entrega, modalidad, calendario);
   if (!bloque) return { error: "Fuera del horario de entrega." };
   const hoy = fechaLocal(entrega);
 

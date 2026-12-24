@@ -18,28 +18,22 @@ const hora = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escribe una hora válida.");
 
 const DIA = "Día no válido.";
-const bloque = z.object({
-  /** 1 es lunes y 7 es domingo. */
-  dias: z.array(z.number({ error: DIA }).int(DIA).min(1, DIA).max(7, DIA)),
-  /** Se solicita desde `desde` y antes de `hasta`. */
-  desde: hora,
-  hasta: hora,
-  /** Límite para recoger y entregar, y para devolver en sala. */
-  fin: hora,
-  modalidades: z.array(
-    z.enum(Object.keys(MODALIDADES) as Modalidad[], {
-      error: "Modalidad no válida.",
-    }),
-  ),
-});
-type Bloque = z.infer<typeof bloque>;
-
-/** Si algún día la misma modalidad estaría en los dos bloques a la vez, contando hasta `fin`. */
-const seEnciman = (a: Bloque, b: Bloque) =>
-  a.dias.some((d) => b.dias.includes(d)) &&
-  a.modalidades.some((m) => b.modalidades.includes(m)) &&
-  a.desde < b.fin &&
-  b.desde < a.fin;
+const HORARIO = "Horario no válido.";
+const bloque = z.object(
+  {
+    /** 1 es lunes y 7 es domingo. */
+    dias: z.array(z.number({ error: DIA }).int(DIA).min(1, DIA).max(7, DIA)),
+    desde: hora,
+    /** Cierre. Las solicitudes terminan `prestamo.ventana_recogida_min` antes. */
+    fin: hora,
+    modalidades: z.array(
+      z.enum(Object.keys(MODALIDADES) as Modalidad[], {
+        error: "Modalidad no válida.",
+      }),
+    ),
+  },
+  { error: HORARIO },
+);
 
 // Sin dominios, nadie podría registrarse con ese tipo de cuenta.
 const dominios = z
@@ -96,37 +90,34 @@ export const PARAMETROS = {
       {
         dias: [1, 2, 3, 4, 5],
         desde: "07:00",
-        hasta: "19:30",
         fin: "20:00",
         modalidades: ["domicilio", "sala", "fotocopia"],
       },
     ],
     esquema: z
-      .array(bloque)
-      .min(1, "Agrega al menos un bloque.")
+      .array(bloque, { error: HORARIO })
+      .min(1, "Abre al menos un día.")
       .superRefine((bloques, ctx) => {
-        // `path` lleva al campo del bloque; sin él, el error es de todo el horario.
-        const error = (message: string, ...path: (string | number)[]) =>
-          ctx.addIssue({ code: "custom", message, path });
+        const vistos = new Set<number>();
         bloques.forEach((b, i) => {
-          if (!b.dias.length) error("Elige al menos un día.", i, "dias");
+          const error = (campo: string, message: string) =>
+            ctx.addIssue({ code: "custom", message, path: [i, campo] });
+          if (!b.dias.length) error("dias", "Elige al menos un día.");
+          for (const d of b.dias) {
+            if (vistos.has(d)) {
+              error("dias", "Cada día lleva un solo horario.");
+              break;
+            }
+            vistos.add(d);
+          }
           if (!b.modalidades.length)
-            error("Elige al menos una modalidad.", i, "modalidades");
-          if (b.desde >= b.hasta)
-            error("Debe ser posterior a «Solicitudes desde».", i, "hasta");
-          if (b.fin < b.hasta)
-            error("No puede ser anterior a «Solicitudes hasta».", i, "fin");
-          bloques.slice(0, i).forEach((a, k) => {
-            if (seEnciman(a, b))
-              error(
-                `Los bloques ${k + 1} y ${i + 1} se enciman: comparten días y modalidades.`,
-              );
-          });
+            error("modalidades", "Elige al menos una modalidad.");
+          if (b.fin <= b.desde) error("fin", "Debe ser después de abrir.");
         });
       }),
   },
   "prestamo.ventana_recogida_min": {
-    grupo: "prestamos",
+    grupo: "biblioteca",
     etiqueta: "Minutos para recoger una solicitud",
     defecto: 30,
     esquema: entero(1440),
@@ -250,18 +241,13 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
       ...FIJOS,
       ...f.getAll("formulario.campos_obligatorios"),
     ],
-    // Cada bloque manda su clave: las casillas sin marcar no llegan y no se podrían juntar por posición.
-    "biblioteca.horario": () =>
-      f.getAll("biblioteca.horario").map((clave) => {
-        const campo = (n: string) => `biblioteca.horario.${clave}.${n}`;
-        return {
-          dias: f.getAll(campo("dias")).map(Number),
-          desde: texto(campo("desde")),
-          hasta: texto(campo("hasta")),
-          fin: texto(campo("fin")),
-          modalidades: f.getAll(campo("modalidades")),
-        };
-      }),
+    "biblioteca.horario": () => {
+      try {
+        return JSON.parse(texto("biblioteca.horario"));
+      } catch {
+        return undefined;
+      }
+    },
   };
   return Object.fromEntries(
     Object.entries(PARAMETROS)

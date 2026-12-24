@@ -1,10 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
-import { asc, between, eq, sql } from "drizzle-orm";
+import { asc, between, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { CATEGORIA_TESIS, normalizar } from "./biblioteca";
-import { type Aviso, type Errores, faltaConfirmar } from "./catalogo";
+import {
+  CATEGORIA_TESIS,
+  normalizar,
+  TIPOS_NO_HABIL,
+  type TipoNoHabil,
+} from "./biblioteca";
+import { sumarDias } from "./calendario";
+import type { Errores } from "./catalogo";
 import { admite } from "./formatos";
+import { erroresHorario } from "./horario";
 import {
   type Cambios,
   type Clave,
@@ -12,7 +19,6 @@ import {
   type Parametros,
   valorDe,
 } from "./parametros";
-import { sumarDias } from "./plazos";
 
 /** Catálogos de `catalogo_valor` que se editan en la configuración; la clave es la ruta. */
 export const CATALOGOS = {
@@ -100,32 +106,8 @@ export function codigoDe(
   );
 }
 
-const minutos = (hora: string) =>
-  Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
-const hora = (min: number) =>
-  [Math.floor(min / 60), min % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-
-export const avisosHorario = (
-  horario: Parametros["biblioteca.horario"],
-  ventanaMin: number,
-): Aviso[] =>
-  horario.flatMap(({ desde, hasta, fin }, i) => {
-    const hay = minutos(fin) - minutos(hasta);
-    if (hay >= ventanaMin) return [];
-    const antes = minutos(fin) - ventanaMin;
-    const remedio =
-      antes > minutos(desde)
-        ? `termina las solicitudes a las ${hora(antes)}`
-        : "pon un cierre más tarde";
-    return {
-      texto: `Bloque ${i + 1}: quien pida al final tendrá ${hay} ${hay === 1 ? "minuto" : "minutos"} para recoger, no ${ventanaMin}. Para dar los ${ventanaMin}, ${remedio}.`,
-    };
-  });
-
-type NoHabil = { fecha: string; motivo: string };
-type Rango = { del: string; al: string; motivo: string };
+type NoHabil = { fecha: string; tipo: TipoNoHabil; motivo: string };
+type Rango = { del: string; al: string; tipo: TipoNoHabil; motivo: string };
 export type GrupoNoHabil = Rango & { dias: number };
 
 // `datos` solo es utilizable si `errores` viene vacío.
@@ -138,7 +120,17 @@ export function validarRango(entrada: Record<string, unknown>): {
   const del = texto("del");
   const al = texto("al");
   // Un solo día: basta con «Del».
-  const datos = { del, al: al || del, motivo: texto("motivo") };
+  const tipo = texto("tipo") as TipoNoHabil;
+  const conocido = Object.hasOwn(TIPOS_NO_HABIL, tipo);
+  if (!conocido) errores.tipo = "Elige un tipo.";
+  // «Otro» no dice nada por sí solo.
+  const nombre = conocido && tipo !== "otro" ? TIPOS_NO_HABIL[tipo] : "";
+  const datos = {
+    del,
+    al: al || del,
+    tipo,
+    motivo: texto("motivo") || nombre,
+  };
   for (const campo of al ? (["del", "al"] as const) : (["del"] as const))
     if (!z.iso.date().safeParse(datos[campo]).success)
       errores[campo] = "Escribe una fecha válida.";
@@ -151,33 +143,29 @@ export function validarRango(entrada: Record<string, unknown>): {
     else if (datos.al > sumarDias(datos.del, 365))
       errores.al = "Captura 366 días como máximo.";
   }
-  if (!datos.motivo) errores.motivo = "Escribe el motivo.";
+  if (!datos.motivo && tipo === "otro") errores.motivo = "Escribe el motivo.";
   else if (datos.motivo.length > 120)
     errores.motivo = "Usa 120 caracteres como máximo.";
   return { datos, errores };
 }
 
-/** Junta las fechas seguidas con el mismo motivo; `filas` viene en orden de fecha. */
+const porFecha = (a: NoHabil, b: NoHabil) => a.fecha.localeCompare(b.fecha);
+
+/** Junta las fechas seguidas con el mismo tipo y motivo; `filas` viene en orden de fecha. */
 export function agruparNoHabiles(filas: NoHabil[]): GrupoNoHabil[] {
   const grupos: GrupoNoHabil[] = [];
-  for (const { fecha, motivo } of filas) {
+  for (const { fecha, tipo, motivo } of filas) {
     const ultimo = grupos.at(-1);
-    if (ultimo?.motivo === motivo && sumarDias(ultimo.al, 1) === fecha) {
+    if (
+      ultimo?.tipo === tipo &&
+      ultimo.motivo === motivo &&
+      sumarDias(ultimo.al, 1) === fecha
+    ) {
       ultimo.al = fecha;
       ultimo.dias++;
-    } else grupos.push({ del: fecha, al: fecha, motivo, dias: 1 });
+    } else grupos.push({ del: fecha, al: fecha, tipo, motivo, dias: 1 });
   }
   return grupos;
-}
-
-const FECHA_LARGA = new Intl.DateTimeFormat("es-MX", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
-
-export function textoRango(del: string, al: string): string {
-  const [inicio, fin] = [del, al].map((f) => FECHA_LARGA.format(new Date(f)));
-  return del === al ? inicio : `Del ${inicio} al ${fin}`;
 }
 
 // ---------- Servicio (BD) ----------
@@ -192,14 +180,11 @@ const {
   user,
 } = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Resultado = { errores?: Errores; avisos?: Aviso[] };
+type Resultado = { errores?: Errores };
 
-// Deshace la transacción y devuelve los errores, o los avisos por confirmar, al formulario.
+// Deshace la transacción y devuelve los errores al formulario.
 class Rechazo extends Error {
-  constructor(
-    readonly errores: Errores,
-    readonly avisos?: Aviso[],
-  ) {
+  constructor(readonly errores: Errores) {
     super("configuración rechazada");
   }
 }
@@ -217,8 +202,7 @@ async function enTransaccion(
     });
     return {};
   } catch (e) {
-    if (e instanceof Rechazo)
-      return e.avisos ? { avisos: e.avisos } : { errores: e.errores };
+    if (e instanceof Rechazo) return { errores: e.errores };
     throw e;
   }
 }
@@ -231,10 +215,7 @@ async function leer<K extends Clave>(tx: Tx, clave: K) {
   return valorDe(clave, fila?.valor);
 }
 
-/**
- * Guarda un parámetro y lo anota en la bitácora; si el valor no es válido, devuelve los errores.
- * Los del horario dicen su bloque y su campo: «biblioteca.horario.1.fin».
- */
+/** Guarda un parámetro y lo anota en la bitácora; si el valor no es válido, devuelve el error. */
 async function aplicar<K extends Clave>(
   tx: Tx,
   clave: K,
@@ -244,12 +225,7 @@ async function aplicar<K extends Clave>(
   const antes = await leer(tx, clave);
   const r = PARAMETROS[clave].esquema.safeParse(cambio(antes));
   if (!r.success) {
-    const errores: Errores = {};
-    for (const { path, message } of r.error.issues) {
-      const ruta = clave === "biblioteca.horario" ? path.slice(0, 2) : [];
-      errores[[clave, ...ruta].join(".")] ??= message;
-    }
-    return errores;
+    return { [clave]: r.error.issues[0].message };
   }
   if (isDeepStrictEqual(antes, r.data)) return {};
   const nuevo = {
@@ -275,7 +251,6 @@ async function aplicar<K extends Clave>(
 export function guardarParametros(
   cambios: Cambios,
   usuarioId: string,
-  confirmar: string[] = [],
 ): Promise<Resultado> {
   return enTransaccion(async (tx) => {
     const errores: Errores = {};
@@ -284,12 +259,11 @@ export function guardarParametros(
       Object.assign(errores, await aplicar(tx, clave, cambio, usuarioId));
     }
     if (Object.keys(errores).length) throw new Rechazo(errores);
-    if (!cambios["biblioteca.horario"]) return;
-    const avisos = avisosHorario(
-      await leer(tx, "biblioteca.horario"),
-      await leer(tx, "prestamo.ventana_recogida_min"),
-    );
-    if (faltaConfirmar(avisos, confirmar)) throw new Rechazo({}, avisos);
+    const [error] = erroresHorario({
+      bloques: await leer(tx, "biblioteca.horario"),
+      ventana: await leer(tx, "prestamo.ventana_recogida_min"),
+    });
+    if (error) throw new Rechazo({ "biblioteca.horario": error });
   });
 }
 
@@ -465,7 +439,24 @@ export async function guardarCategoria({
 }
 
 // shortcut: no recalcula préstamos; hacerlo aquí, con la función de cambios de estado, antes de registrar el primer préstamo (spec 03, Plazos).
-/** Las fechas que ya estaban conservan su motivo y se cuentan en `repetidos`. */
+/** Guarda una fila por fecha. Las que ya estaban conservan su tipo y motivo y se cuentan en `repetidos`. */
+async function guardarRango(tx: Tx, { del, al, tipo, motivo }: Rango) {
+  const filas: NoHabil[] = [];
+  for (let fecha = del; fecha <= al; fecha = sumarDias(fecha, 1))
+    filas.push({ fecha, tipo, motivo });
+  const nuevas = await tx
+    .insert(diaNoHabil)
+    .values(filas)
+    .onConflictDoNothing()
+    .returning({ fecha: diaNoHabil.fecha });
+  if (!nuevas.length)
+    throw new Rechazo({ form: "Esos días ya estaban capturados." });
+  return {
+    fechas: nuevas.map((n) => n.fecha),
+    repetidos: filas.length - nuevas.length,
+  };
+}
+
 export async function agregarNoHabiles({
   entrada,
   usuarioId,
@@ -475,30 +466,58 @@ export async function agregarNoHabiles({
 }): Promise<Resultado & { agregados?: number; repetidos?: number }> {
   const { datos, errores } = validarRango(entrada);
   if (Object.keys(errores).length) return { errores };
-  const { del, al, motivo } = datos;
-  const filas: NoHabil[] = [];
-  for (let fecha = del; fecha <= al; fecha = sumarDias(fecha, 1))
-    filas.push({ fecha, motivo });
-
   let agregados = 0;
+  let repetidos = 0;
   const r = await enTransaccion(async (tx) => {
-    const nuevas = await tx
-      .insert(diaNoHabil)
-      .values(filas)
-      .onConflictDoNothing()
-      .returning({ fecha: diaNoHabil.fecha });
-    if (!nuevas.length)
-      throw new Rechazo({ form: "Esos días ya estaban capturados." });
-    agregados = nuevas.length;
+    const guardado = await guardarRango(tx, datos);
+    agregados = guardado.fechas.length;
+    repetidos = guardado.repetidos;
     await tx.insert(bitacora).values({
       usuarioId,
       accion: "crear",
       entidad: "dia_no_habil",
-      entidadId: del,
-      despues: { ...datos, fechas: nuevas.map((n) => n.fecha) },
+      entidadId: datos.del,
+      despues: { ...datos, fechas: guardado.fechas },
     });
   });
-  return r.errores ? r : { agregados, repetidos: filas.length - agregados };
+  return r.errores ? r : { agregados, repetidos };
+}
+
+/** Cambia un grupo completo, `original`, por lo que trae `entrada`. */
+export async function editarNoHabiles({
+  original,
+  entrada,
+  usuarioId,
+}: {
+  original: { del: string; al: string };
+  entrada: Record<string, unknown>;
+  usuarioId: string;
+}): Promise<Resultado & { repetidos?: number }> {
+  const { datos, errores } = validarRango(entrada);
+  if (Object.keys(errores).length) return { errores };
+  let repetidos = 0;
+  const r = await enTransaccion(async (tx) => {
+    const quitadas = await tx
+      .delete(diaNoHabil)
+      .where(between(diaNoHabil.fecha, original.del, original.al))
+      .returning();
+    const [antes, ...otros] = agruparNoHabiles(quitadas.sort(porFecha));
+    if (antes?.del !== original.del || antes.al !== original.al || otros.length)
+      throw new Rechazo({
+        form: "Alguien más cambió esos días. Cierra este cuadro y revisa la lista.",
+      });
+    const guardado = await guardarRango(tx, datos);
+    repetidos = guardado.repetidos;
+    await tx.insert(bitacora).values({
+      usuarioId,
+      accion: "editar",
+      entidad: "dia_no_habil",
+      entidadId: original.del,
+      antes,
+      despues: { ...datos, fechas: guardado.fechas },
+    });
+  });
+  return r.errores ? r : { repetidos };
 }
 
 /** Quita todas las fechas guardadas de `del` a `al`. */
@@ -525,14 +544,18 @@ export async function quitarNoHabiles({
       accion: "eliminar",
       entidad: "dia_no_habil",
       entidadId: del,
-      antes: quitadas.sort((a, b) => a.fecha.localeCompare(b.fecha)),
+      antes: quitadas.sort(porFecha),
     });
   });
   return r.errores ? r : { quitados };
 }
 
-export const listarNoHabiles = () =>
-  db.select().from(diaNoHabil).orderBy(asc(diaNoHabil.fecha));
+export const listarNoHabiles = (desde?: string) =>
+  db
+    .select()
+    .from(diaNoHabil)
+    .where(desde ? gte(diaNoHabil.fecha, desde) : undefined)
+    .orderBy(asc(diaNoHabil.fecha));
 
 export const listarValores = (catalogo: Catalogo) =>
   db

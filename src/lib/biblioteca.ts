@@ -3,6 +3,7 @@ import type {
   estadoPrestamo,
   modalidadPrestamo,
   tipoMaterial,
+  tipoNoHabil,
 } from "@/db/schema";
 import type { Disponibles } from "./numeracion";
 import type { Parametros } from "./parametros";
@@ -12,6 +13,7 @@ export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
 export type EstadoEjemplar = (typeof estadoEjemplar.enumValues)[number];
 export type Modalidad = (typeof modalidadPrestamo.enumValues)[number];
 export type EstadoPrestamo = (typeof estadoPrestamo.enumValues)[number];
+export type TipoNoHabil = (typeof tipoNoHabil.enumValues)[number];
 
 export const TIPOS: Record<TipoMaterial, string> = {
   libro: "Libro",
@@ -104,7 +106,13 @@ export const MODALIDADES: Record<Modalidad, string> = {
   fotocopia: "Fotocopia",
 };
 
-/** En el orden de `biblioteca.horario`, donde 1 es lunes. */
+export const TIPOS_NO_HABIL: Record<TipoNoHabil, string> = {
+  vacaciones: "Vacaciones",
+  festivo: "Día festivo",
+  suspension: "Suspensión",
+  otro: "Otro",
+};
+
 export const DIAS = [
   "lunes",
   "martes",
@@ -117,7 +125,7 @@ export const DIAS = [
 
 const LISTA = new Intl.ListFormat("es");
 
-function textoDias(lista: number[]): string {
+export function textoDias(lista: number[]): string {
   const tramos: number[][] = [];
   for (const d of [...lista].sort()) {
     const ultimo = tramos.at(-1);
@@ -134,7 +142,6 @@ function textoDias(lista: number[]): string {
   return `${dias[0].toUpperCase()}${dias.slice(1)}`;
 }
 
-/** Una línea por bloque: «Lunes a viernes, de 07:00 a 20:00», y las modalidades si no son todas. */
 export const textoHorario = (horario: Parametros["biblioteca.horario"]) =>
   horario.map(({ dias, desde, fin, modalidades }) => {
     const todas = modalidades.length === Object.keys(MODALIDADES).length;
@@ -144,14 +151,12 @@ export const textoHorario = (horario: Parametros["biblioteca.horario"]) =>
     return `${textoDias(dias)}, de ${desde} a ${fin}${todas ? "" : ` (${cuales})`}`;
   });
 
-/** Estados que cuentan como préstamo vivo (uno por usuario, según el esquema). */
 export const ESTADOS_VIVOS: EstadoPrestamo[] = [
   "pre_prestamo",
   "activo",
   "vencido",
 ];
 
-/** Por qué un ejemplar no se puede dar de baja todavía. */
 export const bloqueoBaja = (estado: EstadoEjemplar) =>
   ["apartado", "prestado", "en_sala"].includes(estado)
     ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
@@ -191,7 +196,6 @@ export type Prestamo = {
   estado: EstadoPrestamo;
   venceEn?: string;
   devueltoEn?: string;
-  /** `codigoBarras` es el ejemplar que salió; sólo se muestra mientras el préstamo sigue fuera. */
   titulos: { id: string; titulo: string; codigoBarras?: string }[];
 };
 
@@ -199,7 +203,6 @@ export type Multa = {
   folio: string;
   usuario: Pick<Usuario, "id" | "nombre" | "matricula">;
   motivo: "retraso" | "extravio" | "maltrato";
-  /** Días sin poder solicitar préstamos; extravío y maltrato no suspenden, obligan a reponer el ejemplar. */
   dias: number;
   estado: "pendiente" | "cumplida" | "condonada";
 };
@@ -213,7 +216,6 @@ export const MOTIVOS: Record<Multa["motivo"], string> = {
 export const disponibles = (t: Titulo) =>
   t.ejemplares.filter((e) => e.estado === "disponible").length;
 
-// Sin acentos, mayúsculas ni espacios sobrantes, para que "calculo" encuentre "Cálculo".
 export const normalizar = (s: string) =>
   s.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -236,7 +238,6 @@ export const fechaHora = (iso: string) =>
 
 export const dias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
 
-/** Días completos transcurridos desde el vencimiento hasta `hasta` (ahora por defecto); 0 si está en plazo. */
 export const diasRetraso = (
   venceEn?: string,
   hasta: string | number | Date = Date.now(),
@@ -250,11 +251,9 @@ export const diasRetraso = (
       )
     : 0;
 
-/** Lo que debe cumplir el usuario: suspensión por retraso o reponer el ejemplar. */
 export const sancion = (m: Multa) =>
   m.motivo === "retraso" ? `${dias(m.dias)} sin préstamo` : "Reponer ejemplar";
 
-/** Título de la pestaña cuando la página no existe. */
 export const NO_ENCONTRADA = "Página no encontrada";
 
 /**
@@ -274,20 +273,16 @@ export const erroresVigentes = (
     ),
   );
 
-/** Primer valor de un parámetro de búsqueda, que puede llegar repetido. */
 export const uno = (v?: string | string[]) =>
   (Array.isArray(v) ? v[0] : v) ?? "";
 
-/** `ruta` si es de este sitio; si no, `otra`. Evita que un enlace ajeno mande a la persona a otro dominio. */
 export function rutaPropia(ruta: string, otra = "/") {
   const base = "http://sitio.invalid";
-  // Se resuelve como lo hará el navegador: «//x», «/\\x» y «/.//x» apuntan a otro dominio.
   const u = ruta.startsWith("/") ? URL.parse(ruta, base) : null;
   const propia = u?.origin === base ? u.pathname + u.search + u.hash : "//";
   return propia.startsWith("//") ? otra : propia;
 }
 
-/** Número de página de la URL, acotado para que no desborde el OFFSET de la consulta. */
 export const leerPagina = (v: string) =>
   Math.min(10_000, Math.max(1, Number.parseInt(v, 10) || 1));
 
