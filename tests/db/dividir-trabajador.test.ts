@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { crearBase } from "./preparar";
+import { crearBase } from "./base";
 
 // `preparar.ts` aplica las migraciones sobre una base vacía: aquí la 0019 encuentra cuentas `trabajador`.
 const MIGRACION = "0019_dividir_trabajador.sql";

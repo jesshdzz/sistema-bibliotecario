@@ -11,20 +11,32 @@ import {
 } from "vitest";
 import { db, schema } from "@/db";
 import type { Modalidad } from "@/lib/biblioteca";
-import { darDeBajaEjemplar } from "@/lib/catalogo";
+import { actualizarEjemplar, darDeBajaEjemplar } from "@/lib/catalogo";
 import {
   agregarNoHabiles,
   editarNoHabiles,
   guardarParametros,
   quitarNoHabiles,
 } from "@/lib/configuracion";
+import { getParametros } from "@/lib/parametros";
 import {
+  buscarPrestado,
+  contarPorEstado,
+  credencialPendiente,
   devolver,
+  ejemplaresPorRevisar,
   entregar,
   estadoVisible,
+  listarPrestamos,
   marcarCredencialEntregada,
+  preverEntregas,
 } from "@/lib/prestamos";
-import type { TipoUsuario } from "@/lib/usuarios";
+import { sugerirLibros, sugerirPersonas } from "@/lib/sugerencias";
+import {
+  buscarUsuarios,
+  personaPorMatricula,
+  type TipoUsuario,
+} from "@/lib/usuarios";
 import { aLaVez } from "./ayudas";
 
 const {
@@ -712,11 +724,9 @@ describe("vencido", () => {
   });
 
   it("es un activo con la fecha pasada, en las filas, los filtros y los conteos", async () => {
-    // La base usa su propio reloj, no el de la prueba.
-    const [pasado, futuro] = [mx("2020-01-01T10:00"), mx("2100-01-01T10:00")];
-    const tarde = await guardado({ venceEn: pasado });
-    const enPlazo = await guardado({ venceEn: futuro });
-    await guardado({ venceEn: pasado, devuelto: true });
+    const tarde = await guardado({ venceEn: PASADO });
+    const enPlazo = await guardado({ venceEn: FUTURO });
+    await guardado({ venceEn: PASADO, devuelto: true });
     expect(
       await db
         .select({ estado: estadoVisible(), n: sql<number>`count(*)::int` })
@@ -735,6 +745,486 @@ describe("vencido", () => {
         .where(sql`${estadoVisible()} = ${estado}`);
     expect(await con("vencido")).toEqual([{ id: tarde.id }]);
     expect(await con("activo")).toEqual([{ id: enPlazo.id }]);
+  });
+});
+
+// La base usa su propio reloj, no el de la prueba.
+const PASADO = mx("2020-01-01T10:00");
+const FUTURO = mx("2100-01-01T10:00");
+
+describe("leer préstamos", () => {
+  const folios = async (filtros: Parameters<typeof listarPrestamos>[0] = {}) =>
+    (await listarPrestamos(filtros)).filas.map((p) => p.folio);
+
+  it("trae a la persona, sus libros y cuáles ya devolvió", async () => {
+    const personaId = await persona();
+    await db
+      .update(user)
+      .set({ name: "Ana Ruiz", matricula: "2022020011" })
+      .where(eq(user.id, personaId));
+    const [a, b] = [await libro(), await libro()];
+    const folio = await folioDe(
+      prestar({
+        personaId,
+        ejemplares: [a.id, b.id],
+        credencialRetenida: true,
+      }),
+    );
+    const p = await ver(folio);
+    const [uno, otro] = p.items;
+    await devolver({
+      prestamoId: p.id,
+      items: [{ id: uno.id, condicion: "bueno" }],
+      credencialEntregada: false,
+      usuarioId: personal,
+    });
+    expect(await listarPrestamos({ folio })).toEqual({
+      total: 1,
+      filas: [
+        {
+          id: p.id,
+          folio,
+          usuario: {
+            id: personaId,
+            nombre: "Ana Ruiz",
+            matricula: "2022020011",
+          },
+          modalidad: "domicilio",
+          estado: "vencido",
+          venceEn: MIERCOLES.toISOString(),
+          devueltoEn: undefined,
+          credencialRetenida: true,
+          titulos: [
+            {
+              id: uno.id,
+              titulo: "Prueba",
+              codigoBarras: a.utm,
+              devueltoEn: MARTES.toISOString(),
+            },
+            {
+              id: otro.id,
+              titulo: "Prueba",
+              codigoBarras: b.utm,
+              devueltoEn: undefined,
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("filtra y cuenta por el estado que se ve, no por el guardado", async () => {
+    await guardado({ venceEn: PASADO });
+    await guardado({ venceEn: FUTURO });
+    await guardado({ venceEn: PASADO, devuelto: true });
+    await guardado({ venceEn: mx("2019-01-01T10:00") });
+    expect(await folios({ estados: ["vencido"] })).toEqual([4, 1]);
+    expect(await folios({ estados: ["activo"] })).toEqual([2]);
+    expect(await folios({ estados: ["activo", "vencido"] })).toEqual([4, 2, 1]);
+    expect(await folios()).toEqual([4, 3, 2, 1]);
+    expect(
+      await folios({ estados: ["activo", "vencido"], orden: "vence" }),
+    ).toEqual([4, 1, 2]);
+    expect(await contarPorEstado()).toEqual({
+      pre_prestamo: 0,
+      activo: 1,
+      vencido: 2,
+      devuelto: 1,
+      cancelado: 0,
+    });
+  });
+
+  it("busca por folio exacto, nombre, matrícula o número de trabajador", async () => {
+    const p = await guardado({ venceEn: FUTURO });
+    await db
+      .update(user)
+      .set({ name: "Ana Ruiz", matricula: "2022020011" })
+      .where(eq(user.id, p.usuarioId));
+    const q = await guardado({ venceEn: PASADO, tipo: "profesor" });
+    await db
+      .update(user)
+      .set({ name: "Luis 100%", numeroTrabajador: "3141" })
+      .where(eq(user.id, q.usuarioId));
+    for (const [texto, esperado] of [
+      ["1", [1]],
+      [" 2 ", [2]],
+      ["ruiz", [1]],
+      ["2022020011", [1]],
+      ["3141", [2]],
+      ["100%", [2]],
+      ["_", []],
+      ["\0", [2, 1]],
+    ] as const)
+      expect(await folios({ q: texto }), texto).toEqual(esperado);
+    expect(await contarPorEstado("ruiz")).toMatchObject({
+      activo: 1,
+      vencido: 0,
+    });
+  });
+
+  it("de una sola persona, y por páginas", async () => {
+    const p = await guardado({ venceEn: FUTURO });
+    for (let i = 0; i < 3; i++) await guardado({ venceEn: FUTURO });
+    expect(await folios({ usuarioId: p.usuarioId })).toEqual([1]);
+    expect(await listarPrestamos({ porPagina: 3, pagina: 2 })).toMatchObject({
+      total: 4,
+      filas: [{ folio: 1 }],
+    });
+  });
+
+  it("la lista de usuarios trae el préstamo vigente, y no el devuelto", async () => {
+    const [a, b] = [
+      await guardado({ venceEn: PASADO }),
+      await guardado({ venceEn: PASADO, devuelto: true }),
+    ];
+    const { filas } = await buscarUsuarios({ pendientes: false, pagina: 1 });
+    const de = (id: string) => filas.find((u) => u.id === id)?.prestamo;
+    expect(filas).toHaveLength(3);
+    expect(de(a.usuarioId)).toEqual({ folio: 1, estado: "vencido" });
+    expect(de(b.usuarioId)).toBeNull();
+  });
+});
+
+it("al buscar un número, quien tiene justo ese va primero", async () => {
+  const [ana, luis] = [await persona(), await persona("profesor")];
+  await db
+    .update(user)
+    .set({ name: "Ana", matricula: "2022011099" })
+    .where(eq(user.id, ana));
+  await db
+    .update(user)
+    .set({ name: "Luis", numeroTrabajador: "110" })
+    .where(eq(user.id, luis));
+  const { filas } = await buscarUsuarios({
+    q: "110",
+    pendientes: false,
+    pagina: 1,
+  });
+  expect(filas.map((u) => u.nombre)).toEqual(["Luis", "Ana"]);
+});
+
+it("una credencial escaneada en el campo de libros dice de quién es", async () => {
+  const id = await persona();
+  await db
+    .update(user)
+    .set({ name: "Ana", matricula: "2022020011" })
+    .where(eq(user.id, id));
+  expect(await personaPorMatricula("2022020011")).toEqual({
+    id,
+    nombre: "Ana",
+  });
+  expect(await personaPorMatricula("202202001")).toBeUndefined();
+});
+
+describe("sugerencias al escribir", () => {
+  const cuenta = (id: string, datos: Partial<typeof user.$inferInsert>) =>
+    db.insert(user).values({
+      id,
+      name: id,
+      email: `${id}@example.com`,
+      tipoUsuario: "alumno",
+      tipoSolicitado: "alumno",
+      carrera: "ICO",
+      semestre: 7,
+      ...datos,
+    });
+  const nombres = async (q: string) =>
+    (await sugerirPersonas(q)).personas.map((p) => p.id);
+
+  it("personas: sin acentos, en cualquier orden y con lo que las distingue", async () => {
+    await cuenta("a1", { name: "Ana Pérez Cruz", matricula: "2022020011" });
+    await cuenta("a2", {
+      name: "Ana Pérez Cruz",
+      matricula: "2024010207",
+      carrera: "IA",
+      semestre: 3,
+    });
+    await cuenta("luis", { name: "Luis Soto", matricula: "2023030042" });
+    expect(await sugerirPersonas("perez ana")).toEqual({
+      total: 2,
+      unica: undefined,
+      personas: [
+        {
+          id: "a1",
+          nombre: "Ana Pérez Cruz",
+          correo: "a1@example.com",
+          numero: "2022020011",
+          detalle: "Alumno · Ingeniería en Computación · 7.º semestre",
+          aviso: undefined,
+        },
+        expect.objectContaining({
+          id: "a2",
+          numero: "2024010207",
+          detalle: "Alumno · Ingeniería en Alimentos · 3.º semestre",
+        }),
+      ],
+    });
+    expect(await nombres("ana%")).toEqual([]);
+    expect(await sugerirPersonas("nadie")).toEqual({
+      total: 0,
+      unica: undefined,
+      personas: [],
+    });
+  });
+
+  it("personas: es única si solo hay una o si una tiene justo ese número", async () => {
+    await cuenta("ana", { name: "Ana", matricula: "2022011099" });
+    await cuenta("luis", {
+      name: "Luis",
+      tipoUsuario: "profesor",
+      tipoSolicitado: "profesor",
+      numeroTrabajador: "110",
+    });
+    expect(await sugerirPersonas("ana")).toMatchObject({ unica: "ana" });
+    expect(await sugerirPersonas("110")).toMatchObject({
+      total: 2,
+      unica: "luis",
+    });
+    // El QR trae más que la matrícula.
+    expect(await sugerirPersonas("2022011099|ICO|7|ACTIVO")).toMatchObject({
+      unica: "ana",
+    });
+  });
+
+  it("personas: avisa quién ya tiene un préstamo y quién está sin validar", async () => {
+    await cuenta("debe", { name: "Hugo Uno" });
+    await cuenta("eva", { name: "Hugo Dos", tipoUsuario: "publico" });
+    await folioDe(prestar({ personaId: "debe", modalidad: "sala" }));
+    const { personas } = await sugerirPersonas("hugo");
+    expect(personas.map((p) => [p.id, p.aviso?.texto])).toEqual([
+      ["eva", "Sin validar"],
+      ["debe", "Ya tiene un préstamo"],
+    ]);
+  });
+
+  it("personas: un número incompleto no elige a nadie; si es de un libro, lo dice", async () => {
+    await cuenta("ana", { name: "Ana", matricula: "2022020011" });
+    expect(await sugerirPersonas("20220")).toMatchObject({
+      total: 1,
+      unica: undefined,
+      libro: undefined,
+    });
+    const { id } = await libro();
+    await db
+      .update(ejemplar)
+      .set({ numeroUtm: "20220" })
+      .where(eq(ejemplar.id, id));
+    expect(await sugerirPersonas("20220")).toMatchObject({
+      total: 1,
+      unica: undefined,
+      libro: "Prueba",
+    });
+  });
+
+  async function obra(nombre: string, autor: string, ...utms: string[]) {
+    const l = await libro();
+    const [e] = await db.select().from(ejemplar).where(eq(ejemplar.id, l.id));
+    await db
+      .update(titulo)
+      .set({
+        titulo: nombre,
+        autorPrincipal: autor,
+        clasificacionLcc: "QA184 G76",
+      })
+      .where(eq(titulo.id, e.tituloId));
+    await db.delete(ejemplar).where(eq(ejemplar.id, l.id));
+    await db
+      .insert(ejemplar)
+      .values(utms.map((numeroUtm) => ({ tituloId: e.tituloId, numeroUtm })));
+    return e.tituloId;
+  }
+
+  it("libros: por título o autor, con cada ejemplar y por qué no se presta", async () => {
+    const id = await obra("Álgebra lineal", "Grossman", "5201", "14117", "900");
+    await obra("Rayuela", "Cortázar", "4108");
+    await db
+      .update(ejemplar)
+      .set({ estado: "prestado" })
+      .where(eq(ejemplar.numeroUtm, "14117"));
+    const esperado = {
+      hayMas: false,
+      titulos: [
+        {
+          id,
+          titulo: "Álgebra lineal",
+          autor: "Grossman",
+          signatura: "QA184 G76",
+          soloSala: false,
+          ejemplares: [
+            { numeroUtm: "900", motivo: undefined },
+            { numeroUtm: "5201", motivo: undefined },
+            { numeroUtm: "14117", motivo: "prestado" },
+          ],
+        },
+      ],
+    };
+    expect(await sugerirLibros("algebra")).toEqual(esperado);
+    expect(await sugerirLibros("grossman lineal")).toEqual(esperado);
+  });
+
+  it("libros: un número muestra solo los ejemplares que empiezan así, sin los de baja", async () => {
+    await obra("Álgebra lineal", "Grossman", "5201", "14117", "14118");
+    await obra("Rayuela", "Cortázar", "1410");
+    await db
+      .update(ejemplar)
+      .set({ estado: "baja", bajaEn: MARTES, motivoBaja: "Roto" })
+      .where(eq(ejemplar.numeroUtm, "14118"));
+    const { titulos } = await sugerirLibros("141");
+    expect(
+      titulos.map((t) => [t.titulo, t.ejemplares.map((e) => e.numeroUtm)]),
+    ).toEqual([
+      ["Rayuela", ["1410"]],
+      ["Álgebra lineal", ["14117"]],
+    ]);
+    expect(await sugerirLibros("zzzz")).toEqual({ titulos: [], hayMas: false });
+  });
+});
+
+describe("buscar el préstamo de un libro escaneado", () => {
+  it("lo encuentra por el UTM del ejemplar que sigue prestado", async () => {
+    const { id, utm } = await libro();
+    const folio = await folioDe(prestar({ ejemplares: [id] }));
+    expect(await buscarPrestado(utm)).toMatchObject({ prestamo: { folio } });
+  });
+
+  it("dice qué pasa con uno que no está prestado o no existe", async () => {
+    const { id, utm } = await libro();
+    expect(await buscarPrestado(utm)).toEqual({
+      aviso: `El ${utm} no está en préstamo: está disponible.`,
+    });
+    await db
+      .update(ejemplar)
+      .set({ estado: "no_disponible" })
+      .where(eq(ejemplar.id, id));
+    expect(await buscarPrestado(utm)).toEqual({
+      aviso: `El ${utm} no está en préstamo: está en reparación o revisión.`,
+    });
+    expect(await buscarPrestado("99999")).toEqual({
+      aviso: "No hay ningún ejemplar con el número 99999.",
+      desconocido: true,
+    });
+  });
+});
+
+describe("prever la entrega", () => {
+  const prever = async (tipo: TipoUsuario) =>
+    preverEntregas(tipo, await getParametros());
+
+  it("dice cuándo vencería en cada modalidad, y a un profesor a domicilio, el cierre de hoy", async () => {
+    const sala = { fecha: mx("2026-12-15T12:00") };
+    expect(await prever("alumno")).toEqual({
+      domicilio: { fecha: MIERCOLES },
+      sala,
+      fotocopia: sala,
+    });
+    expect(await prever("profesor")).toEqual({
+      domicilio: { fecha: mx("2026-12-15T20:00") },
+      sala,
+      fotocopia: sala,
+    });
+  });
+
+  it("en día no hábil no se puede entregar", async () => {
+    await db.insert(diaNoHabil).values({ fecha: "2026-12-15", motivo: "Paro" });
+    const error = { error: "Fuera del horario de entrega." };
+    for (const tipo of ["alumno", "profesor"] as const)
+      expect(await prever(tipo)).toEqual({
+        domicilio: error,
+        sala: error,
+        fotocopia: error,
+      });
+  });
+});
+
+describe("ejemplares por revisar", () => {
+  async function danado(nota: string, ejemplarId?: string) {
+    const folio = await folioDe(
+      prestar(ejemplarId ? { ejemplares: [ejemplarId] } : {}),
+    );
+    const p = await ver(folio);
+    await devolver({
+      prestamoId: p.id,
+      items: [{ id: p.items[0].id, condicion: "danado", nota }],
+      credencialEntregada: false,
+      usuarioId: personal,
+    });
+    return { folio, ...p.items[0] };
+  }
+  const revisado = (id: string, utm: string) =>
+    actualizarEjemplar({
+      id,
+      ejemplar: { numeroUtm: utm },
+      estado: "disponible",
+      confirmar: [],
+      usuarioId: personal,
+    });
+
+  it("entran al devolverse con daño y salen al revisarse", async () => {
+    const { ejemplarId, utm, folio } = await danado("Sin pasta");
+    // Uno en reparación que nadie devolvió dañado no está por revisar.
+    const otro = await libro();
+    await db
+      .update(ejemplar)
+      .set({ estado: "no_disponible" })
+      .where(eq(ejemplar.id, otro.id));
+    const esperado = {
+      id: ejemplarId,
+      tituloId: expect.any(String),
+      titulo: "Prueba",
+      numeroUtm: utm,
+      nota: "Sin pasta",
+      devueltoEn: MARTES,
+      folio,
+    };
+    expect(await ejemplaresPorRevisar()).toEqual([esperado]);
+    expect(await ejemplaresPorRevisar(ejemplarId)).toEqual([esperado]);
+    expect(await ejemplaresPorRevisar(otro.id)).toEqual([]);
+
+    expect(await revisado(ejemplarId, utm)).toHaveProperty("id");
+    expect(await ejemplaresPorRevisar()).toEqual([]);
+  });
+
+  it("salen al darse de baja", async () => {
+    const { ejemplarId } = await danado("Mojado");
+    await darDeBajaEjemplar({
+      id: ejemplarId,
+      motivo: "Deterioro",
+      usuarioId: personal,
+    });
+    expect(await ejemplaresPorRevisar()).toEqual([]);
+  });
+
+  it("cuenta la última devolución, y las más recientes van primero", async () => {
+    const primero = await danado("Rayado");
+    await revisado(primero.ejemplarId, primero.utm);
+    alReloj(JUEVES);
+    await danado("Sin pasta", primero.ejemplarId);
+    alReloj(MIERCOLES);
+    await danado("Mojado");
+    expect((await ejemplaresPorRevisar()).map((e) => e.nota)).toEqual([
+      "Sin pasta",
+      "Mojado",
+    ]);
+  });
+});
+
+describe("credencial pendiente", () => {
+  it("es la de un préstamo devuelto que la biblioteca aún guarda", async () => {
+    const personaId = await persona();
+    const folio = await folioDe(
+      prestar({ personaId, credencialRetenida: true }),
+    );
+    expect(await credencialPendiente(personaId)).toBeUndefined();
+    const p = await ver(folio);
+    await devolver({
+      prestamoId: p.id,
+      items: [{ id: p.items[0].id, condicion: "bueno" }],
+      credencialEntregada: false,
+      usuarioId: personal,
+    });
+    expect(await credencialPendiente(personaId)).toEqual({ id: p.id, folio });
+    await marcarCredencialEntregada({ prestamoId: p.id, usuarioId: personal });
+    expect(await credencialPendiente(personaId)).toBeUndefined();
   });
 });
 

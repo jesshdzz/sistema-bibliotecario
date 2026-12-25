@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 
-const { bloqueoEjemplar, bloqueoModalidad } = await import("./prestamos");
+const { bloqueoEjemplar, bloqueoModalidad, revisarEscaneo } = await import(
+  "./prestamos"
+);
 const { PARAMETROS } = await import("./parametros");
 
 const libro = (cambios = {}) => ({
@@ -50,4 +52,73 @@ it("la modalidad depende del tipo de usuario", () => {
   );
   expect(bloqueoModalidad("publico", "sala", permitidas)).toBeUndefined();
   expect(bloqueoModalidad("alumno", "domicilio", permitidas)).toBeUndefined();
+});
+
+describe("lo escaneado para prestar", () => {
+  const estante = ["1", "2", "3", "4"].map((numeroUtm) => ({
+    ...libro({ numeroUtm }),
+    id: `e${numeroUtm}`,
+    titulo: `Libro ${numeroUtm}`,
+  }));
+  const revisar = (...utms: string[]) => {
+    const { libros, avisos } = revisarEscaneo(utms, estante, 3);
+    return [libros.map((l) => l.numeroUtm), avisos];
+  };
+
+  it("entran en el orden en que se escanearon", () => {
+    expect(revisar("3", "1")).toEqual([["3", "1"], []]);
+    expect(revisar()).toEqual([[], []]);
+  });
+
+  it("un número desconocido o repetido no entra, y se dice", () => {
+    expect(revisar("1", "99", "1")).toEqual([
+      ["1"],
+      [
+        {
+          utm: "99",
+          tono: "error",
+          texto: "No hay ningún libro con el número 99",
+          detalle: "Revisa la etiqueta o búscalo en Libros.",
+          desconocido: true,
+        },
+        {
+          utm: "1",
+          tono: "warning",
+          texto: "Ya está en la papeleta",
+          detalle: "Libro 1",
+        },
+      ],
+    ]);
+  });
+
+  it("uno que no está disponible no entra ni ocupa lugar", () => {
+    const { libros, avisos } = revisarEscaneo(
+      ["1", "2"],
+      [{ ...estante[0], estado: "prestado" }, estante[1]],
+      1,
+    );
+    expect(libros.map((l) => l.numeroUtm)).toEqual(["2"]);
+    expect(avisos).toEqual([
+      {
+        utm: "1",
+        tono: "error",
+        texto: "Está en préstamo",
+        detalle: "Libro 1, 1. No entró a la papeleta.",
+      },
+    ]);
+  });
+
+  it("uno de más no entra", () => {
+    expect(revisar("1", "2", "3", "4")).toEqual([
+      ["1", "2", "3"],
+      [
+        {
+          utm: "4",
+          tono: "error",
+          texto: "Ya lleva 3 libros",
+          detalle: "Libro 4 no entró. Quita uno si prefiere este.",
+        },
+      ],
+    ]);
+  });
 });
