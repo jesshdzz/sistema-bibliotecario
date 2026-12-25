@@ -1,20 +1,36 @@
 import type { Metadata } from "next";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
+import { Boton } from "@/components/ui/boton";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
-import { Cifra } from "@/components/ui/tarjeta";
-import { fecha, type Multa, type Prestamo } from "@/lib/biblioteca";
+import { Mono, Tabla } from "@/components/ui/tabla";
+import { Cifra, Vacio } from "@/components/ui/tarjeta";
+import { fecha, type Multa } from "@/lib/biblioteca";
+import { puede } from "@/lib/permisos";
+import {
+  contarPorEstado,
+  ejemplaresPorRevisar,
+  listarPrestamos,
+} from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Panel de administración" };
 
+const POR_LISTA = 20;
+
 export default async function Resumen() {
-  await exigir("personal");
-  // shortcut: sin datos hasta conectar la base
-  const prestamos: Prestamo[] = [];
+  const usuario = await exigir("personal");
+  const [totales, porEntregar, vencidos, porRevisar] = await Promise.all([
+    contarPorEstado(),
+    listarPrestamos({ estados: ["pre_prestamo"], porPagina: POR_LISTA }),
+    listarPrestamos({
+      estados: ["vencido"],
+      orden: "vence",
+      porPagina: POR_LISTA,
+    }),
+    puede(usuario.rol, "gestion") ? ejemplaresPorRevisar() : undefined,
+  ]);
+  // shortcut: sin multas hasta construir las sanciones (RF-30 a RF-35)
   const multas: Multa[] = [];
-  const con = (estado: string) => prestamos.filter((p) => p.estado === estado);
-  const porEntregar = con("pre_prestamo");
-  const vencidos = con("vencido");
   const multados = new Set(
     multas.filter((m) => m.estado === "pendiente").map((m) => m.usuario.id),
   ).size;
@@ -22,19 +38,19 @@ export default async function Resumen() {
   const cifras = [
     [
       "Solicitudes por entregar",
-      porEntregar.length,
+      totales.pre_prestamo,
       "/admin/prestamos?estado=pre_prestamo",
       "Entregar solicitudes",
     ],
     [
       "Préstamos activos",
-      con("activo").length,
+      totales.activo,
       "/admin/prestamos?estado=activo",
       "Ver préstamos activos",
     ],
     [
       "Préstamos vencidos",
-      vencidos.length,
+      totales.vencido,
       "/admin/devoluciones",
       "Registrar devoluciones",
     ],
@@ -55,11 +71,51 @@ export default async function Resumen() {
         ))}
       </ul>
       <Seccion titulo="Solicitudes por entregar">
-        <TablaPrestamos admin prestamos={porEntregar} />
+        <TablaPrestamos admin prestamos={porEntregar.filas} />
       </Seccion>
       <Seccion titulo="Préstamos vencidos">
-        <TablaPrestamos admin prestamos={vencidos} />
+        <TablaPrestamos admin prestamos={vencidos.filas} />
+        {vencidos.total > POR_LISTA && (
+          <Boton
+            href="/admin/prestamos?estado=vencido"
+            variante="contorno"
+            className="mt-4"
+          >
+            {`Ver los ${vencidos.total}`}
+          </Boton>
+        )}
       </Seccion>
+      {porRevisar && (
+        <Seccion titulo="Ejemplares por revisar">
+          {porRevisar.length === 0 ? (
+            <Vacio>Ningún ejemplar devuelto con daño espera revisión.</Vacio>
+          ) : (
+            <Tabla columnas={["UTM", "Título", "Daño", "Devuelto", "Acciones"]}>
+              {porRevisar.map((e) => (
+                <tr key={e.id}>
+                  <td>
+                    <Mono>{e.numeroUtm}</Mono>
+                  </td>
+                  <td className="min-w-40 font-medium">{e.titulo}</td>
+                  <td className="min-w-48 wrap-anywhere">{e.nota}</td>
+                  <td className="whitespace-nowrap text-base-content/70">
+                    {fecha(e.devueltoEn?.toISOString())}
+                  </td>
+                  <td>
+                    <Boton
+                      href={`/admin/catalogo/${e.tituloId}/ejemplares/${e.id}`}
+                      variante="contorno"
+                      tamano="xs"
+                    >
+                      Revisar
+                    </Boton>
+                  </td>
+                </tr>
+              ))}
+            </Tabla>
+          )}
+        </Seccion>
+      )}
     </>
   );
 }
