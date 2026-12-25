@@ -32,7 +32,7 @@ Reglas de implementación:
 2. Lee los parámetros solo a través de un módulo de servicio tipado (por ejemplo `getParametro("prestamo.max_libros")`), nunca con consultas sueltas. Puedes cachear, pero invalida al guardar.
 3. Cada cambio de configuración va a la bitácora (RF-06): quién, cuándo, valor anterior y nuevo.
 4. Los catálogos no se borran si están en uso: se **desactivan**. Los registros viejos conservan su valor.
-5. Los cambios de parámetros no reescriben datos históricos: un préstamo ya entregado conserva su vencimiento calculado. El calendario es la excepción: agregar un día no hábil recalcula los préstamos a domicilio que vencían ese día (`03-circulacion.md`, Plazos).
+5. Los cambios de parámetros no reescriben datos históricos: un préstamo ya entregado conserva su vencimiento calculado. El calendario es la excepción: agregar un día no hábil o guardar `biblioteca.horario` recalcula los préstamos a domicilio cuyo día de vencimiento cambió (`03-circulacion.md`, Plazos; el horario, 2026-12-24).
 6. Ruta y permisos: pantalla "Configuración" solo para el administrador bibliotecario y el administrador; el bibliotecario no la edita (2026-11-30). Autorización en el servidor.
 
 ## 3. Parámetros iniciales

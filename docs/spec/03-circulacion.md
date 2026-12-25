@@ -4,8 +4,9 @@ Reglas confirmadas y parámetros en `01-dominio.md`; las de `fuentes/horarios.cs
 
 ## Estados
 
-- Préstamo: `pre_prestamo` → `activo` → `vencido` → `devuelto`; `cancelado` desde `pre_prestamo`. Un `vencido` vuelve a `activo` si al agregar un día no hábil su nueva fecha aún no pasa (sección Plazos). "Vivo" = `pre_prestamo`, `activo` o `vencido`.
-- Ejemplar: `disponible`, `apartado`, `prestado`, `en_sala`, `no_disponible`, `baja`. El sistema asigna `apartado`, `prestado` y `en_sala`; el personal marca `baja` (con motivo) y el administrador bibliotecario marca `no_disponible` (reparación o revisión) (2026-12-14).
+- Préstamo: `pre_prestamo` → `activo` → `devuelto`; `cancelado` desde `pre_prestamo`. El préstamo directo nace `activo`. `devuelto` y `cancelado` son finales. "Vivo" = `pre_prestamo` o `activo`.
+- **`vencido` no se guarda** (2026-12-24): es como se muestra un `activo` cuyo `vence_en` ya pasó. Lo calcula una sola función de lectura, que usan todas las pantallas, filtros y conteos. Así nunca contradice a `vence_en`: si la fecha se mueve hacia adelante, el préstamo deja de verse vencido sin que nadie lo cambie.
+- Ejemplar: `disponible`, `apartado`, `prestado`, `en_sala`, `no_disponible`, `baja`. El sistema asigna `apartado`, `prestado` y `en_sala`; el personal marca `baja` (con motivo) y el administrador bibliotecario marca `no_disponible` (reparación o revisión) (2026-12-14). El sistema también marca `no_disponible` lo que se devuelve dañado, hasta que un administrador lo revise (2026-12-24).
 
 ## Flujo
 
@@ -13,7 +14,7 @@ Reglas confirmadas y parámetros en `01-dominio.md`; las de `fuentes/horarios.cs
 2. **Vencimiento de la ventana.** Si no recoge a tiempo, el préstamo se cancela, los ejemplares se liberan y se registra un llamado de atención (tres llamados = una sanción; el CSV lo sanciona desde la primera vez, Q59). Esto lo ejecuta una tarea programada del servidor (cron o systemd llamando a una ruta protegida), sin librería de colas.
 3. **Ventanilla (bibliotecario).** Busca por matrícula o folio, valida la credencial (QR con matrícula, carrera, semestre, estado y vigencia; P18), escanea el ejemplar físico, que debe coincidir con el apartado, y activa el préstamo. La biblioteca retiene la credencial durante el préstamo. Se imprime el ticket.
 4. **Préstamo directo.** Sin solicitud previa, en mostrador (RF-23).
-5. **Devolución.** Por escaneo del ejemplar, con revisión de estado (bueno o dañado, con nota). Otra persona puede devolver, pero no recibe la credencial; el prestatario debe ir por ella (P15). El vencimiento depende de la modalidad y del tipo de usuario (sección Plazos).
+5. **Devolución.** Por escaneo del ejemplar, con revisión de estado: bueno, o dañado con nota obligatoria. Lo dañado queda `no_disponible`; el administrador ve la lista de ejemplares por revisar y lee la nota en la página del ejemplar (2026-12-24). Otra persona puede devolver, pero no recibe la credencial; el prestatario debe ir por ella (P15). Si la credencial quedó retenida se anota al entregar, y si se devolvió, al cerrar; es opcional y no bloquea la entrega. La que queda pendiente se marca como entregada después, en la ficha de la persona (2026-12-24). El vencimiento depende de la modalidad y del tipo de usuario (sección Plazos).
 6. **Sala.** 2 horas, ampliables si nadie espera, o hasta el fin del bloque si llega antes (sección Plazos); la devolución se registra en ventanilla (P14).
 
 Toda operación registra automáticamente al bibliotecario que la hizo, por su sesión (no se le pide en cada operación) y entra a la bitácora.
@@ -25,7 +26,7 @@ Los bloques son los de `biblioteca.horario` (`desde`, `fin` y las modalidades qu
 - **Bloque de una solicitud:** el que cumple `desde <= solicitud < fin − prestamo.ventana_recogida_min` y admite la modalidad. Fuera de ahí no se puede solicitar. `limite_recogida = solicitud + prestamo.ventana_recogida_min`, que siempre cae antes del cierre.
 - **Bloque de una entrega:** el que cumple `desde <= entrega < fin` y admite la modalidad. Nunca hay dos, porque cada día lleva un solo bloque.
 
-`vence_en` se calcula al entregar el libro (`activado_en`), con las horas en `America/Mexico_City`. Cambiar un parámetro no modifica los préstamos ya entregados; agregar un día no hábil, sí (abajo).
+`vence_en` se calcula al entregar el libro (`activado_en`), con las horas en `America/Mexico_City`. Agregar un día no hábil o guardar `biblioteca.horario` puede mover los préstamos ya entregados (abajo); cambiar cualquier otro parámetro, no.
 
 | Préstamo | Vence | Fuente |
 |---|---|---|
@@ -39,15 +40,23 @@ Dos conceptos distintos, que no se deben calcular con la misma función:
 - **Día abierto:** tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil`. El cierre es el fin de su último bloque.
 - **Día de vencimiento:** día abierto de lunes a viernes: tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil` (2026-12-24). El sábado no cuenta, aunque la biblioteca abra. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado o la biblioteca no abre los lunes, el martes. Si no hay ninguno en los 366 días siguientes (por ejemplo, si solo abre en sábado), el cálculo devuelve un error y no hay fecha de vencimiento.
 
-**Al agregar un día no hábil** (2026-12-23). Se captura un rango (del, al, motivo) y se guarda una fila por fecha. En la misma transacción, ya guardadas todas las fechas, se recalculan los préstamos a domicilio `activo` o `vencido` que vencían en una de ellas:
+**Recálculo de préstamos ya entregados** (2026-12-23; el horario, 2026-12-24). Ocurre en la misma transacción que guarda el cambio y solo toca préstamos a domicilio `activo`. Cuáles se revisan:
 
-- Los de alumnos, empleados y público pasan al siguiente día de vencimiento, a la hora que indica la tabla para ese día; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
-- `vence_en` solo se mueve hacia adelante. Quitar un día no hábil no acorta plazos.
-- Un `vencido` vuelve a `activo` si su nueva fecha aún no pasa.
-- Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan, en la misma transacción (propuesta, Q66).
-- Todos estos cambios pasan por la función de la sección Cambios de estado y quedan en `bitacora`.
+- **Al agregar un día no hábil** (se captura un rango y se guarda una fila por fecha): los que vencían en una de las fechas agregadas, **también los que ya se muestran vencidos**, porque ese día concreto nadie pudo devolver.
+- **Al guardar `biblioteca.horario`:** solo los que **siguen en plazo**. El horario no dice desde cuándo rige; mover los vencidos borraría retrasos reales.
 
-Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día no hábil intermedio no recorre los préstamos ya entregados, porque solo se recalculan los que vencían ese día. Con el valor actual (1) no ocurre.
+Qué les pasa:
+
+- **El día en que vence ya no abre:** los de alumnos, empleados y público pasan al siguiente día de vencimiento, a la hora que indica la tabla para ese día; los de profesores, al cierre del siguiente día abierto, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
+- **Ese día abre a la hora de vencimiento o después:** pasa al cierre de ese día.
+- **En otro caso** no cambia, aunque el cierre sea otro.
+- `vence_en` solo se mueve hacia adelante. Quitar un día no hábil o volver al horario anterior no acorta plazos.
+- Si algún préstamo se queda sin día para devolverse en los 366 días siguientes, el cambio no se guarda (propuesta, 2026-12-24).
+- Todo pasa por la función de la sección Cambios de estado y queda en `bitacora`.
+
+Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan (propuesta, Q66). **Esta cancelación se construye con la solicitud en línea (RF-18)**, porque antes no puede haber apartados (2026-12-24).
+
+Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día cerrado intermedio no recorre los préstamos ya entregados, porque solo se revisa el día en que vencen. Con el valor actual (1) no ocurre.
 
 **Casos base de las pruebas** (2026-12-23). Parámetros: lunes a viernes, `desde` 07:00, `fin` 20:00, ventana de 30 minutos, sala 2 h, domicilio 1 día a las 10:00.
 
@@ -79,6 +88,8 @@ La base rechaza lo que quede a medias (`01-dominio.md`, Invariantes). La regla e
 
 En una devolución parcial, el ítem devuelto deja de estar vivo y su ejemplar se libera; el préstamo sigue vivo hasta que se devuelve el último, y en esa misma transacción pasa a `devuelto`.
 
+**No hay «deshacer»** (2026-12-24): una entrega o una devolución equivocada se corrige devolviendo y prestando de nuevo. Al corregir así un préstamo vencido, el nuevo nace con otra fecha y el retraso se borra: solo queda, en el préstamo cerrado, el que llevaba hasta la corrección. Hay que revisarlo al construir sanciones.
+
 ## Reglas que exigen cuidado
 
 - Concurrencia: dos alumnos que apartan el mismo ejemplar a la vez, o dos solicitudes del mismo alumno. Las garantizan los índices únicos parciales; el servicio debe manejar el error de violación de unicidad y responder con un mensaje claro.
@@ -88,6 +99,7 @@ En una devolución parcial, el ítem devuelto deja de estar vivo y su ejemplar s
 
 ## Llamados y sanciones
 
+- **Por revisar antes de construirlas:** corregir un préstamo vencido devolviéndolo y prestándolo de nuevo borra el retraso (Cambios de estado). Sin una regla para ese caso, serviría para evitar la sanción.
 - Llamado de atención: por no recoger a tiempo, entre otras causas (por definir con el reglamento). Se avisa dentro de la aplicación (P10). Tres llamados generan una sanción y el conteo se reinicia.
 - Duración de la sanción: de la tabla `sancion_regla` (`01-dominio.md`), con los valores iniciales de `fuentes/sanciones.csv`. Si rige esta tabla o el art. 44 sigue sin decidirse (Q58).
   - `tipo_falta` es la clave sin el número inicial: `1R1D` a `5R1D` son los niveles 1 a 5 de `R1D`. Excepción: `1NTS` a `5NTS` son cinco faltas distintas, con `nivel` vacío, como en el CSV.
