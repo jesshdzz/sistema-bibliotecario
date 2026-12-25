@@ -1,7 +1,5 @@
-import { ViewTransition } from "react";
 import { Resaltado } from "./resaltado";
-
-const VIAJE = { adelante: "mueve", atras: "mueve", default: "none" };
+import { Viaje } from "./transicion-pagina";
 
 export function EtiquetaLomo({
   signatura,
@@ -21,11 +19,5 @@ export function EtiquetaLomo({
       <Resaltado texto={signatura.replace(/\s+/g, "\n")} patron={patron} />
     </p>
   );
-  return titulo ? (
-    <ViewTransition name={`lomo-${titulo}`} share={VIAJE} default="none">
-      {lomo}
-    </ViewTransition>
-  ) : (
-    lomo
-  );
+  return titulo ? <Viaje nombre={`lomo-${titulo}`}>{lomo}</Viaje> : lomo;
 }

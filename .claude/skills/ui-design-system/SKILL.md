@@ -121,10 +121,10 @@ What already exists:
 | --- | --- |
 | Page change | Automatic: `TransicionPagina`, in the layouts, crossfades |
 | Waiting for a page (link, search, `router.push`) | Automatic: `BarraCarga`, in the root layout, after 150 ms. No `loading.tsx` where `EtiquetaLomo` travels: the fallback breaks the pair |
-| Link that enters a detail page | `transitionTypes={["adelante"]}`; `Volver` already carries `atras` |
+| Link that enters a detail page | `data-sentido="adelante"`; `Volver` already carries `atras`. Never `transitionTypes` on links: React 19.3 loses them in production |
 | Results that change in place (filters, sort, page) | `Fundido` with `clave` = the criteria, around the empty state too |
 | Active tab or nav link | `Indicador`: the underline slides; its `nombre` is unique per page |
-| Same title in a list and in its record | `EtiquetaLomo` with `titulo={id}`: the spine label travels between them |
+| Same title in a list and in its record | `EtiquetaLomo` with `titulo={id}`: the spine label travels between them. Any other element: `Viaje` |
 | Something appears after an action (message, fields) | class `aparece` |
 | Bar of a chart | class `crece` with its origin and `--desde` (`origin-left [--desde:0_1]`), inside a `Fundido` if it has filters |
 | Icon stroke that marks something as done | class `dibuja` on the `path`, with `pathLength={1}` |

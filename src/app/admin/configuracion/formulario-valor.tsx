@@ -75,7 +75,11 @@ export function FormularioValor({
         </div>
       )}
       <div className="mt-2 sm:mt-10">
-        <BotonEnviar variante={valor ? "contorno" : "solido"}>
+        {/* Ancho de «Guardando…»: que al guardar no se muevan los campos. */}
+        <BotonEnviar
+          variante={valor ? "contorno" : "solido"}
+          className="sm:min-w-36"
+        >
           {valor ? "Guardar" : "Agregar"}
         </BotonEnviar>
       </div>

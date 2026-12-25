@@ -117,7 +117,7 @@ export default async function Usuarios({
                   <td className="min-w-48 wrap-anywhere">
                     <Link
                       href={`/admin/usuarios/${u.id}`}
-                      transitionTypes={["adelante"]}
+                      data-sentido="adelante"
                       className="link link-hover font-medium"
                     >
                       {u.nombre}

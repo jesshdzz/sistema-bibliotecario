@@ -11,6 +11,9 @@ export function BarraCarga() {
     window.addEventListener(NAVEGAR, alNavegar);
     return () => window.removeEventListener(NAVEGAR, alNavegar);
   }, [setCargando]);
+  useEffect(() => {
+    if (!cargando) document.documentElement.dataset.sentido = "";
+  }, [cargando]);
   return (
     cargando && (
       <div
