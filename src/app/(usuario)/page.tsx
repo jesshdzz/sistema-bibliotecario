@@ -130,7 +130,7 @@ export default async function Inicio() {
           {novedades.length === 0 ? (
             <Vacio>Aún no hay títulos en el acervo.</Vacio>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="estante escalonado grid gap-4 lg:grid-cols-2">
               {novedades.map((t) => (
                 <TarjetaTitulo key={t.id} titulo={t} volver="/" />
               ))}
@@ -142,7 +142,7 @@ export default async function Inicio() {
         </Seccion>
 
         <Seccion titulo="Cómo funciona el préstamo">
-          <ol className="grid gap-4 md:grid-cols-3">
+          <ol className="asoma escalonado grid gap-4 md:grid-cols-3">
             {PASOS.map(([titulo, texto], i) => (
               <li key={titulo} className="tarjeta flex gap-4 p-5">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-content">

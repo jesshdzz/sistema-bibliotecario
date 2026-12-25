@@ -50,19 +50,19 @@ export function FormularioAuth({
     const tipo = String(d.get("tipoSolicitado")) as TipoUsuario;
     const texto = (campo: string) =>
       d.has(campo) ? String(d.get(campo)) : undefined;
-    const { error } =
-      modo === "entrar"
-        ? await authClient.signIn.email({ email, password })
-        : await authClient.signUp.email({
-            name: String(d.get("name")),
-            email,
-            password,
-            tipoSolicitado: tipo,
-            matricula: texto("matricula"),
-            carrera: texto("carrera"),
-            semestre: d.has("semestre") ? Number(d.get("semestre")) : undefined,
-            numeroTrabajador: texto("numeroTrabajador"),
-          });
+    const { error } = await (modo === "entrar"
+      ? authClient.signIn.email({ email, password })
+      : authClient.signUp.email({
+          name: String(d.get("name")),
+          email,
+          password,
+          tipoSolicitado: tipo,
+          matricula: texto("matricula"),
+          carrera: texto("carrera"),
+          semestre: d.has("semestre") ? Number(d.get("semestre")) : undefined,
+          numeroTrabajador: texto("numeroTrabajador"),
+        })
+    ).catch(() => ({ error: { status: 0 } }));
     if (error) {
       setError(mensajeError(error));
       setEnviando(false);
@@ -94,7 +94,14 @@ export function FormularioAuth({
       )}
       <Boton
         type="submit"
-        disabled={enviando || !completo}
+        ocupado={
+          enviando
+            ? modo === "entrar"
+              ? "Entrando…"
+              : "Creando cuenta…"
+            : undefined
+        }
+        disabled={!completo}
         anchoCompleto
         className="mt-4"
       >

@@ -161,7 +161,7 @@ export function PestanasFormulario({
           ))}
         </div>
       </ViewTransition>
-      <ViewTransition update="fundido" default="none">
+      <ViewTransition update="auto" default="none">
         <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
           {siguiente && (
             <Boton

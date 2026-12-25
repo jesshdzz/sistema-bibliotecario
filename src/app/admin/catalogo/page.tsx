@@ -92,13 +92,13 @@ export default async function Libros({
       )}
 
       <div>
-        {filas.length === 0 ? (
-          <Vacio>
-            Ningún título coincide. Prueba con menos palabras o quita algún
-            filtro.
-          </Vacio>
-        ) : (
-          <Fundido clave={JSON.stringify(b)}>
+        <Fundido clave={JSON.stringify(b)}>
+          {filas.length === 0 ? (
+            <Vacio>
+              Ningún título coincide. Prueba con menos palabras o quita algún
+              filtro.
+            </Vacio>
+          ) : (
             <Tabla
               columnas={[
                 "Signatura",
@@ -174,8 +174,8 @@ export default async function Libros({
                 </tr>
               ))}
             </Tabla>
-          </Fundido>
-        )}
+          )}
+        </Fundido>
         <Paginacion
           pagina={b.pagina}
           total={total}

@@ -54,13 +54,13 @@ export default async function Catalogo({
             que buscaste.
           </Alerta>
         )}
-        {filas.length === 0 ? (
-          <Vacio>
-            Ningún título coincide. Prueba con menos palabras o quita algún
-            filtro.
-          </Vacio>
-        ) : (
-          <Fundido clave={JSON.stringify(b)}>
+        <Fundido clave={JSON.stringify(b)}>
+          {filas.length === 0 ? (
+            <Vacio>
+              Ningún título coincide. Prueba con menos palabras o quita algún
+              filtro.
+            </Vacio>
+          ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               {filas.map((t) => (
                 <TarjetaTitulo
@@ -71,8 +71,8 @@ export default async function Catalogo({
                 />
               ))}
             </div>
-          </Fundido>
-        )}
+          )}
+        </Fundido>
         <Paginacion
           pagina={b.pagina}
           total={total}

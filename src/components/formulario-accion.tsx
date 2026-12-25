@@ -193,6 +193,9 @@ export function FormularioAccion({
   const vigente = corregidos.length === 0;
   const mensaje = vigente && !ocultarMensaje ? estado?.mensaje : undefined;
   const avisos = (vigente && estado?.avisos) || [];
+  const [respuesta, setRespuesta] = useState({ estado, numero: 0 });
+  if (respuesta.estado !== estado)
+    setRespuesta({ estado, numero: respuesta.numero + 1 });
 
   const [cambio, setCambio] = useState(false);
   const [lleno, setLleno] = useState(true);
@@ -287,6 +290,7 @@ export function FormularioAccion({
           avisos.length > 0 ||
           mensaje) && (
           <div
+            key={respuesta.numero}
             data-avisos={avisos.length > 0 || undefined}
             className="aparece mt-4 flex flex-col gap-3 basis-full"
           >
@@ -316,7 +320,7 @@ export function FormularioAccion({
                 <Boton
                   type="submit"
                   name="confirmar"
-                  disabled={pending}
+                  ocupado={pending ? "Guardando…" : undefined}
                   bloqueo={bloqueo}
                 >
                   {textoConfirmar}
@@ -361,9 +365,11 @@ export function ErrorCampo({ nombre }: { nombre: string }) {
 /** Botón submit: se deshabilita mientras la acción corre, y se bloquea, diciendo por qué, si falta un campo obligatorio o no hay cambios. */
 export function BotonEnviar({
   children,
+  ocupado = "Guardando…",
   ...estilo
 }: {
   children: React.ReactNode;
+  ocupado?: string;
   variante?: "solido" | "contorno" | "texto";
   color?: "primary" | "error";
   tamano?: "xs" | "sm" | "md";
@@ -371,7 +377,12 @@ export function BotonEnviar({
 }) {
   const { pending, bloqueo } = useEstadoFormulario();
   return (
-    <Boton {...estilo} type="submit" disabled={pending} bloqueo={bloqueo}>
+    <Boton
+      {...estilo}
+      type="submit"
+      ocupado={pending ? ocupado : undefined}
+      bloqueo={bloqueo}
+    >
       {children}
     </Boton>
   );

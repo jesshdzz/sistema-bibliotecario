@@ -62,7 +62,7 @@ export function Cifra({
     <Link
       href={href}
       transitionTypes={["adelante"]}
-      className="tarjeta block h-full p-4 hover:border-primary"
+      className="tarjeta block h-full p-4 transition hover:-translate-y-0.5 hover:border-primary"
     >
       {contenido}
     </Link>

@@ -139,6 +139,7 @@ export default function Estilos() {
               <Boton>md</Boton>
               <Boton tamano="lg">lg</Boton>
               <Boton disabled>Deshabilitado</Boton>
+              <Boton ocupado="Guardando…">Guardar</Boton>
               <Boton bloqueo="Aquí se explica por qué no se puede usar.">
                 Bloqueado con motivo
               </Boton>
