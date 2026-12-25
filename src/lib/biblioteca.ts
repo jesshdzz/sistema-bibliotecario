@@ -157,6 +157,8 @@ export const ESTADOS_VIVOS: EstadoPrestamo[] = [
   "vencido",
 ];
 
+export const ESTADOS_CERRADOS: EstadoPrestamo[] = ["devuelto", "cancelado"];
+
 export const bloqueoBaja = (estado: EstadoEjemplar) =>
   ["apartado", "prestado", "en_sala"].includes(estado)
     ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
@@ -190,13 +192,23 @@ export type Usuario = {
 };
 
 export type Prestamo = {
-  folio: string;
+  id: string;
+  folio: number;
+  /** `matricula` es el número de trabajador si no es alumno. */
   usuario: Pick<Usuario, "id" | "nombre" | "matricula">;
   modalidad: Modalidad;
   estado: EstadoPrestamo;
   venceEn?: string;
+  /** Cuando se devolvió el último libro. */
   devueltoEn?: string;
-  titulos: { id: string; titulo: string; codigoBarras?: string }[];
+  credencialRetenida: boolean;
+  /** `id` es el de `prestamo_item`; `devueltoEn`, si ese libro ya se devolvió. */
+  titulos: {
+    id: string;
+    titulo: string;
+    codigoBarras: string;
+    devueltoEn?: string;
+  }[];
 };
 
 export type Multa = {
@@ -235,6 +247,49 @@ const formatoFechaHora = new Intl.DateTimeFormat("es-MX", {
 
 export const fechaHora = (iso?: string) =>
   iso ? formatoFechaHora.format(new Date(iso)) : "—";
+
+const formatoFechaLarga = new Intl.DateTimeFormat("es-MX", {
+  dateStyle: "full",
+  timeStyle: "short",
+  timeZone: "America/Mexico_City",
+});
+
+/** Con el día de la semana, para decírsela a la persona. */
+export const fechaHoraLarga = (iso: string) =>
+  formatoFechaLarga.format(new Date(iso));
+
+const formatoDia = new Intl.DateTimeFormat("es-MX", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "America/Mexico_City",
+});
+const formatoHora = new Intl.DateTimeFormat("es-MX", {
+  timeStyle: "short",
+  timeZone: "America/Mexico_City",
+});
+
+/** Cuándo vence, por partes y en una frase que completa «Vence…» o «Lo devuelve…». */
+export function cuandoVence(iso: string, ahora = new Date()) {
+  const dia = (d: Date) => formatoDia.format(d).replace(",", "");
+  const vence = new Date(iso);
+  const fecha = dia(vence);
+  const hora = formatoHora.format(vence);
+  const cerca =
+    fecha === dia(ahora)
+      ? "Hoy"
+      : fecha === dia(new Date(ahora.getTime() + 86_400_000))
+        ? "Mañana"
+        : "";
+  const aLas = `${hora.startsWith("1:") ? "a la" : "a las"} ${hora}`;
+  const frase =
+    cerca === "Hoy"
+      ? `hoy ${aLas}`
+      : cerca
+        ? `mañana, ${fecha}, ${aLas}`
+        : `el ${fecha} ${aLas}`;
+  return { cerca, fecha, hora, frase };
+}
 
 export const dias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
 
@@ -284,6 +339,12 @@ export const erroresVigentes = (
 
 export const uno = (v?: string | string[]) =>
   (Array.isArray(v) ? v[0] : v) ?? "";
+
+/** Un parámetro que se repite en la URL. */
+export const todos = (v?: string | string[]) => [v ?? []].flat();
+
+export const leerFolio = (v: string) =>
+  /^[1-9]\d{0,8}$/.test(v) ? Number(v) : undefined;
 
 export function rutaPropia(ruta: string, otra = "/") {
   const base = "http://sitio.invalid";

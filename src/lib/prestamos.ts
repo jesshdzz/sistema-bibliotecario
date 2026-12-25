@@ -1,19 +1,39 @@
-import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { db, schema } from "@/db";
 import {
   type EstadoEjemplar,
   type EstadoPrestamo,
   MODALIDADES,
   type Modalidad,
+  type Prestamo,
   TIPOS_USUARIO,
 } from "./biblioteca";
 import type { Errores } from "./catalogo";
+import { contiene, textoBuscado } from "./formatos";
 import {
   bloquearConfiguracion,
   getParametros,
   type Parametros,
 } from "./parametros";
-import { ajustarVencimiento, fechaLocal, vencimiento } from "./plazos";
+import {
+  ajustarVencimiento,
+  fechaLocal,
+  type Plazo,
+  vencimiento,
+} from "./plazos";
 import { Rechazo } from "./rechazo";
 import type { TipoUsuario } from "./usuarios";
 
@@ -37,15 +57,17 @@ const EN_USO: Record<Exclude<EstadoEjemplar, "disponible">, string> = {
   baja: "está dado de baja",
 };
 
+type Ejemplar = {
+  numeroUtm: string;
+  estado: EstadoEjemplar;
+  categoria: string;
+  permiteDomicilio: boolean;
+  permiteFotocopia: boolean;
+};
+
 /** Por qué no se puede prestar un ejemplar, si no se puede. Sin modalidad solo revisa que esté disponible. */
 export function bloqueoEjemplar(
-  e: {
-    numeroUtm: string;
-    estado: EstadoEjemplar;
-    categoria: string;
-    permiteDomicilio: boolean;
-    permiteFotocopia: boolean;
-  },
+  e: Ejemplar,
   modalidad?: Modalidad,
 ): string | undefined {
   if (e.estado !== "disponible")
@@ -55,6 +77,66 @@ export function bloqueoEjemplar(
     return `${es} no sale a domicilio.`;
   if (modalidad === "fotocopia" && !e.permiteFotocopia)
     return `${es} no se puede fotocopiar.`;
+}
+
+const deMas = (maximo: number) =>
+  `puede llevar ${maximo} ${maximo === 1 ? "libro" : "libros"} como máximo.`;
+const sinEjemplar = (utm: string) =>
+  `No hay ningún ejemplar con el número ${utm}.`;
+
+/** Lo que se dice de un escaneo que no entró. */
+export type AvisoEscaneo = {
+  utm: string;
+  tono: "error" | "warning";
+  texto: string;
+  detalle: string;
+  /** Ningún ejemplar vigente tiene ese número. */
+  desconocido?: boolean;
+};
+
+const mayuscula = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}`;
+
+export function revisarEscaneo<E extends Ejemplar & { titulo: string }>(
+  utms: string[],
+  encontrados: E[],
+  maximo: number,
+): { libros: E[]; avisos: AvisoEscaneo[] } {
+  const libros: E[] = [];
+  const avisos: AvisoEscaneo[] = [];
+  for (const utm of utms) {
+    const libro = encontrados.find((e) => e.numeroUtm === utm);
+    if (!libro)
+      avisos.push({
+        utm,
+        tono: "error",
+        texto: `No hay ningún libro con el número ${utm}`,
+        detalle: "Revisa la etiqueta o búscalo en Libros.",
+        desconocido: true,
+      });
+    else if (libros.includes(libro))
+      avisos.push({
+        utm,
+        tono: "warning",
+        texto: "Ya está en la papeleta",
+        detalle: libro.titulo,
+      });
+    else if (libro.estado !== "disponible")
+      avisos.push({
+        utm,
+        tono: "error",
+        texto: mayuscula(EN_USO[libro.estado]),
+        detalle: `${libro.titulo}, ${utm}. No entró a la papeleta.`,
+      });
+    else if (libros.length >= maximo)
+      avisos.push({
+        utm,
+        tono: "error",
+        texto: `Ya lleva ${maximo} ${maximo === 1 ? "libro" : "libros"}`,
+        detalle: `${libro.titulo} no entró. Quita uno si prefiere este.`,
+      });
+    else libros.push(libro);
+  }
+  return { libros, avisos };
 }
 
 // ---------- Servicio (BD) ----------
@@ -70,19 +152,14 @@ const {
   user,
 } = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Con = Pick<typeof db, "select">;
 type Fila = typeof prestamo.$inferSelect;
 type Devuelto = {
-  /** De `prestamo_item`. */
   id: string;
   condicion: "bueno" | "danado";
-  /** Obligatoria si está dañado. */
   nota?: string;
 };
 
-/**
- * El estado que se muestra: `vencido` no se guarda, es un activo con la fecha pasada. Toda lectura,
- * filtro o conteo por estado usa esto, nunca la columna.
- */
 export const estadoVisible = () =>
   sql<EstadoPrestamo>`case when ${prestamo.estado} = 'activo' and ${prestamo.venceEn} < now() then 'vencido' else ${prestamo.estado} end`;
 
@@ -314,23 +391,8 @@ export function entregar({
     const pedidos = new Set(ejemplares);
     const maximo = parametros["prestamo.max_libros"];
     if (!pedidos.size) rechazar("Agrega al menos un libro.");
-    if (pedidos.size > maximo)
-      rechazar(
-        `Puede llevar ${maximo} ${maximo === 1 ? "libro" : "libros"} como máximo.`,
-      );
-    const libros = await tx
-      .select({
-        id: ejemplar.id,
-        numeroUtm: ejemplar.numeroUtm,
-        estado: ejemplar.estado,
-        categoria: categoria.nombre,
-        permiteDomicilio: categoria.permiteDomicilio,
-        permiteFotocopia: categoria.permiteFotocopia,
-      })
-      .from(ejemplar)
-      .innerJoin(titulo, eq(ejemplar.tituloId, titulo.id))
-      .innerJoin(categoria, eq(titulo.categoriaId, categoria.id))
-      .where(inArray(ejemplar.id, [...pedidos]))
+    if (pedidos.size > maximo) rechazar(deMas(maximo).replace("p", "P"));
+    const libros = await leerLibros(tx, inArray(ejemplar.id, [...pedidos]))
       .orderBy(asc(ejemplar.id))
       .for("no key update", { of: ejemplar });
     if (libros.length < pedidos.size)
@@ -376,11 +438,61 @@ export function entregar({
   });
 }
 
-async function calendario(tx: Tx, parametros: Parametros) {
-  const dias = await tx.select({ fecha: diaNoHabil.fecha }).from(diaNoHabil);
+const leerLibros = (con: Con, donde: SQL | undefined) =>
+  con
+    .select({
+      id: ejemplar.id,
+      numeroUtm: ejemplar.numeroUtm,
+      estado: ejemplar.estado,
+      titulo: titulo.titulo,
+      autor: titulo.autorPrincipal,
+      signatura: titulo.clasificacionLcc,
+      categoria: categoria.nombre,
+      permiteDomicilio: categoria.permiteDomicilio,
+      permiteFotocopia: categoria.permiteFotocopia,
+    })
+    .from(ejemplar)
+    .innerJoin(titulo, eq(ejemplar.tituloId, titulo.id))
+    .innerJoin(categoria, eq(titulo.categoriaId, categoria.id))
+    .where(donde);
+
+export const librosPorUtm = async (utms: string[]) =>
+  utms.length
+    ? leerLibros(
+        db,
+        and(inArray(ejemplar.numeroUtm, utms), ne(ejemplar.estado, "baja")),
+      )
+    : [];
+
+async function calendario(con: Con, parametros: Parametros) {
+  const dias = await con.select({ fecha: diaNoHabil.fecha }).from(diaNoHabil);
   return {
     horario: parametros["biblioteca.horario"],
     noHabiles: new Set(dias.map((d) => d.fecha)),
+  };
+}
+
+export async function preverEntregas(
+  tipoUsuario: TipoUsuario,
+  parametros: Parametros,
+): Promise<Record<Modalidad, Plazo>> {
+  const entrega = new Date();
+  const dias = await calendario(db, parametros);
+  const prever = (modalidad: Modalidad) =>
+    vencimiento(
+      {
+        entrega,
+        modalidad,
+        tipoUsuario,
+        fechaSenalada: fechaLocal(entrega),
+      },
+      dias,
+      parametros,
+    );
+  return {
+    domicilio: prever("domicilio"),
+    sala: prever("sala"),
+    fotocopia: prever("fotocopia"),
   };
 }
 
@@ -544,4 +656,208 @@ export async function recalcularVencimientos(
       `Con este cambio, ${sinDia === 1 ? "1 préstamo a domicilio se queda" : `${sinDia} préstamos a domicilio se quedan`} sin día para devolverse. Deja abierto al menos un día entre lunes y viernes.`,
     );
   return movidos;
+}
+
+// ---------- Lecturas ----------
+
+/** Un préstamo por fila, del más reciente al más antiguo salvo que se pida otro orden. */
+export async function listarPrestamos({
+  estados,
+  q,
+  usuarioId,
+  folio,
+  orden,
+  pagina = 1,
+  porPagina = 50,
+}: {
+  estados?: EstadoPrestamo[];
+  q?: string;
+  usuarioId?: string;
+  folio?: number;
+  orden?: "vence" | "cierre";
+  pagina?: number;
+  porPagina?: number;
+} = {}): Promise<{ filas: Prestamo[]; total: number }> {
+  const donde = and(
+    estados && inArray(estadoVisible(), estados),
+    coincide(q),
+    usuarioId === undefined ? undefined : eq(prestamo.usuarioId, usuarioId),
+    folio === undefined ? undefined : eq(prestamo.folio, folio),
+  );
+  const filas = await db
+    .select({
+      id: prestamo.id,
+      folio: prestamo.folio,
+      usuario: {
+        id: user.id,
+        nombre: user.name,
+        matricula: sql<string>`coalesce(${user.matricula}, ${user.numeroTrabajador}, '')`,
+      },
+      modalidad: prestamo.modalidad,
+      estado: estadoVisible(),
+      venceEn: prestamo.venceEn,
+      cerradoEn: prestamo.cerradoEn,
+      credencialRetenida: prestamo.credencialRetenida,
+    })
+    .from(prestamo)
+    .innerJoin(user, eq(prestamo.usuarioId, user.id))
+    .where(donde)
+    .orderBy(
+      ...(orden === "vence" ? [asc(prestamo.venceEn)] : []),
+      ...(orden === "cierre" ? [desc(prestamo.cerradoEn)] : []),
+      desc(prestamo.folio),
+    )
+    .limit(porPagina)
+    .offset((Math.max(1, pagina) - 1) * porPagina);
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(prestamo)
+    .innerJoin(user, eq(prestamo.usuarioId, user.id))
+    .where(donde);
+  const items = filas.length
+    ? await db
+        .select({
+          prestamoId: prestamoItem.prestamoId,
+          id: prestamoItem.id,
+          titulo: titulo.titulo,
+          codigoBarras: ejemplar.numeroUtm,
+          devueltoEn: prestamoItem.devueltoEn,
+        })
+        .from(prestamoItem)
+        .innerJoin(ejemplar, eq(prestamoItem.ejemplarId, ejemplar.id))
+        .innerJoin(titulo, eq(ejemplar.tituloId, titulo.id))
+        .where(
+          inArray(
+            prestamoItem.prestamoId,
+            filas.map((p) => p.id),
+          ),
+        )
+        .orderBy(sql`length(${ejemplar.numeroUtm})`, ejemplar.numeroUtm)
+    : [];
+  return {
+    total,
+    filas: filas.map(({ venceEn, cerradoEn, ...p }) => ({
+      ...p,
+      venceEn: venceEn?.toISOString(),
+      devueltoEn: cerradoEn?.toISOString(),
+      titulos: items
+        .filter((i) => i.prestamoId === p.id)
+        .map(({ prestamoId: _, devueltoEn, ...i }) => ({
+          ...i,
+          devueltoEn: devueltoEn?.toISOString(),
+        })),
+    })),
+  };
+}
+
+function coincide(q?: string) {
+  const texto = textoBuscado(q);
+  if (!texto) return undefined;
+  return /^\d+$/.test(texto)
+    ? or(
+        sql`${prestamo.folio}::text = ${texto}`,
+        eq(user.matricula, texto),
+        eq(user.numeroTrabajador, texto),
+      )
+    : or(ilike(user.name, contiene(texto)), ilike(user.email, contiene(texto)));
+}
+
+export async function contarPorEstado(
+  q?: string,
+): Promise<Record<EstadoPrestamo, number>> {
+  const filas = await db
+    .select({ estado: estadoVisible(), total: count() })
+    .from(prestamo)
+    .innerJoin(user, eq(prestamo.usuarioId, user.id))
+    .where(coincide(q))
+    .groupBy(estadoVisible());
+  return {
+    pre_prestamo: 0,
+    activo: 0,
+    vencido: 0,
+    devuelto: 0,
+    cancelado: 0,
+    ...Object.fromEntries(filas.map((f) => [f.estado, f.total])),
+  };
+}
+
+export const POR_DEVOLVER: EstadoPrestamo[] = ["activo", "vencido"];
+
+export async function buscarPrestado(
+  utm: string,
+): Promise<{ prestamo?: Prestamo; aviso?: string; desconocido?: boolean }> {
+  const [libro] = await librosPorUtm([utm]);
+  if (!libro) return { aviso: sinEjemplar(utm), desconocido: true };
+  const [suyo] = await db
+    .select({ folio: prestamo.folio })
+    .from(prestamoItem)
+    .innerJoin(prestamo, eq(prestamoItem.prestamoId, prestamo.id))
+    .where(
+      and(
+        eq(prestamoItem.ejemplarId, libro.id),
+        eq(prestamoItem.vivo, true),
+        inArray(estadoVisible(), POR_DEVOLVER),
+      ),
+    );
+  if (suyo)
+    return {
+      prestamo: (await listarPrestamos({ folio: suyo.folio })).filas[0],
+    };
+  const estado =
+    libro.estado === "disponible" ? "está disponible" : EN_USO[libro.estado];
+  return { aviso: `El ${utm} no está en préstamo: ${estado}.` };
+}
+
+export const prestamoPorDevolver = async (
+  folio: number,
+): Promise<Prestamo | undefined> =>
+  (await listarPrestamos({ folio, estados: POR_DEVOLVER })).filas[0];
+
+export async function credencialPendiente(usuarioId: string) {
+  const [pendiente] = await db
+    .select({ id: prestamo.id, folio: prestamo.folio })
+    .from(prestamo)
+    .where(
+      and(
+        eq(prestamo.usuarioId, usuarioId),
+        eq(estadoVisible(), "devuelto"),
+        eq(prestamo.credencialRetenida, true),
+      ),
+    )
+    .orderBy(desc(prestamo.folio))
+    .limit(1);
+  return pendiente as typeof pendiente | undefined;
+}
+
+export function ejemplaresPorRevisar(ejemplarId?: string) {
+  const ultima = db
+    .selectDistinctOn([ejemplar.id], {
+      id: ejemplar.id,
+      tituloId: ejemplar.tituloId,
+      titulo: titulo.titulo,
+      numeroUtm: ejemplar.numeroUtm,
+      nota: prestamoItem.notaDevolucion,
+      devueltoEn: prestamoItem.devueltoEn,
+      folio: prestamo.folio,
+      condicion: prestamoItem.condicionDevolucion,
+    })
+    .from(ejemplar)
+    .innerJoin(titulo, eq(ejemplar.tituloId, titulo.id))
+    .innerJoin(prestamoItem, eq(prestamoItem.ejemplarId, ejemplar.id))
+    .innerJoin(prestamo, eq(prestamoItem.prestamoId, prestamo.id))
+    .where(
+      and(
+        eq(ejemplar.estado, "no_disponible"),
+        isNotNull(prestamoItem.devueltoEn),
+        ejemplarId === undefined ? undefined : eq(ejemplar.id, ejemplarId),
+      ),
+    )
+    .orderBy(ejemplar.id, desc(prestamoItem.devueltoEn))
+    .as("ultima");
+  const { condicion, ...columnas } = ultima._.selectedFields;
+  return db
+    .select(columnas)
+    .from(ultima)
+    .where(eq(condicion, "danado"))
+    .orderBy(desc(ultima.devueltoEn));
 }

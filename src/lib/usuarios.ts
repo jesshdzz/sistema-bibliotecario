@@ -1,8 +1,16 @@
-import { and, asc, count, eq, ilike, inArray, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { TIPOS_TRABAJADOR } from "./biblioteca";
+import {
+  ESTADOS_VIVOS,
+  type EstadoPrestamo,
+  esTrabajador,
+  TIPOS_TRABAJADOR,
+  TIPOS_USUARIO,
+} from "./biblioteca";
 import { getCarreras } from "./carreras";
 import type { Errores } from "./catalogo";
+import { contiene, textoBuscado } from "./formatos";
+import { estadoVisible } from "./prestamos";
 import { type Carreras, datosRegistro } from "./registro";
 
 export type Rol = (typeof schema.rolUsuario.enumValues)[number];
@@ -52,9 +60,27 @@ export function reglaRol({
   return null;
 }
 
+/** «Alumno · 2021020304 · Ingeniería en Computación · 5.º semestre», con los datos de ese tipo: el declarado o el validado. */
+export function resumenUsuario(
+  u: FilaUsuario,
+  carreras: Carreras,
+  tipo: TipoUsuario,
+) {
+  const partes: (string | number | null)[] = [TIPOS_USUARIO[tipo]];
+  if (tipo === "alumno")
+    partes.push(
+      u.matricula,
+      u.carrera && (carreras.get(u.carrera)?.etiqueta ?? u.carrera),
+      u.semestre && `${u.semestre}.º semestre`,
+    );
+  if (esTrabajador(tipo))
+    partes.push(u.numeroTrabajador && `Nº ${u.numeroTrabajador}`);
+  return partes.filter(Boolean).join(" · ");
+}
+
 // ---------- Servicio (BD) ----------
 
-const { user, bitacora } = schema;
+const { user, bitacora, prestamo } = schema;
 
 export type FilaUsuario = {
   id: string;
@@ -65,8 +91,6 @@ export type FilaUsuario = {
   tipoSolicitado: TipoUsuario;
   matricula: string | null;
   numeroTrabajador: string | null;
-};
-export type DetalleUsuario = FilaUsuario & {
   carrera: string | null;
   semestre: number | null;
 };
@@ -81,6 +105,8 @@ const COLUMNAS = {
   tipoSolicitado: user.tipoSolicitado,
   matricula: user.matricula,
   numeroTrabajador: user.numeroTrabajador,
+  carrera: user.carrera,
+  semestre: user.semestre,
 };
 
 const esRol = (v: unknown): v is Rol =>
@@ -98,27 +124,43 @@ export async function buscarUsuarios({
   pendientes: boolean;
   pagina: number;
   porPagina?: number;
-}): Promise<{ filas: FilaUsuario[]; total: number }> {
-  // PostgreSQL no admite el carácter nulo en un texto.
-  const t = q?.replaceAll("\0", "").trim() ?? "";
-  const patron = `%${t.replace(/[\\%_]/g, "\\$&")}%`;
+}): Promise<{
+  filas: (FilaUsuario & {
+    prestamo: { folio: number; estado: EstadoPrestamo } | null;
+  })[];
+  total: number;
+}> {
+  const texto = textoBuscado(q);
   const donde = and(
-    t
-      ? or(
-          ilike(user.name, patron),
-          ilike(user.email, patron),
-          ilike(user.matricula, patron),
-          ilike(user.numeroTrabajador, patron),
-        )
-      : undefined,
+    ...texto
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(
+        (palabra) =>
+          sql`normalizar(concat_ws(' ', ${user.name}, ${user.email}, ${user.matricula}, ${user.numeroTrabajador})) like normalizar(${contiene(palabra)})`,
+      ),
     esRol(rol) ? eq(user.rol, rol) : undefined,
     pendientes ? ne(user.tipoSolicitado, user.tipoUsuario) : undefined,
   );
   const filas = await db
-    .select(COLUMNAS)
+    .select({
+      ...COLUMNAS,
+      prestamo: { folio: prestamo.folio, estado: estadoVisible() },
+    })
     .from(user)
+    .leftJoin(
+      prestamo,
+      and(
+        eq(prestamo.usuarioId, user.id),
+        inArray(estadoVisible(), ESTADOS_VIVOS),
+      ),
+    )
     .where(donde)
-    .orderBy(asc(user.name), asc(user.email))
+    .orderBy(
+      sql`${texto} in (coalesce(${user.matricula}, ''), coalesce(${user.numeroTrabajador}, '')) and ${texto} <> '' desc`,
+      asc(user.name),
+      asc(user.email),
+    )
     .limit(porPagina)
     .offset((Math.max(1, pagina) - 1) * porPagina);
   const [{ total }] = await db
@@ -130,15 +172,21 @@ export async function buscarUsuarios({
 
 export async function obtenerUsuario(
   id: string,
-): Promise<DetalleUsuario | undefined> {
-  const [fila] = await db
-    .select({ ...COLUMNAS, carrera: user.carrera, semestre: user.semestre })
-    .from(user)
-    .where(eq(user.id, id));
+): Promise<FilaUsuario | undefined> {
+  const [fila] = await db.select(COLUMNAS).from(user).where(eq(user.id, id));
   return fila;
 }
 
-// Campos del formulario de ventanilla que muestran su propio error; los demás van a la alerta general.
+export async function personaPorMatricula(
+  matricula: string,
+): Promise<{ id: string; nombre: string } | undefined> {
+  const [persona] = await db
+    .select({ id: user.id, nombre: user.name })
+    .from(user)
+    .where(eq(user.matricula, matricula));
+  return persona;
+}
+
 const CAMPOS_TIPO = new Set([
   "matricula",
   "carrera",
