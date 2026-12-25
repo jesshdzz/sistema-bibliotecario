@@ -162,6 +162,13 @@
       "when": 1798078840914,
       "tag": "0022_tipo_no_habil",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798163048060,
+      "tag": "0023_vencido_no_se_guarda",
+      "breakpoints": true
     }
   ]
 }
