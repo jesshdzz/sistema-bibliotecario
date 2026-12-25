@@ -208,7 +208,7 @@ export default async function Estadisticas({
         .sort((a, b) => b.total - a.total);
   const ve = (vista: Vista) => f.ver.includes(vista);
 
-  // shortcut: sin préstamos hasta circulación (RF-18)
+  // shortcut: sin datos hasta construir los informes de préstamos (RF-38)
   const prestamosPorMes: { mes: string; total: number }[] = [];
   const prestamosPorModalidad: Record<Modalidad, number> = {
     domicilio: 0,
@@ -228,7 +228,9 @@ export default async function Estadisticas({
       />
       <Seccion titulo="Préstamos">
         {total === 0 ? (
-          <Vacio>Aún no hay préstamos registrados.</Vacio>
+          <Vacio>
+            Las estadísticas de préstamos todavía no están disponibles.
+          </Vacio>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <Grafica

@@ -2,21 +2,24 @@ import type { Metadata } from "next";
 import { Boton } from "@/components/ui/boton";
 import { InsigniaMulta } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
+import { Paginacion } from "@/components/ui/paginacion";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Cifra, Vacio } from "@/components/ui/tarjeta";
 import {
+  leerPagina,
   MOTIVOS,
   type Multa,
-  type Prestamo,
   sancion,
   uno,
 } from "@/lib/biblioteca";
 import { puede } from "@/lib/permisos";
+import { listarPrestamos } from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 import { CeldaUsuario, Pestanas, TablaPendientes } from "../prestamos/celdas";
 
 export const metadata: Metadata = { title: "Retardos y multas" };
 
+const POR_PAGINA = 50;
 const FILTROS = [
   ["", "Todas"],
   ["pendiente", "Pendientes"],
@@ -28,14 +31,20 @@ export default async function Multas({
   searchParams,
 }: PageProps<"/admin/multas">) {
   const usuario = await exigir("personal");
-  const estado = uno((await searchParams).estado);
-  // shortcut: sin datos hasta conectar la base
+  const sp = await searchParams;
+  const estado = uno(sp.estado);
+  // shortcut: sin multas hasta construir las sanciones (RF-30 a RF-35)
   const multas: Multa[] = [];
-  const prestamos: Prestamo[] = [];
   const con = (valor: string) =>
     multas.filter((m) => !valor || m.estado === valor);
   const pendientes = con("pendiente");
-  const retardos = prestamos.filter((p) => p.estado === "vencido");
+  const pagina = leerPagina(uno(sp.pagina));
+  const retardos = await listarPrestamos({
+    estados: ["vencido"],
+    orden: "vence",
+    pagina,
+    porPagina: POR_PAGINA,
+  });
   const cifras = [
     [
       "Suspensiones en curso",
@@ -69,18 +78,19 @@ export default async function Multas({
       </ul>
 
       <Seccion titulo="Retardos en curso">
-        {retardos.length === 0 ? (
+        {retardos.total === 0 ? (
           <Vacio>No hay préstamos fuera de plazo.</Vacio>
         ) : (
-          <TablaPendientes
-            prestamos={retardos}
-            accion={(p) => (
-              <Boton href={`/admin/devoluciones?q=${p.folio}`} tamano="xs">
-                Registrar devolución
-              </Boton>
-            )}
-          />
+          <TablaPendientes prestamos={retardos.filas} />
         )}
+        <Paginacion
+          pagina={pagina}
+          total={retardos.total}
+          porPagina={POR_PAGINA}
+          enlace={(n) =>
+            `/admin/multas?${new URLSearchParams({ estado, pagina: String(n) })}`
+          }
+        />
       </Seccion>
 
       <Seccion titulo="Multas">
