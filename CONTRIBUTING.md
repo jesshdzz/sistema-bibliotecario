@@ -6,6 +6,8 @@
 3. Antes de abrir el PR, con la base de `compose.yaml` levantada:
    `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db && pnpm build`.
    `test:db` borra y vuelve a crear `biblioteca_test`; no toca la base de desarrollo.
+   Si cambias las pantallas de ventanilla, también `pnpm test:navegador`: necesita Google Chrome
+   y usa su propia base, `biblioteca_navegador_test`. No corre en CI.
 4. Si cambias `src/db/schema/`: ejecuta `pnpm db:generate`, revisa el SQL generado
    en `drizzle/` y súbelo en el mismo PR. **Nunca edites una migración ya aplicada**;
    crea otra. CI falla si el esquema y las migraciones no coinciden.

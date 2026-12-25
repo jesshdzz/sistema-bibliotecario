@@ -28,7 +28,7 @@ Cada pregunta trae una **propuesta por defecto** para poder avanzar sin inventar
 
 **Q21. Prioridad de RF-28 (renovaciones) y RF-29 (lista de espera).** Por defecto: C. La regla de renovación del reglamento (art. 20) ya está en `03-circulacion.md`, Plazos; falta que la biblioteca la confirme.
 
-**Q22. Hardware de lectura.** La credencial trae QR; los lectores Honeywell MS9520 existentes tienen el cable dañado y, según lo investigado, solo leen 1D (confirmar con el fabricante). La impresora Epson TM-U210D ya no funciona. Por defecto: no depender de ningún lector concreto; el campo de escaneo acepta texto y el lector se resuelve después (posible lectura con cámara).
+**Q22. Hardware de lectura.** La credencial trae QR; los lectores Honeywell MS9520 existentes tienen el cable dañado y, según lo investigado, solo leen 1D (confirmar con el fabricante). La impresora Epson TM-U210D ya no funciona. Por defecto: no depender de ningún lector concreto; el campo de escaneo acepta texto y el lector se resuelve después (posible lectura con cámara). El QR obliga a un lector 2D, que también lee los códigos de barras. Falta saber **qué texto trae el QR**: el lector lo escribe completo. Por defecto (2026-12-24), al prestar se toma la matrícula: los únicos 10 dígitos seguidos que haya (`leerCredencial`, en `src/lib/formatos.ts`); una credencial de trabajador se busca a mano hasta conocer el suyo.
 
 **Q23. Correo electrónico (SMTP).** Ahora pesa más: con registro propio, el correo serviría para verificar cuentas y restablecer contraseñas, además de los avisos. Por defecto: sin correo; cuentas sin verificar (sin privilegios hasta que el bibliotecario valide), restablecimiento de contraseña en ventanilla y avisos dentro de la aplicación.
 
