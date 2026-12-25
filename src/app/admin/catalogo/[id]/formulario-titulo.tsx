@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { CampoFicha } from "@/components/campo-ficha";
 import { EntradaNumero, escribirNumero } from "@/components/entrada-numero";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
-import { Quitar, useFilas } from "@/components/filas";
+import { Fila, useFilas } from "@/components/filas";
 import {
   BotonEnviar,
   CampoAccion,
@@ -369,8 +369,13 @@ export function FormularioTitulo({
             ISBN {obligatorios.includes("isbns") && <Obligatorio />}
           </h3>
           <ErrorCampo nombre="isbns" />
-          {isbns.filas.map(({ key, valor }, i) => (
-            <div key={key} className="flex flex-wrap items-start gap-x-4">
+          {isbns.filas.map(({ key, valor, nueva }, i) => (
+            <Fila
+              key={key}
+              grupo="isbns"
+              nueva={nueva}
+              alQuitar={() => isbns.quitar(key)}
+            >
               <div className="min-w-48 flex-1">
                 <CampoAccion nombre={`isbns.${i}.isbn`} etiqueta="ISBN">
                   <EntradaRestringida
@@ -386,8 +391,7 @@ export function FormularioTitulo({
                   <Entrada name="isbnNota" defaultValue={valor.nota ?? ""} />
                 </CampoAccion>
               </div>
-              <Quitar grupo="isbns" onClick={() => isbns.quitar(key)} />
-            </div>
+            </Fila>
           ))}
           <div>
             <Boton
@@ -403,8 +407,13 @@ export function FormularioTitulo({
             Temas {obligatorios.includes("materias") && <Obligatorio />}
           </h3>
           <ErrorCampo nombre="materias" />
-          {materias.filas.map(({ key, valor }, i) => (
-            <div key={key} className="flex flex-wrap items-start gap-x-4">
+          {materias.filas.map(({ key, valor, nueva }, i) => (
+            <Fila
+              key={key}
+              grupo="materias"
+              nueva={nueva}
+              alQuitar={() => materias.quitar(key)}
+            >
               <div className="min-w-48 flex-1">
                 <CampoAccion
                   nombre={`materias.${i}`}
@@ -413,8 +422,7 @@ export function FormularioTitulo({
                   <Entrada name="materia" defaultValue={valor} />
                 </CampoAccion>
               </div>
-              <Quitar grupo="materias" onClick={() => materias.quitar(key)} />
-            </div>
+            </Fila>
           ))}
           <Boton
             variante="contorno"

@@ -31,7 +31,7 @@ export function Desplegable({
     <details
       ref={ref}
       key={ruta}
-      className={`dropdown dropdown-end ${className}`}
+      className={`menu-suave dropdown dropdown-end ${className}`}
     >
       <summary className={control}>{etiqueta}</summary>
       <div className="dropdown-content tarjeta z-30 mt-2 w-60 p-2 text-base-content shadow-lg">

@@ -7,6 +7,7 @@ import {
   etiquetaEstado,
   InsigniaEstado,
 } from "@/components/ui/insignia-estado";
+import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Cifra, Vacio } from "@/components/ui/tarjeta";
 import { estadoEjemplar, modalidadPrestamo } from "@/db/schema";
@@ -104,7 +105,7 @@ function Barra({
       </div>
       <div
         aria-hidden="true"
-        className="mt-1.5 h-2.5 rounded-r bg-primary transition-[width] duration-500 ease-suave"
+        className="mt-1.5 h-2.5 crece origin-left rounded-r bg-primary [--desde:0_1]"
         style={{ width: `${(valor / max) * 100}%` }}
       />
     </li>
@@ -167,7 +168,7 @@ function Columnas({ filas }: { filas: Fila[] }) {
               </span>
               <div
                 aria-hidden="true"
-                className={`rounded-t bg-primary transition-[height] duration-500 ease-suave ${compacta ? "w-3" : "w-5"}`}
+                className={`crece origin-bottom rounded-t bg-primary [--desde:1_0] ${compacta ? "w-3" : "w-5"}`}
                 style={{ height: (total / max) * 200 }}
               />
               <span
@@ -372,135 +373,137 @@ export default async function Estadisticas({
           </div>
         </Form>
 
-        <ul className="my-4 grid gap-4 sm:grid-cols-3">
-          {(
-            [
-              ["Títulos", acervo.titulos],
-              ["Ejemplares", acervo.ejemplares],
-              ["Títulos sin ejemplares vigentes", acervo.sinEjemplares],
-            ] as const
-          ).map(([etiqueta, valor]) => (
-            <li key={etiqueta}>
-              <Cifra etiqueta={etiqueta} valor={numero(valor)} />
-            </li>
-          ))}
-        </ul>
+        <Fundido clave={JSON.stringify(f)}>
+          <ul className="my-4 grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["Títulos", acervo.titulos],
+                ["Ejemplares", acervo.ejemplares],
+                ["Títulos sin ejemplares vigentes", acervo.sinEjemplares],
+              ] as const
+            ).map(([etiqueta, valor]) => (
+              <li key={etiqueta}>
+                <Cifra etiqueta={etiqueta} valor={numero(valor)} />
+              </li>
+            ))}
+          </ul>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          {ve("altas") && (
-            <Grafica
-              ancha
-              titulo={`Altas por ${f.agrupar === "mes" ? "mes" : "año"}`}
-              nota={`${unidad} por fecha de captura.${
-                acervo.altas.length > altas.length
-                  ? ` Se muestran los ${MAX_COLUMNAS} ${f.agrupar === "mes" ? "meses" : "años"} más recientes; elige fechas para ver otros.`
-                  : ""
-              }`}
-            >
-              <Columnas
-                filas={altas.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta:
-                    f.agrupar === "mes"
-                      ? `${MESES[clave % 12]} ${Math.floor(clave / 12)}`
-                      : clave,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("categoria") && (
-            <Grafica titulo="Por categoría" nota={`${unidad} por categoría.`}>
-              <Barras
-                filas={acervo.categoria.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta: opciones.categorias.find((c) => c.id === clave)
-                    ?.nombre,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("temas") && (
-            <Grafica
-              titulo="Temas más frecuentes"
-              nota={`${unidad} por encabezamiento de materia; los diez primeros.`}
-            >
-              <Barras
-                filas={acervo.temas.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta: clave,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("clase") && (
-            <Grafica
-              ancha
-              titulo="Por clasificación"
-              nota={`${unidad} por clase principal de LCC.`}
-            >
-              <Barras
-                dosColumnas
-                filas={acervo.clase.map(({ clave, total }) => ({
-                  clave: clave ?? "",
-                  etiqueta: clave
-                    ? `${clave} · ${CLASES[clave]}`
-                    : "Sin clase reconocible",
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("decada") && (
-            <Grafica
-              ancha
-              titulo="Por década de publicación"
-              nota={`${unidad} por año de publicación.${
-                acervo.sinDecada > 0
-                  ? ` Sin año: ${numero(acervo.sinDecada)}.`
-                  : ""
-              }`}
-            >
-              <Columnas
-                filas={acervo.decada.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta: clave * 10,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("estado") && (
-            <Grafica
-              titulo="Ejemplares por estado"
-              nota="Incluye los ejemplares dados de baja."
-            >
-              <Barras
-                filas={estados.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta: <InsigniaEstado estado={clave} />,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-          {ve("bajas") && (
-            <Grafica
-              titulo="Motivos de baja"
-              nota="Ejemplares dados de baja; las fechas del filtro se comparan con la fecha de baja. Los diez primeros."
-            >
-              <Barras
-                filas={acervo.bajas.map(({ clave, total }) => ({
-                  clave,
-                  etiqueta: clave,
-                  total,
-                }))}
-              />
-            </Grafica>
-          )}
-        </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {ve("altas") && (
+              <Grafica
+                ancha
+                titulo={`Altas por ${f.agrupar === "mes" ? "mes" : "año"}`}
+                nota={`${unidad} por fecha de captura.${
+                  acervo.altas.length > altas.length
+                    ? ` Se muestran los ${MAX_COLUMNAS} ${f.agrupar === "mes" ? "meses" : "años"} más recientes; elige fechas para ver otros.`
+                    : ""
+                }`}
+              >
+                <Columnas
+                  filas={altas.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta:
+                      f.agrupar === "mes"
+                        ? `${MESES[clave % 12]} ${Math.floor(clave / 12)}`
+                        : clave,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("categoria") && (
+              <Grafica titulo="Por categoría" nota={`${unidad} por categoría.`}>
+                <Barras
+                  filas={acervo.categoria.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta: opciones.categorias.find((c) => c.id === clave)
+                      ?.nombre,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("temas") && (
+              <Grafica
+                titulo="Temas más frecuentes"
+                nota={`${unidad} por encabezamiento de materia; los diez primeros.`}
+              >
+                <Barras
+                  filas={acervo.temas.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta: clave,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("clase") && (
+              <Grafica
+                ancha
+                titulo="Por clasificación"
+                nota={`${unidad} por clase principal de LCC.`}
+              >
+                <Barras
+                  dosColumnas
+                  filas={acervo.clase.map(({ clave, total }) => ({
+                    clave: clave ?? "",
+                    etiqueta: clave
+                      ? `${clave} · ${CLASES[clave]}`
+                      : "Sin clase reconocible",
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("decada") && (
+              <Grafica
+                ancha
+                titulo="Por década de publicación"
+                nota={`${unidad} por año de publicación.${
+                  acervo.sinDecada > 0
+                    ? ` Sin año: ${numero(acervo.sinDecada)}.`
+                    : ""
+                }`}
+              >
+                <Columnas
+                  filas={acervo.decada.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta: clave * 10,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("estado") && (
+              <Grafica
+                titulo="Ejemplares por estado"
+                nota="Incluye los ejemplares dados de baja."
+              >
+                <Barras
+                  filas={estados.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta: <InsigniaEstado estado={clave} />,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+            {ve("bajas") && (
+              <Grafica
+                titulo="Motivos de baja"
+                nota="Ejemplares dados de baja; las fechas del filtro se comparan con la fecha de baja. Los diez primeros."
+              >
+                <Barras
+                  filas={acervo.bajas.map(({ clave, total }) => ({
+                    clave,
+                    etiqueta: clave,
+                    total,
+                  }))}
+                />
+              </Grafica>
+            )}
+          </div>
+        </Fundido>
       </Seccion>
     </>
   );

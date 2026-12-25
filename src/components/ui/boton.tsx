@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { type ComponentProps, useId } from "react";
+import { Cargando } from "./cargando";
 import { Pista } from "./pista";
 
 type Variante = "solido" | "contorno" | "texto";
@@ -11,11 +12,9 @@ type Estilo = {
   color?: Color;
   tamano?: Tamano;
   anchoCompleto?: boolean;
-  /** Sólo layout: márgenes, `join-item`, visibilidad responsive. */
   className?: string;
 };
 
-// Clases completas y literales: Tailwind las detecta al escanear el código.
 const SOLIDO: Record<Color, string> = {
   primary: "btn-primary",
   secondary: "btn-secondary",
@@ -37,7 +36,6 @@ const TAMANOS: Record<Tamano, string> = {
   lg: "btn-lg",
 };
 
-/** Clases de botón, para controles que no son `<button>` ni `Link` (p. ej. un `<label>`). */
 export function clasesBoton({
   variante = "solido",
   color = "primary",
@@ -59,10 +57,9 @@ export function clasesBoton({
 }
 
 export type PropsBoton = Estilo & {
-  /** Qué hace, si la etiqueta no basta. */
   pista?: string;
-  /** Por qué no se puede usar ahora: lo deshabilita y lo explica en una pista. */
   bloqueo?: string;
+  ocupado?: string;
 } & (
     | (Omit<ComponentProps<"button">, "className"> & { href?: undefined })
     | (Omit<ComponentProps<typeof Link>, "className" | "href"> & {
@@ -70,7 +67,6 @@ export type PropsBoton = Estilo & {
       })
   );
 
-/** Con `href` navega (Link); sin él es un `<button>` (`type="button"` salvo que se indique). */
 export function Boton({
   variante,
   color,
@@ -78,6 +74,7 @@ export function Boton({
   anchoCompleto,
   className,
   bloqueo,
+  ocupado,
   pista,
   ...props
 }: PropsBoton) {
@@ -100,7 +97,21 @@ export function Boton({
   ) : props.href !== undefined ? (
     <Link {...props} {...comun} />
   ) : (
-    <button {...props} type={props.type ?? "button"} {...comun} />
+    <button
+      {...props}
+      type={props.type ?? "button"}
+      disabled={props.disabled || !!ocupado}
+      {...comun}
+    >
+      {ocupado ? (
+        <>
+          <Cargando />
+          {ocupado}
+        </>
+      ) : (
+        props.children
+      )}
+    </button>
   );
   return texto ? (
     <Pista id={id} texto={texto}>
