@@ -106,6 +106,25 @@ it("domicilio: no vence un día sin horario", () => {
   ).toEqual({ fecha: mx("2026-12-17T10:00") });
 });
 
+it.each([
+  ["12:00", "18:00"],
+  ["10:00", "18:00"],
+  ["09:00", "10:00"],
+])("domicilio: si el día en que vence abre a las %s, vence a las %s", (desde, vence) => {
+  const miercoles = { ...DEFECTO[0], dias: [3], desde, fin: "18:00" };
+  expect(
+    vencimiento(
+      {
+        entrega: mx("2026-12-15T08:00"),
+        modalidad: "domicilio",
+        tipoUsuario: "alumno",
+      },
+      cal([{ ...DEFECTO[0], dias: [1, 2, 4, 5] }, miercoles]),
+      P,
+    ),
+  ).toEqual({ fecha: mx(`2026-12-16T${vence}`) });
+});
+
 it("domicilio: si solo abre en sábado, no hay día en que venza", () => {
   expect(
     vencimiento(

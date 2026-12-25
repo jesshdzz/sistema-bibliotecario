@@ -139,5 +139,9 @@ export function vencimiento(
       };
     dia = siguiente;
   }
-  return { fecha: instante(dia, parametros["prestamo.hora_vencimiento"]) };
+  const hora = parametros["prestamo.hora_vencimiento"];
+  // Si ese día abre a esa hora o después, nadie podría devolverlo a tiempo.
+  const abreAntes = bloquesDe(dia, calendario).some((b) => b.desde < hora);
+  const cierre = cierreDe(dia, calendario);
+  return { fecha: instante(dia, abreAntes || !cierre ? hora : cierre) };
 }
