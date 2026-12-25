@@ -82,7 +82,9 @@ export default async function EliminarTitulo({
               Eliminar título
             </Boton>
           ) : (
-            <BotonEnviar color="error">Eliminar título</BotonEnviar>
+            <BotonEnviar color="error" ocupado="Eliminando…">
+              Eliminar título
+            </BotonEnviar>
           )}
         </FormularioAccion>
       </Tarjeta>

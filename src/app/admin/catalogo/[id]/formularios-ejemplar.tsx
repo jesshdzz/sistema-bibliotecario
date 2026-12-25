@@ -200,7 +200,9 @@ export function BajaEjemplar({
         <Entrada name="motivo" required />
       </CampoAccion>
       <div className="flex justify-end">
-        <BotonEnviar color="error">Dar de baja</BotonEnviar>
+        <BotonEnviar color="error" ocupado="Dando de baja…">
+          Dar de baja
+        </BotonEnviar>
       </div>
     </FormularioAccion>
   );

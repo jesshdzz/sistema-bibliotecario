@@ -4,6 +4,7 @@ import {
   Playfair_Display,
   Source_Serif_4,
 } from "next/font/google";
+import { BarraCarga } from "@/components/barra-carga";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -44,6 +45,7 @@ export default function RootLayout({
       className={`${playfair.variable} ${sourceSerif.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen flex flex-col bg-base-200 text-base-content font-sans antialiased">
+        <BarraCarga />
         {children}
       </body>
     </html>

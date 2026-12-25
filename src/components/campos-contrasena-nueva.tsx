@@ -84,7 +84,7 @@ export function CamposContrasenaNueva() {
 function Indicador({ texto, cumple }: { texto: string; cumple: boolean }) {
   return (
     <li
-      className={`flex items-center gap-2 ${cumple ? "text-success" : "text-base-content/70"}`}
+      className={`flex items-center gap-2 transition-colors ${cumple ? "text-success" : "text-base-content/70"}`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -97,7 +97,7 @@ function Indicador({ texto, cumple }: { texto: string; cumple: boolean }) {
         aria-hidden="true"
       >
         {cumple ? (
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
+          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className="dibuja" />
         ) : (
           <circle cx="12" cy="12" r="7" />
         )}

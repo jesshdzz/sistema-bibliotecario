@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  addTransitionType,
+  startTransition,
+  useEffect,
+  useState,
+  ViewTransition,
+} from "react";
+import { useEstadoFormulario } from "@/components/formulario-accion";
 import { Boton } from "@/components/ui/boton";
 import { Pista } from "@/components/ui/pista";
 import { DIAS, TIPOS_NO_HABIL, type TipoNoHabil } from "@/lib/biblioteca";
 import { semanasDe, sumarMeses, textoMes, textoRango } from "@/lib/calendario";
 import type { GrupoNoHabil } from "@/lib/configuracion";
 import { MARCAS } from "./campos";
+
+const SENTIDOS = { adelante: "adelante", atras: "atras", default: "none" };
 
 const enOrden = (a: string, b: string) => (a < b ? [a, b] : [b, a]);
 
@@ -15,7 +24,7 @@ export function Calendario({
   rango,
   mes,
   hoy,
-  alCambiarMes,
+  alPasarMes,
   alMarcar,
   alElegir,
 }: {
@@ -25,12 +34,23 @@ export function Calendario({
   /** El primero a la vista, `YYYY-MM`. */
   mes: string;
   hoy: string;
-  alCambiarMes: (mes: string) => void;
+  /** Cuántos meses avanza; negativo, retrocede. */
+  alPasarMes: (pasos: number) => void;
   /** `al` va vacío mientras solo se ha elegido un día. */
   alMarcar: (del: string, al: string) => void;
   alElegir: (grupo: GrupoNoHabil) => void;
 }) {
   const [arrastre, setArrastre] = useState<{ de: string; a: string }>();
+  const { pending } = useEstadoFormulario();
+  const pasar = (pasos: number) => {
+    // Durante un guardado, la transición esperaría a que termine.
+    if (pending) alPasarMes(pasos);
+    else
+      startTransition(() => {
+        addTransitionType(pasos > 0 ? "adelante" : "atras");
+        alPasarMes(pasos);
+      });
+  };
 
   useEffect(() => {
     if (!arrastre) return;
@@ -135,7 +155,7 @@ export function Calendario({
           tamano="sm"
           className={`absolute top-0 ${lado}`}
           aria-label={nombre}
-          onClick={() => alCambiarMes(sumarMeses(mes, pasos))}
+          onClick={() => pasar(pasos)}
         >
           <svg
             viewBox="0 0 24 24"
@@ -153,42 +173,49 @@ export function Calendario({
       ))}
       <div className="grid gap-x-8 md:grid-cols-2">
         {[mes, sumarMeses(mes, 1)].map((m, i) => (
-          <table
+          <ViewTransition
             key={m}
-            className={`h-fit w-full table-fixed ${i ? "max-md:hidden" : ""}`}
+            enter={SENTIDOS}
+            exit={SENTIDOS}
+            update="auto"
+            default="none"
           >
-            <caption
-              aria-live="polite"
-              className="h-8 content-center font-semibold"
+            <table
+              className={`h-fit w-full table-fixed ${i ? "max-md:hidden" : ""}`}
             >
-              {textoMes(m)}
-            </caption>
-            <thead>
-              <tr>
-                {DIAS.map((d) => (
-                  <th
-                    key={d}
-                    scope="col"
-                    className="py-1 text-sm font-normal text-base-content/70"
-                  >
-                    <span aria-hidden>{d[0].toUpperCase()}</span>
-                    <span className="sr-only">{d}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {semanasDe(m).map((semana) => (
-                <tr key={semana.find(Boolean)}>
-                  {semana.map((fecha, d) => (
-                    <td key={fecha ?? DIAS[d]} className="p-0.5">
-                      {fecha && dia(fecha)}
-                    </td>
+              <caption
+                aria-live="polite"
+                className="h-8 content-center font-semibold"
+              >
+                {textoMes(m)}
+              </caption>
+              <thead>
+                <tr>
+                  {DIAS.map((d) => (
+                    <th
+                      key={d}
+                      scope="col"
+                      className="py-1 text-sm font-normal text-base-content/70"
+                    >
+                      <span aria-hidden>{d[0].toUpperCase()}</span>
+                      <span className="sr-only">{d}</span>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {semanasDe(m).map((semana) => (
+                  <tr key={semana.find(Boolean)}>
+                    {semana.map((fecha, d) => (
+                      <td key={fecha ?? DIAS[d]} className="p-0.5">
+                        {fecha && dia(fecha)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ViewTransition>
         ))}
       </div>
     </div>

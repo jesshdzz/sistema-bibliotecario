@@ -83,7 +83,7 @@ export function CampoFicha({
       <p className="mt-1 text-sm text-base-content/70">
         {automatica
           ? `El título tomará la siguiente ficha al guardar.${libres.length ? " Las demás quedaron vacías y se pueden volver a usar." : ""}`
-          : revision && !revision.error
+          : revision && revision !== "revisando" && !revision.error
             ? `El título llevará la ficha ${valor}${vacia ? ", que estaba vacía" : ""}. Después de guardar no se puede cambiar.`
             : "Después de guardar, la ficha no se puede cambiar."}
       </p>

@@ -98,10 +98,10 @@ export default async function Usuarios({
           </strong>{" "}
           {total === 1 ? "usuario" : "usuarios"}
         </p>
-        {filas.length === 0 ? (
-          <Vacio>No se encontraron usuarios con esos criterios.</Vacio>
-        ) : (
-          <Fundido clave={`${q}|${rol}|${pendientes}|${pagina}`}>
+        <Fundido clave={`${q}|${rol}|${pendientes}|${pagina}`}>
+          {filas.length === 0 ? (
+            <Vacio>No se encontraron usuarios con esos criterios.</Vacio>
+          ) : (
             <Tabla
               columnas={[
                 "Nombre",
@@ -150,8 +150,8 @@ export default async function Usuarios({
                 </tr>
               ))}
             </Tabla>
-          </Fundido>
-        )}
+          )}
+        </Fundido>
         <Paginacion
           pagina={pagina}
           total={total}

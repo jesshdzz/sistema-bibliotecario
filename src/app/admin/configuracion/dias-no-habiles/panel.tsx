@@ -170,7 +170,7 @@ export function PanelNoHabiles({
                   rango={rango}
                   mes={mes}
                   hoy={hoy}
-                  alCambiarMes={setMes}
+                  alPasarMes={(pasos) => setMes((m) => sumarMeses(m, pasos))}
                   alMarcar={alMarcar}
                   alElegir={abrir}
                 />
@@ -212,7 +212,11 @@ export function PanelNoHabiles({
               >
                 Volver
               </Boton>
-              <Boton color="error" disabled={quitando} onClick={quitar}>
+              <Boton
+                color="error"
+                ocupado={quitando ? "Quitando…" : undefined}
+                onClick={quitar}
+              >
                 Quitar {cuantos}
               </Boton>
             </>

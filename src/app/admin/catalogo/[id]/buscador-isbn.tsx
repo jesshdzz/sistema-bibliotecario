@@ -45,9 +45,9 @@ export function BuscadorIsbn({
           type="submit"
           variante="contorno"
           className="mb-1"
-          disabled={buscando}
+          ocupado={buscando ? "Buscando…" : undefined}
         >
-          {buscando ? "Buscando…" : "Buscar datos"}
+          Buscar datos
         </Boton>
       </form>
       <p className="text-sm text-base-content/70">

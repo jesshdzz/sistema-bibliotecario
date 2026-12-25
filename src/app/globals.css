@@ -144,7 +144,6 @@
   &::details-content {
     block-size: 0;
     overflow: clip;
-    /* Que no corte el contorno de foco de los campos de la orilla. */
     overflow-clip-margin: 8px;
     transition:
       block-size 260ms var(--ease-suave),
@@ -156,6 +155,108 @@
   }
 }
 
+@utility menu-suave {
+  &::details-content {
+    transition: content-visibility 150ms allow-discrete;
+  }
+
+  &:not([open]) > .dropdown-content {
+    opacity: 0;
+    scale: 0.95;
+    pointer-events: none;
+    transition-duration: 150ms;
+  }
+}
+
+@utility escalonado {
+  & > :nth-child(2) {
+    --orden: 1;
+  }
+  & > :nth-child(3) {
+    --orden: 2;
+  }
+  & > :nth-child(4) {
+    --orden: 3;
+  }
+}
+
+@utility estante {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-navego]) & [role="img"] {
+      transform-origin: 0 100%;
+      animation:
+        aparecer 200ms ease-out both,
+        acomodar 450ms var(--ease-suave) both;
+      animation-delay: calc(60ms + var(--orden, 0) * 60ms);
+    }
+  }
+}
+
+@utility asoma {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) and (animation-range: entry) {
+      & > * {
+        --lado: 0 24px;
+        animation:
+          aparecer 1ms linear both,
+          llegar 1ms linear both;
+        animation-timeline: view();
+        animation-range: entry calc(var(--orden, 0) * 15%) entry
+          calc(70% + var(--orden, 0) * 15%);
+      }
+    }
+  }
+}
+
+@utility crece {
+  transition: scale 600ms var(--ease-suave);
+
+  @starting-style {
+    scale: var(--desde);
+  }
+}
+
+@utility dibuja {
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 260ms var(--ease-suave);
+
+  @starting-style {
+    stroke-dashoffset: 1;
+  }
+}
+
+@utility barra-carga {
+  animation: aparecer 200ms ease-out 150ms both;
+
+  &::after {
+    content: "";
+    display: block;
+    height: 100%;
+    background-color: var(--color-secondary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      width: 40%;
+      animation: recorrer 1.2s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes acomodar {
+  from {
+    translate: 0 -18px;
+    rotate: -6deg;
+  }
+}
+@keyframes recorrer {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 250%;
+  }
+}
 @keyframes desvanecer {
   to {
     opacity: 0;
@@ -218,19 +319,27 @@
   }
 }
 
-/* Fuera de las capas: gana a todo lo anterior. */
+/* Sin movimiento, pero con los fundidos y los cambios de color. Fuera de las capas: gana a todo lo anterior. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after,
   ::details-content {
-    transition-duration: 0s;
-    transition-delay: 0s;
+    transition-property:
+      opacity, color, background-color, border-color, outline-color,
+      text-decoration-color, box-shadow;
   }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
+  /* Solo el nombre: las imágenes heredan la duración del grupo. */
+  ::view-transition-group(*) {
+    animation-name: none;
+  }
+  ::view-transition-old(.adelante),
+  ::view-transition-old(.atras) {
+    animation: 120ms ease-out both desvanecer;
+  }
+  ::view-transition-new(.adelante),
+  ::view-transition-new(.atras) {
+    animation: 200ms ease-out 40ms both aparecer;
   }
 }
 
