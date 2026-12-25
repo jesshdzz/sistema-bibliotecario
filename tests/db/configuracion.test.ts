@@ -75,7 +75,7 @@ describe("horario y ventana de recogida", () => {
       },
     });
     expect(await db.$count(parametro)).toBe(0);
-    expect(await guardar([bloque, corto], 45)).toEqual({});
+    expect(await guardar([bloque, corto], 45)).toEqual({ movidos: 0 });
     expect(await getParametro("biblioteca.horario")).toEqual([bloque, corto]);
     expect(await getParametro("prestamo.ventana_recogida_min")).toBe(45);
     // La ventana sola también se compara con el horario guardado.
@@ -135,10 +135,12 @@ describe("días no hábiles", () => {
     expect(await agregar("2027-01-04", "2027-01-08", "Vacaciones")).toEqual({
       agregados: 5,
       repetidos: 0,
+      movidos: 0,
     });
     expect(await agregar("2027-01-07", "2027-01-11", "Paro")).toEqual({
       agregados: 3,
       repetidos: 2,
+      movidos: 0,
     });
     expect(await listarNoHabiles()).toEqual([
       ...enero("Vacaciones", 4, 5, 6, 7, 8),
@@ -229,7 +231,7 @@ describe("días no hábiles", () => {
       ],
       ["cambiar el motivo", { motivo: "Paro" }, enero("Paro", 4, 5, 6, 7, 8)],
     ])("%s", async (_, cambios, esperado) => {
-      expect(await editar(cambios)).toEqual({ repetidos: 0 });
+      expect(await editar(cambios)).toEqual({ repetidos: 0, movidos: 0 });
       expect(await listarNoHabiles()).toEqual(esperado);
     });
 
@@ -254,7 +256,10 @@ describe("días no hábiles", () => {
 
     it("al alargarlo, los días de otro grupo conservan lo suyo", async () => {
       await agregar("2027-01-10", "2027-01-10", "Paro");
-      expect(await editar({ al: "2027-01-11" })).toEqual({ repetidos: 1 });
+      expect(await editar({ al: "2027-01-11" })).toEqual({
+        repetidos: 1,
+        movidos: 0,
+      });
       expect(await listarNoHabiles()).toEqual([
         ...enero("Vacaciones", 4, 5, 6, 7, 8, 9),
         ...enero("Paro", 10),

@@ -17,3 +17,23 @@ export const limpiar = (tipo: Admite, texto: string) =>
 /** El servidor lo comprueba al guardar. */
 export const admite = (tipo: Admite, texto: string) =>
   limpiar(tipo, texto) === texto;
+
+/** El número de un ejemplar como lo manda el lector o se teclea: sin espacios ni ceros a la izquierda, como se guarda. */
+export const leerUtm = (texto: string) =>
+  limpiar("digitos", texto).replace(/^0+/, "");
+
+/**
+ * La matrícula que trae el texto de una credencial.
+ * shortcut: toma los únicos 10 dígitos seguidos; cuando se conozca el formato del QR (Q22), leerlo como es.
+ */
+export function leerCredencial(texto: string) {
+  const matriculas = new Set(texto.match(/(?<!\d)\d{10}(?!\d)/g));
+  return matriculas.size === 1 ? [...matriculas][0] : undefined;
+}
+
+/** Lo escrito en un buscador. PostgreSQL no admite el carácter nulo en un texto. */
+export const textoBuscado = (q = "") => q.replaceAll("\0", "").trim();
+
+/** Patrón de `ilike` para un texto en cualquier parte, con sus comodines como letras. */
+export const contiene = (texto: string) =>
+  `%${texto.replace(/[\\%_]/g, "\\$&")}%`;

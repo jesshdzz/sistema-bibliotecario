@@ -109,13 +109,21 @@ export function Grupo({
 export function Opcion({
   tipo,
   etiqueta,
+  tarjeta = false,
   ...props
-}: { tipo: "radio" | "checkbox"; etiqueta: React.ReactNode } & Omit<
-  ComponentProps<"input">,
-  "type" | "className"
->) {
+}: {
+  tipo: "radio" | "checkbox";
+  etiqueta: React.ReactNode;
+  tarjeta?: boolean;
+} & Omit<ComponentProps<"input">, "type" | "className">) {
   return (
-    <label className="flex items-center gap-2 py-1 text-sm">
+    <label
+      className={
+        tarjeta
+          ? "flex items-center gap-3 rounded-field border border-base-content/50 bg-base-100 px-4 py-3 transition-colors not-has-disabled:cursor-pointer not-has-disabled:hover:border-primary has-checked:border-primary has-checked:bg-primary/5 has-disabled:border-dashed has-disabled:bg-transparent has-disabled:text-base-content/70"
+          : "flex items-center gap-2 py-1 text-sm"
+      }
+    >
       <input
         {...props}
         type={tipo}

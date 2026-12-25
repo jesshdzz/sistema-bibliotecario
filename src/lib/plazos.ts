@@ -51,11 +51,20 @@ const esDiaVencimiento = (fecha: string, calendario: Calendario) =>
   diaSemana(fecha) <= 5 && bloquesDe(fecha, calendario).length > 0;
 
 const MAX_BUSQUEDA = 366;
-function siguienteVencimiento(fecha: string, calendario: Calendario) {
+const SIN_DIA = {
+  error: `No hay ningún día para devolverlo en los próximos ${MAX_BUSQUEDA} días. Revisa el horario y los días no hábiles.`,
+};
+function siguienteDia(fecha: string, sirve: (dia: string) => boolean) {
   for (let i = 1; i <= MAX_BUSQUEDA; i++) {
     const dia = sumarDias(fecha, i);
-    if (esDiaVencimiento(dia, calendario)) return dia;
+    if (sirve(dia)) return dia;
   }
+}
+
+function aLaHora(dia: string, hora: string, calendario: Calendario) {
+  const abreAntes = bloquesDe(dia, calendario).some((b) => b.desde < hora);
+  const cierre = cierreDe(dia, calendario);
+  return instante(dia, abreAntes || !cierre ? hora : cierre);
 }
 
 const loPrimero = (a: Date, b: Date) => (a < b ? a : b);
@@ -132,16 +141,39 @@ export function vencimiento(
 
   let dia = hoy;
   for (let i = 0; i < parametros["prestamo.dias_domicilio"]; i++) {
-    const siguiente = siguienteVencimiento(dia, calendario);
-    if (!siguiente)
-      return {
-        error: `No hay ningún día para devolverlo en los próximos ${MAX_BUSQUEDA} días. Revisa el horario y los días no hábiles.`,
-      };
+    const siguiente = siguienteDia(dia, (d) => esDiaVencimiento(d, calendario));
+    if (!siguiente) return SIN_DIA;
     dia = siguiente;
   }
-  const hora = parametros["prestamo.hora_vencimiento"];
-  // Si ese día abre a esa hora o después, nadie podría devolverlo a tiempo.
-  const abreAntes = bloquesDe(dia, calendario).some((b) => b.desde < hora);
-  const cierre = cierreDe(dia, calendario);
-  return { fecha: instante(dia, abreAntes || !cierre ? hora : cierre) };
+  return {
+    fecha: aLaHora(dia, parametros["prestamo.hora_vencimiento"], calendario),
+  };
+}
+
+/**
+ * La fecha de un préstamo a domicilio ya entregado con el calendario de ahora: la misma, si ese día
+ * todavía se puede devolver; si no, una posterior.
+ */
+export function ajustarVencimiento(
+  venceEn: Date,
+  tipoUsuario: TipoUsuario,
+  calendario: Calendario,
+  horaVencimiento: string,
+): Plazo {
+  const profesor = tipoUsuario === "profesor";
+  const sirve = (dia: string) =>
+    profesor
+      ? bloquesDe(dia, calendario).length > 0
+      : esDiaVencimiento(dia, calendario);
+  const dia = fechaLocal(venceEn);
+  if (sirve(dia))
+    return { fecha: aLaHora(dia, horaLocal(venceEn), calendario) };
+  const siguiente = siguienteDia(dia, sirve);
+  if (!siguiente) return SIN_DIA;
+  const cierre = profesor && cierreDe(siguiente, calendario);
+  return {
+    fecha: cierre
+      ? instante(siguiente, cierre)
+      : aLaHora(siguiente, horaVencimiento, calendario),
+  };
 }

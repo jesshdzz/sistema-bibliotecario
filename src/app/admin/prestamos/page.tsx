@@ -5,13 +5,16 @@ import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
 import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado } from "@/components/ui/pagina";
-import { normalizar, type Prestamo, uno } from "@/lib/biblioteca";
+import { Paginacion } from "@/components/ui/paginacion";
+import { type EstadoPrestamo, leerPagina, uno } from "@/lib/biblioteca";
+import { contarPorEstado, listarPrestamos } from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 import { Pestanas } from "./celdas";
 
 export const metadata: Metadata = { title: "Préstamos" };
 
-const FILTROS = [
+const POR_PAGINA = 50;
+const FILTROS: ["" | EstadoPrestamo, string][] = [
   ["", "Todos"],
   ["pre_prestamo", "Por recoger"],
   ["activo", "Activos"],
@@ -25,24 +28,32 @@ export default async function Prestamos({
 }: PageProps<"/admin/prestamos">) {
   await exigir("personal");
   const sp = await searchParams;
-  const estado = uno(sp.estado);
+  const [estado] = FILTROS.find(([e]) => e === uno(sp.estado)) ?? FILTROS[0];
   const q = uno(sp.q);
-  const texto = normalizar(q);
-  // shortcut: sin datos hasta conectar la base
-  const prestamos: Prestamo[] = [];
-  const encontrados = prestamos.filter((p) =>
-    normalizar(
-      `${p.folio} ${p.usuario.nombre} ${p.usuario.matricula}`,
-    ).includes(texto),
-  );
-  const con = (valor: string) =>
-    encontrados.filter((p) => !valor || p.estado === valor);
+  const pagina = leerPagina(uno(sp.pagina));
+  const [{ filas, total }, totales] = await Promise.all([
+    listarPrestamos({
+      estados: estado ? [estado] : undefined,
+      q,
+      pagina,
+      porPagina: POR_PAGINA,
+    }),
+    contarPorEstado(q),
+  ]);
+  const enlace = (n: number) => {
+    const p = new URLSearchParams();
+    if (estado) p.set("estado", estado);
+    if (q) p.set("q", q);
+    p.set("pagina", String(n));
+    return `/admin/prestamos?${p}`;
+  };
 
   return (
     <>
       <Encabezado
         titulo="Préstamos"
-        descripcion="Entrega solicitudes y registra devoluciones."
+        descripcion="Entrega libros y consulta quién los tiene."
+        accion={<Boton href="/admin/prestamos/nuevo">Nuevo préstamo</Boton>}
       />
       {/* key: vuelve a montar el campo para que refleje la búsqueda de la URL */}
       <Form
@@ -75,14 +86,24 @@ export default async function Prestamos({
         filtros={FILTROS.map(([valor, etiqueta]) => ({
           valor,
           etiqueta,
-          total: con(valor).length,
+          total: valor
+            ? totales[valor]
+            : Object.values(totales).reduce((a, b) => a + b, 0),
         }))}
         activo={estado}
         q={q}
       />
-      <Fundido clave={`${estado}|${q}`}>
-        <TablaPrestamos admin prestamos={con(estado)} />
-      </Fundido>
+      <div>
+        <Fundido clave={`${estado}|${q}|${pagina}`}>
+          <TablaPrestamos admin prestamos={filas} />
+        </Fundido>
+        <Paginacion
+          pagina={pagina}
+          total={total}
+          porPagina={POR_PAGINA}
+          enlace={enlace}
+        />
+      </div>
     </>
   );
 }

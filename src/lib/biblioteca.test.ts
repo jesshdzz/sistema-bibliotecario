@@ -1,17 +1,21 @@
 import { expect, test } from "vitest";
 import {
   cita,
+  cuandoVence,
   diasRetraso,
   enTiras,
   erroresVigentes,
   fecha,
   fechaHora,
+  fechaHoraLarga,
   filasEjemplares,
+  leerFolio,
   leerPagina,
   losQueSiguen,
   normalizar,
   pieDeImprenta,
   rutaPropia,
+  textoRetraso,
 } from "./biblioteca";
 
 test("normaliza acentos, mayúsculas y espacios", () => {
@@ -24,11 +28,56 @@ test("el retraso cuenta días completos desde el vencimiento", () => {
   expect(diasRetraso(undefined)).toBe(0);
 });
 
+test("el retraso de menos de un día también se dice", () => {
+  const hasta = "2026-11-15T12:00:00Z";
+  expect(textoRetraso("2026-11-15T12:00:00Z", hasta)).toBe("");
+  expect(textoRetraso("2026-11-15T11:59:00Z", hasta)).toBe("Menos de 1 día");
+  expect(textoRetraso("2026-11-14T12:01:00Z", hasta)).toBe("Menos de 1 día");
+  expect(textoRetraso("2026-11-14T12:00:00Z", hasta)).toBe("1 día");
+  expect(textoRetraso("2026-11-13T12:00:00Z", hasta)).toBe("2 días");
+  expect(textoRetraso(undefined, hasta)).toBe("");
+});
+
 test("la fecha se muestra en la zona de México", () => {
   // 03:00 UTC del 15 es todavía el día 14 en la Ciudad de México (UTC-6).
   expect(fecha("2026-11-15T03:00:00Z")).toContain("14");
   expect(fecha()).toBe("—");
   expect(fechaHora("2026-11-15T03:05:00Z")).toBe("14 nov 2026, 9:05 p.m.");
+  expect(fechaHora()).toBe("—");
+  expect(fechaHoraLarga("2026-11-15T03:05:00Z")).toBe(
+    "sábado, 14 de noviembre de 2026, 9:05 p.m.",
+  );
+});
+
+test("cuándo vence, como se le dice a la persona", () => {
+  // Martes 12 de enero de 2027, 10:35 en México.
+  const ahora = new Date("2027-01-12T16:35:00Z");
+  expect(cuandoVence("2027-01-12T18:35:00Z", ahora)).toEqual({
+    cerca: "Hoy",
+    fecha: "martes 12 de enero",
+    hora: "12:35 p.m.",
+    frase: "hoy a las 12:35 p.m.",
+  });
+  expect(cuandoVence("2027-01-13T16:00:00Z", ahora)).toEqual({
+    cerca: "Mañana",
+    fecha: "miércoles 13 de enero",
+    hora: "10:00 a.m.",
+    frase: "mañana, miércoles 13 de enero, a las 10:00 a.m.",
+  });
+  expect(cuandoVence("2027-01-20T19:00:00Z", ahora)).toMatchObject({
+    cerca: "",
+    frase: "el miércoles 20 de enero a la 1:00 p.m.",
+  });
+  // Ya es día 13 en UTC, pero en México sigue siendo 12.
+  expect(
+    cuandoVence("2027-01-13T02:00:00Z", new Date("2027-01-13T01:00:00Z")).cerca,
+  ).toBe("Hoy");
+});
+
+test("el folio de la URL es un entero que cabe en la base", () => {
+  expect(leerFolio("1042")).toBe(1042);
+  for (const v of ["", "0", "-1", "1.5", "x", "9999999999"])
+    expect(leerFolio(v)).toBeUndefined();
 });
 
 test("la cita usa solo los datos que hay y no duplica el punto", () => {

@@ -1,0 +1,1 @@
+ALTER TABLE "prestamo" ADD CONSTRAINT "prestamo_vencido_no_se_guarda" CHECK ("prestamo"."estado" <> 'vencido');

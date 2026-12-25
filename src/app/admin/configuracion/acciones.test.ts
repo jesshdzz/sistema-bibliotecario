@@ -90,6 +90,10 @@ describe("acciones de configuración", () => {
       { agregados: 3, repetidos: 2 },
       { mensaje: "Días agregados: 3. Ya estaban: 2." },
     ],
+    [
+      { agregados: 1, repetidos: 0, movidos: 1 },
+      { mensaje: "Días agregados: 1. 1 préstamo cambió de fecha." },
+    ],
     [{ errores: { al: "No" } }, { errores: { al: "No" } }],
   ])("agregar días no hábiles: %j", async (respuesta, esperado) => {
     servicio.agregarNoHabiles.mockResolvedValueOnce(respuesta);
@@ -159,6 +163,20 @@ describe("acciones de configuración", () => {
     expect(await enviar()).toEqual({
       mensaje: "Cambios guardados. Ya estaban: 1.",
     });
+  });
+
+  it("al guardar el horario dice cuántos préstamos cambiaron de fecha", async () => {
+    const guardar = () =>
+      acciones.guardarParametros(
+        undefined,
+        formulario({ grupo: "biblioteca" }),
+      );
+    servicio.guardarParametros.mockResolvedValueOnce({ movidos: 4 });
+    expect(await guardar()).toEqual({
+      mensaje: "Cambios guardados. 4 préstamos cambiaron de fecha.",
+    });
+    servicio.guardarParametros.mockResolvedValueOnce({ movidos: 0 });
+    expect(await guardar()).toEqual({ mensaje: "Cambios guardados." });
   });
 
   it("si alguien más cambió los días, la edición trae la lista al día", async () => {

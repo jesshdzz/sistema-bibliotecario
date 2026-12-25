@@ -1,5 +1,10 @@
-import { expect, it } from "vitest";
-import { type Calendario, limiteRecogida, vencimiento } from "./plazos";
+import { describe, expect, it } from "vitest";
+import {
+  ajustarVencimiento,
+  type Calendario,
+  limiteRecogida,
+  vencimiento,
+} from "./plazos";
 
 // El 15 de diciembre de 2026 es martes.
 const mx = (t: string) => new Date(`${t}:00-06:00`);
@@ -236,6 +241,114 @@ it.each([
   expect(limiteRecogida(mx(solicitud), "sala", cal(), ventana)).toEqual(
     esperado,
   );
+});
+
+describe("ajustar el vencimiento de un préstamo ya entregado", () => {
+  // Miércoles 16, viernes 18 y sábado 19 de diciembre de 2026.
+  const MIE = "2026-12-16T10:00";
+  const VIE = "2026-12-18T10:00";
+  /** El horario por defecto con otras horas en un día; sin horas, ese día cierra. */
+  const conDia = (dia: number, desde?: string, fin = "18:00") => [
+    { ...DEFECTO[0], dias: DEFECTO[0].dias.filter((d) => d !== dia) },
+    ...(desde ? [{ ...DEFECTO[0], dias: [dia], desde, fin }] : []),
+  ];
+  const SABADO = conDia(6, "09:00", "13:00");
+
+  it.each([
+    ["sin cambios", "alumno", MIE, cal(), MIE],
+    [
+      "el miércoles no es hábil",
+      "alumno",
+      MIE,
+      cal(DEFECTO, "2026-12-16"),
+      "2026-12-17T10:00",
+    ],
+    ["cierra los miércoles", "alumno", MIE, cal(conDia(3)), "2026-12-17T10:00"],
+    [
+      "de miércoles a viernes no hay labores",
+      "alumno",
+      MIE,
+      cal(DEFECTO, "2026-12-16", "2026-12-17", "2026-12-18"),
+      "2026-12-21T10:00",
+    ],
+    [
+      "abre después de la hora",
+      "alumno",
+      MIE,
+      cal(conDia(3, "12:00")),
+      "2026-12-16T18:00",
+    ],
+    [
+      "abre justo a la hora",
+      "alumno",
+      MIE,
+      cal(conDia(3, "10:00")),
+      "2026-12-16T18:00",
+    ],
+    ["abre antes de la hora", "alumno", MIE, cal(conDia(3, "09:00")), MIE],
+    [
+      "el siguiente día abre tarde",
+      "alumno",
+      MIE,
+      cal(conDia(4, "12:00"), "2026-12-16"),
+      "2026-12-17T18:00",
+    ],
+    [
+      "el sábado no cuenta aunque abra",
+      "empleado",
+      VIE,
+      cal(SABADO, "2026-12-18"),
+      "2026-12-21T10:00",
+    ],
+    [
+      "a un profesor el sábado sí le cuenta",
+      "profesor",
+      "2026-12-18T20:00",
+      cal(SABADO, "2026-12-18"),
+      "2026-12-19T13:00",
+    ],
+    [
+      "el nuevo cierre es más temprano",
+      "profesor",
+      "2026-12-16T20:00",
+      cal(conDia(3, "07:00")),
+      "2026-12-16T20:00",
+    ],
+    [
+      "el nuevo cierre es más tarde",
+      "profesor",
+      "2026-12-16T20:00",
+      cal(conDia(3, "07:00", "21:00")),
+      "2026-12-16T20:00",
+    ],
+  ] as const)("%s (%s)", (_, tipoUsuario, vence, calendario, esperado) => {
+    expect(
+      ajustarVencimiento(mx(vence), tipoUsuario, calendario, "10:00"),
+    ).toEqual({ fecha: mx(esperado) });
+  });
+
+  it("en el mismo día compara con la hora del préstamo, no con la del parámetro", () => {
+    const abreA = (desde: string) =>
+      ajustarVencimiento(mx(MIE), "alumno", cal(conDia(3, desde)), "12:00");
+    expect(abreA("07:00")).toEqual({ fecha: mx(MIE) });
+    expect(abreA("11:00")).toEqual({ fecha: mx("2026-12-16T18:00") });
+  });
+
+  it("al pasar a otro día usa la hora vigente", () => {
+    expect(
+      ajustarVencimiento(mx(MIE), "alumno", cal(conDia(3)), "12:00"),
+    ).toEqual({ fecha: mx("2026-12-17T12:00") });
+  });
+
+  it("si solo abre en sábado, un alumno se queda sin día y un profesor no", () => {
+    const soloSabado = cal([{ ...DEFECTO[0], dias: [6], fin: "13:00" }]);
+    expect(
+      ajustarVencimiento(mx(MIE), "alumno", soloSabado, "10:00"),
+    ).toHaveProperty("error");
+    expect(
+      ajustarVencimiento(mx(MIE), "profesor", soloSabado, "10:00"),
+    ).toEqual({ fecha: mx("2026-12-19T13:00") });
+  });
 });
 
 it("la Ciudad de México sigue en UTC−6 todo el año", () => {

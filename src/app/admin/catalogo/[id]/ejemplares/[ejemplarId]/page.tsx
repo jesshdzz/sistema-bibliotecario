@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alerta } from "@/components/ui/alerta";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { bloqueoBaja } from "@/lib/biblioteca";
+import { bloqueoBaja, fecha } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { utmsDisponibles } from "@/lib/numeracion";
 import { puede } from "@/lib/permisos";
+import { ejemplaresPorRevisar } from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 import { BajaEjemplar, EdicionEjemplar } from "../../formularios-ejemplar";
 
@@ -25,6 +27,7 @@ export default async function EditarEjemplar({
   const ejemplar = titulo?.ejemplares.find((e) => e.id === ejemplarId);
   if (!titulo || !ejemplar || ejemplar.estado === "baja") notFound();
   const bloqueo = bloqueoBaja(ejemplar.estado);
+  const [porRevisar] = await ejemplaresPorRevisar(ejemplar.id);
 
   return (
     <>
@@ -33,6 +36,19 @@ export default async function EditarEjemplar({
         descripcion={`Ficha ${titulo.numeroFicha} · ${titulo.titulo}`}
         volver={`/admin/catalogo/${titulo.id}`}
       />
+      {porRevisar && (
+        <Alerta tono="warning">
+          Devuelto con daño el {fecha(porRevisar.devueltoEn?.toISOString())},
+          préstamo{" "}
+          <Link
+            href={`/admin/prestamos?q=${porRevisar.folio}`}
+            className="link"
+          >
+            {porRevisar.folio}
+          </Link>
+          : <span className="wrap-anywhere">{porRevisar.nota}</span>
+        </Alerta>
+      )}
       {puede(usuario.rol, "gestion") && (
         <Tarjeta className="p-6">
           <EdicionEjemplar

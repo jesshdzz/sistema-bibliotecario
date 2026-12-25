@@ -3,9 +3,11 @@ import { Vacio } from "./tarjeta";
 
 export function Tabla({
   columnas,
+  estrecha = false,
   children,
 }: {
   columnas: string[];
+  estrecha?: boolean;
   children: React.ReactNode;
 }) {
   if (Children.count(children) === 0) {
@@ -13,7 +15,13 @@ export function Tabla({
   }
   return (
     <div className="tarjeta overflow-x-auto">
-      <table className="table">
+      <table
+        className={
+          estrecha
+            ? "table max-sm:[&_:is(th,td)]:px-1.5 max-sm:[&_thead_th]:whitespace-normal"
+            : "table"
+        }
+      >
         <thead className="bg-base-300 text-base-content/70">
           <tr>
             {columnas.map((columna) => (

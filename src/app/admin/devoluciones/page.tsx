@@ -1,96 +1,144 @@
 import type { Metadata } from "next";
-import Form from "next/form";
+import Link from "next/link";
+import { AvisoGuardado } from "@/components/aviso-guardado";
 import { Boton } from "@/components/ui/boton";
-import { Campo, Entrada } from "@/components/ui/campo";
 import { Insignia } from "@/components/ui/insignia";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import {
-  diasRetraso,
-  fecha,
-  normalizar,
+  fechaHora,
+  leerFolio,
   type Prestamo,
+  textoRetraso,
+  todos,
   uno,
 } from "@/lib/biblioteca";
+import { leerUtm } from "@/lib/formatos";
+import {
+  buscarPrestado,
+  listarPrestamos,
+  POR_DEVOLVER,
+  prestamoPorDevolver,
+} from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 import {
   CeldaMaterial,
   CeldaUsuario,
   TablaPendientes,
 } from "../prestamos/celdas";
+import { PanelDevolucion } from "./panel";
 
 export const metadata: Metadata = { title: "Devoluciones" };
+
+const PENDIENTES = 50;
+const RECIENTES = 20;
+
+async function buscar(folio: number | undefined, utms: string[]) {
+  let prestamo = folio ? await prestamoPorDevolver(folio) : undefined;
+  const avisos: { texto: string; desconocido?: boolean }[] =
+    folio && !prestamo
+      ? [{ texto: `El préstamo ${folio} no está pendiente de devolver.` }]
+      : [];
+  const escaneados: string[] = [];
+  for (const utm of new Set(utms)) {
+    const r = await buscarPrestado(utm);
+    prestamo ??= r.prestamo;
+    if (r.aviso) avisos.push({ texto: r.aviso, desconocido: r.desconocido });
+    else if (r.prestamo?.id === prestamo?.id) escaneados.push(utm);
+    else
+      avisos.push({
+        texto: `El ${utm} es del préstamo ${r.prestamo?.folio}, de ${r.prestamo?.usuario.nombre}. Registra primero esta devolución.`,
+      });
+  }
+  return { prestamo, escaneados, avisos };
+}
 
 export default async function Devoluciones({
   searchParams,
 }: PageProps<"/admin/devoluciones">) {
   await exigir("personal");
-  const q = uno((await searchParams).q);
-  const texto = normalizar(q);
-  // shortcut: sin datos hasta conectar la base
-  const prestamos: Prestamo[] = [];
-  const pendientes = prestamos
-    .filter(
-      (p) =>
-        (p.estado === "activo" || p.estado === "vencido") &&
-        [p.folio, ...p.titulos.map((t) => t.codigoBarras)].some((codigo) =>
-          codigo?.toLowerCase().includes(texto),
-        ),
-    )
-    // Lo más atrasado primero: es lo que urge recibir.
-    .sort((a, b) => (a.venceEn ?? "").localeCompare(b.venceEn ?? ""));
-  const recientes = prestamos
-    .filter((p) => p.estado === "devuelto")
-    .sort((a, b) => (b.devueltoEn ?? "").localeCompare(a.devueltoEn ?? ""));
+  const sp = await searchParams;
+  const hecho = leerFolio(uno(sp.aviso));
+  const { prestamo, escaneados, avisos } = await buscar(
+    leerFolio(uno(sp.folio)),
+    todos(sp.utm).map(leerUtm).filter(Boolean),
+  );
 
   return (
     <>
       <Encabezado
         titulo="Devoluciones"
-        descripcion="Escanea el código de barras del ejemplar o escribe el folio del préstamo para recibirlo en el mostrador."
+        descripcion="Escanea el código de barras de un libro para abrir su préstamo. Por folio o por persona, búscalo en Préstamos."
       />
-      {/* key: vuelve a montar el campo para que refleje la búsqueda de la URL */}
-      <Form
-        key={q}
-        action="/admin/devoluciones"
-        className="tarjeta flex flex-wrap items-end gap-x-3 gap-y-2 p-4"
+      {hecho && (
+        <AvisoGuardado>
+          <Hecho folio={hecho} />
+        </AvisoGuardado>
+      )}
+      <PanelDevolucion
+        prestamo={prestamo}
+        escaneados={escaneados}
+        avisos={avisos}
       >
-        <div className="min-w-0 grow basis-64">
-          <Campo etiqueta="Código de barras o folio">
-            <Entrada
-              type="search"
-              name="q"
-              mono
-              defaultValue={q}
-              autoFocus
-              placeholder="UTM-000102 o BIB-2026-004821"
-            />
-          </Campo>
-        </div>
-        <div className="flex gap-2 pb-1">
-          <Boton type="submit">Buscar</Boton>
-          {q && (
-            <Boton href="/admin/devoluciones" variante="texto">
-              Limpiar
-            </Boton>
-          )}
-        </div>
-      </Form>
+        {!prestamo && <Listas />}
+      </PanelDevolucion>
+    </>
+  );
+}
 
+async function Hecho({ folio }: { folio: number }) {
+  const {
+    filas: [p],
+  } = await listarPrestamos({ folio });
+  if (!p) return "Devolución registrada.";
+  if (p.estado !== "devuelto") {
+    const quedan = p.titulos.filter((t) => !t.devueltoEn).length;
+    return `${quedan === 1 ? "Queda 1 libro" : `Quedan ${quedan} libros`} del préstamo ${folio}.`;
+  }
+  return (
+    <>
+      Préstamo {folio} cerrado.
+      {p.credencialRetenida && (
+        <>
+          {" "}
+          La credencial de {p.usuario.nombre} sigue en la biblioteca: cuando se
+          la entregues, márcalo en{" "}
+          <Link href={`/admin/usuarios/${p.usuario.id}`} className="link">
+            su ficha
+          </Link>
+          .
+        </>
+      )}
+    </>
+  );
+}
+
+async function Listas() {
+  const [pendientes, recientes] = await Promise.all([
+    listarPrestamos({
+      estados: POR_DEVOLVER,
+      orden: "vence",
+      porPagina: PENDIENTES,
+    }),
+    listarPrestamos({
+      estados: ["devuelto"],
+      orden: "cierre",
+      porPagina: RECIENTES,
+    }),
+  ]);
+  return (
+    <>
       <Seccion titulo="Pendientes de devolver">
-        {pendientes.length === 0 ? (
-          <Vacio>
-            {q
-              ? `Ningún préstamo pendiente coincide con «${q}».`
-              : "No hay préstamos pendientes de devolver."}
-          </Vacio>
+        {pendientes.total === 0 ? (
+          <Vacio>No hay préstamos pendientes de devolver.</Vacio>
         ) : (
-          <TablaPendientes
-            prestamos={pendientes}
-            // shortcut: el botón no hace nada en el prototipo; conectar a una server action que cierre el préstamo y libere los ejemplares.
-            accion={() => <Boton tamano="xs">Registrar devolución</Boton>}
-          />
+          <TablaPendientes prestamos={pendientes.filas} />
+        )}
+        {pendientes.total > PENDIENTES && (
+          <Boton href="/admin/prestamos" variante="contorno" className="mt-4">
+            {`Ver los ${pendientes.total} en Préstamos`}
+          </Boton>
         )}
       </Seccion>
 
@@ -105,28 +153,32 @@ export default async function Devoluciones({
             "Entrega",
           ]}
         >
-          {recientes.map((p) => (
-            <tr key={p.folio}>
-              <td>
-                <Mono>{p.folio}</Mono>
-              </td>
-              <CeldaUsuario usuario={p.usuario} />
-              <CeldaMaterial p={p} />
-              <td className="whitespace-nowrap text-base-content/70">
-                {fecha(p.venceEn)}
-              </td>
-              <td className="whitespace-nowrap">{fecha(p.devueltoEn)}</td>
-              <td>
-                {diasRetraso(p.venceEn, p.devueltoEn) > 0 ? (
-                  <Insignia color="warning">Con retraso</Insignia>
-                ) : (
-                  <Insignia>A tiempo</Insignia>
-                )}
-              </td>
-            </tr>
+          {recientes.filas.map((p) => (
+            <Reciente key={p.id} p={p} />
           ))}
         </Tabla>
       </Seccion>
     </>
   );
 }
+
+const Reciente = ({ p }: { p: Prestamo }) => (
+  <tr>
+    <td>
+      <Mono>{p.folio}</Mono>
+    </td>
+    <CeldaUsuario usuario={p.usuario} />
+    <CeldaMaterial p={p} />
+    <td className="whitespace-nowrap text-base-content/70">
+      {fechaHora(p.venceEn)}
+    </td>
+    <td className="whitespace-nowrap">{fechaHora(p.devueltoEn)}</td>
+    <td>
+      {textoRetraso(p.venceEn, p.devueltoEn) ? (
+        <Insignia color="warning">Con retraso</Insignia>
+      ) : (
+        <Insignia>A tiempo</Insignia>
+      )}
+    </td>
+  </tr>
+);
