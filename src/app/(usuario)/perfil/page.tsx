@@ -3,19 +3,19 @@ import Link from "next/link";
 import { Papeleta } from "@/components/papeleta";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Alerta } from "@/components/ui/alerta";
-import { Boton } from "@/components/ui/boton";
 import { Insignia } from "@/components/ui/insignia";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta, Vacio } from "@/components/ui/tarjeta";
 import {
+  ESTADOS_CERRADOS,
   ESTADOS_VIVOS,
   esTrabajador,
-  type Prestamo,
   ROLES,
   TIPOS_USUARIO,
   type Titulo,
 } from "@/lib/biblioteca";
 import { getCarreras } from "@/lib/carreras";
+import { listarPrestamos } from "@/lib/prestamos";
 import { pedirSesion, usuarioSesion } from "@/lib/sesion";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
@@ -23,15 +23,16 @@ export const metadata: Metadata = { title: "Mi cuenta" };
 export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
   const u = await usuarioSesion();
   if (!u) return pedirSesion();
-  const [{ solicitud }, carreras] = await Promise.all([
+  const [{ solicitud }, carreras, vigentes, historial] = await Promise.all([
     searchParams,
     getCarreras(u.carrera),
+    listarPrestamos({ usuarioId: u.id, estados: ESTADOS_VIVOS }),
+    listarPrestamos({ usuarioId: u.id, estados: ESTADOS_CERRADOS }),
   ]);
-  // shortcut: sin datos hasta conectar la base
+  const [vivo] = vigentes.filas;
+  // shortcut: sin solicitudes en línea hasta RF-18
   const titulos: Titulo[] = [];
-  const mios: Prestamo[] = [];
   const solicitado = titulos.find((t) => t.id === solicitud);
-  const vivo = mios.find((p) => ESTADOS_VIVOS.includes(p.estado));
 
   return (
     <main className="contenedor flex-1 py-8 space-y-8">
@@ -90,12 +91,6 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
             {vivo ? (
               <Tarjeta acento="primary" className="max-w-xl p-6">
                 <Papeleta prestamo={vivo} />
-                {/* shortcut: los botones no hacen nada en el prototipo; conectar a server actions. */}
-                <Boton className="mt-5">
-                  {vivo.estado === "pre_prestamo"
-                    ? "Cancelar solicitud"
-                    : "Renovar préstamo"}
-                </Boton>
               </Tarjeta>
             ) : (
               <Vacio>
@@ -108,7 +103,13 @@ export default async function Perfil({ searchParams }: PageProps<"/perfil">) {
             )}
           </Seccion>
           <Seccion titulo="Historial">
-            <TablaPrestamos prestamos={mios.filter((p) => p !== vivo)} />
+            <TablaPrestamos prestamos={historial.filas} />
+            {historial.total > historial.filas.length && (
+              <p className="mt-3 text-sm text-base-content/70">
+                Se ven los {historial.filas.length} más recientes de{" "}
+                {historial.total}.
+              </p>
+            )}
           </Seccion>
         </div>
       </div>

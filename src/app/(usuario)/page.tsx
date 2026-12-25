@@ -8,12 +8,13 @@ import { Entrada } from "@/components/ui/campo";
 import { Seccion } from "@/components/ui/pagina";
 import { Vacio } from "@/components/ui/tarjeta";
 import { atencion } from "@/lib/atencion";
-import { ESTADOS_VIVOS, type Prestamo } from "@/lib/biblioteca";
+import { ESTADOS_VIVOS } from "@/lib/biblioteca";
 import { buscarTitulos, opcionesFiltro } from "@/lib/busqueda";
 import { sumarDias } from "@/lib/calendario";
 import { listarNoHabiles } from "@/lib/configuracion";
 import { getParametro } from "@/lib/parametros";
 import { fechaLocal } from "@/lib/plazos";
+import { listarPrestamos } from "@/lib/prestamos";
 import { usuarioSesion } from "@/lib/sesion";
 
 const PASOS = [
@@ -48,9 +49,10 @@ export default async function Inicio() {
     getParametro("prestamo.ventana_recogida_min"),
     listarNoHabiles(sumarDias(fechaLocal(ahora), -6)),
   ]);
-  // shortcut: sin préstamos hasta circulación (RF-18)
-  const prestamos: Prestamo[] = [];
-  const vivo = prestamos.find((p) => ESTADOS_VIVOS.includes(p.estado));
+  const vivo =
+    usuario &&
+    (await listarPrestamos({ usuarioId: usuario.id, estados: ESTADOS_VIVOS }))
+      .filas[0];
 
   return (
     <>
