@@ -1,7 +1,13 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { DATOS_ANEXOS, MODALIDADES, type Modalidad } from "./biblioteca";
+import {
+  DATOS_ANEXOS,
+  MODALIDADES,
+  type Modalidad,
+  TIPOS_USUARIO,
+} from "./biblioteca";
+import type { TipoUsuario } from "./usuarios";
 
 // ---------- Registro único de claves (spec 04, sección 2) ----------
 
@@ -17,6 +23,11 @@ const hora = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escribe una hora válida.");
 
+const TIPOS = Object.keys(TIPOS_USUARIO) as TipoUsuario[];
+const modalidad = z.enum(Object.keys(MODALIDADES) as Modalidad[], {
+  error: "Modalidad no válida.",
+});
+
 const DIA = "Día no válido.";
 const HORARIO = "Horario no válido.";
 const bloque = z.object(
@@ -26,11 +37,7 @@ const bloque = z.object(
     desde: hora,
     /** Cierre. Las solicitudes terminan `prestamo.ventana_recogida_min` antes. */
     fin: hora,
-    modalidades: z.array(
-      z.enum(Object.keys(MODALIDADES) as Modalidad[], {
-        error: "Modalidad no válida.",
-      }),
-    ),
+    modalidades: z.array(modalidad),
   },
   { error: HORARIO },
 );
@@ -121,6 +128,18 @@ export const PARAMETROS = {
     etiqueta: "Minutos para recoger una solicitud",
     defecto: 30,
     esquema: entero(1440),
+  },
+  // Un tipo sin ninguna no puede pedir libros.
+  "usuarios.modalidades_por_tipo": {
+    grupo: "prestamos",
+    etiqueta: "Qué puede pedir cada tipo de usuario",
+    defecto: {
+      alumno: ["domicilio", "sala", "fotocopia"],
+      empleado: ["domicilio", "sala", "fotocopia"],
+      profesor: ["domicilio", "sala", "fotocopia"],
+      publico: ["sala", "fotocopia"],
+    },
+    esquema: z.record(z.enum(TIPOS), z.array(modalidad)),
   },
   "prestamo.max_libros": {
     grupo: "prestamos",
@@ -237,6 +256,10 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
       ...actual,
       por_defecto: numero("registro.semestre_max"),
     }),
+    "usuarios.modalidades_por_tipo": () =>
+      Object.fromEntries(
+        TIPOS.map((t) => [t, f.getAll(`usuarios.modalidades_por_tipo.${t}`)]),
+      ),
     "formulario.campos_obligatorios": () => [
       ...FIJOS,
       ...f.getAll("formulario.campos_obligatorios"),
@@ -269,19 +292,37 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
 
 // ---------- Lectura ----------
 
+/** La base o una transacción. */
+type Con = Pick<typeof db, "select" | "execute">;
+
+/**
+ * Guardar la configuración lo toma exclusivo: dos personas a la vez podrían pisar el mismo parámetro.
+ * Entregar un préstamo lo toma compartido: nadie cambia el calendario a la mitad, y dos entregas no se esperan.
+ */
+export const bloquearConfiguracion = (
+  tx: Con,
+  modo: "exclusivo" | "compartido",
+) =>
+  tx.execute(
+    modo === "exclusivo"
+      ? sql`select pg_advisory_xact_lock(hashtext('configuracion'))`
+      : sql`select pg_advisory_xact_lock_shared(hashtext('configuracion'))`,
+  );
+
 // shortcut: sin caché; añadir una por clave si la lectura pesa.
 export async function getParametro<K extends Clave>(
   clave: K,
+  con: Con = db,
 ): Promise<Parametros[K]> {
-  const [fila] = await db
+  const [fila] = await con
     .select({ valor: schema.parametro.valor })
     .from(schema.parametro)
     .where(eq(schema.parametro.clave, clave));
   return valorDe(clave, fila?.valor);
 }
 
-export async function getParametros(): Promise<Parametros> {
-  const filas = await db
+export async function getParametros(con: Con = db): Promise<Parametros> {
+  const filas = await con
     .select({ clave: schema.parametro.clave, valor: schema.parametro.valor })
     .from(schema.parametro);
   return Object.fromEntries(

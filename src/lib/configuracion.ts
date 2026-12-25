@@ -13,12 +13,15 @@ import type { Errores } from "./catalogo";
 import { admite } from "./formatos";
 import { erroresHorario } from "./horario";
 import {
+  bloquearConfiguracion,
   type Cambios,
   type Clave,
+  getParametro,
   PARAMETROS,
   type Parametros,
-  valorDe,
 } from "./parametros";
+import { recalcularVencimientos } from "./prestamos";
+import { Rechazo } from "./rechazo";
 
 /** Catálogos de `catalogo_valor` que se editan en la configuración; la clave es la ruta. */
 export const CATALOGOS = {
@@ -182,22 +185,12 @@ const {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Resultado = { errores?: Errores };
 
-// Deshace la transacción y devuelve los errores al formulario.
-class Rechazo extends Error {
-  constructor(readonly errores: Errores) {
-    super("configuración rechazada");
-  }
-}
-
 async function enTransaccion(
   fn: (tx: Tx) => Promise<void>,
 ): Promise<Resultado> {
   try {
     await db.transaction(async (tx) => {
-      // De uno en uno: dos personas a la vez podrían pisar el mismo parámetro o repetir un valor.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext('configuracion'))`,
-      );
+      await bloquearConfiguracion(tx, "exclusivo");
       await fn(tx);
     });
     return {};
@@ -207,14 +200,6 @@ async function enTransaccion(
   }
 }
 
-async function leer<K extends Clave>(tx: Tx, clave: K) {
-  const [fila] = await tx
-    .select({ valor: parametro.valor })
-    .from(parametro)
-    .where(eq(parametro.clave, clave));
-  return valorDe(clave, fila?.valor);
-}
-
 /** Guarda un parámetro y lo anota en la bitácora; si el valor no es válido, devuelve el error. */
 async function aplicar<K extends Clave>(
   tx: Tx,
@@ -222,7 +207,7 @@ async function aplicar<K extends Clave>(
   cambio: (actual: Parametros[K]) => unknown,
   usuarioId: string,
 ): Promise<Errores> {
-  const antes = await leer(tx, clave);
+  const antes = await getParametro(clave, tx);
   const r = PARAMETROS[clave].esquema.safeParse(cambio(antes));
   if (!r.success) {
     return { [clave]: r.error.issues[0].message };
@@ -248,11 +233,12 @@ async function aplicar<K extends Clave>(
   return {};
 }
 
-export function guardarParametros(
+export async function guardarParametros(
   cambios: Cambios,
   usuarioId: string,
-): Promise<Resultado> {
-  return enTransaccion(async (tx) => {
+): Promise<Resultado & { movidos?: number }> {
+  let movidos = 0;
+  const r = await enTransaccion(async (tx) => {
     const errores: Errores = {};
     for (const clave of Object.keys(cambios) as Clave[]) {
       const cambio = cambios[clave] as (actual: unknown) => unknown;
@@ -260,11 +246,14 @@ export function guardarParametros(
     }
     if (Object.keys(errores).length) throw new Rechazo(errores);
     const [error] = erroresHorario({
-      bloques: await leer(tx, "biblioteca.horario"),
-      ventana: await leer(tx, "prestamo.ventana_recogida_min"),
+      bloques: await getParametro("biblioteca.horario", tx),
+      ventana: await getParametro("prestamo.ventana_recogida_min", tx),
     });
     if (error) throw new Rechazo({ "biblioteca.horario": error });
+    if (cambios["biblioteca.horario"])
+      movidos = await recalcularVencimientos(tx, { usuarioId });
   });
+  return r.errores ? r : { movidos };
 }
 
 // Comparte las reglas entre categorías y valores: nombre sin repetir y orden al final si no se indica.
@@ -438,9 +427,15 @@ export async function guardarCategoria({
   });
 }
 
-// shortcut: no recalcula préstamos; hacerlo aquí, con la función de cambios de estado, antes de registrar el primer préstamo (spec 03, Plazos).
-/** Guarda una fila por fecha. Las que ya estaban conservan su tipo y motivo y se cuentan en `repetidos`. */
-async function guardarRango(tx: Tx, { del, al, tipo, motivo }: Rango) {
+/**
+ * Guarda una fila por fecha y mueve los préstamos que vencían en ellas (`movidos`). Las que ya estaban
+ * conservan su tipo y motivo y se cuentan en `repetidos`.
+ */
+async function guardarRango(
+  tx: Tx,
+  { del, al, tipo, motivo }: Rango,
+  usuarioId: string,
+) {
   const filas: NoHabil[] = [];
   for (let fecha = del; fecha <= al; fecha = sumarDias(fecha, 1))
     filas.push({ fecha, tipo, motivo });
@@ -451,9 +446,11 @@ async function guardarRango(tx: Tx, { del, al, tipo, motivo }: Rango) {
     .returning({ fecha: diaNoHabil.fecha });
   if (!nuevas.length)
     throw new Rechazo({ form: "Esos días ya estaban capturados." });
+  const fechas = nuevas.map((n) => n.fecha);
   return {
-    fechas: nuevas.map((n) => n.fecha),
+    fechas,
     repetidos: filas.length - nuevas.length,
+    movidos: await recalcularVencimientos(tx, { fechas, usuarioId }),
   };
 }
 
@@ -463,15 +460,19 @@ export async function agregarNoHabiles({
 }: {
   entrada: Record<string, unknown>;
   usuarioId: string;
-}): Promise<Resultado & { agregados?: number; repetidos?: number }> {
+}): Promise<
+  Resultado & { agregados?: number; repetidos?: number; movidos?: number }
+> {
   const { datos, errores } = validarRango(entrada);
   if (Object.keys(errores).length) return { errores };
   let agregados = 0;
   let repetidos = 0;
+  let movidos = 0;
   const r = await enTransaccion(async (tx) => {
-    const guardado = await guardarRango(tx, datos);
+    const guardado = await guardarRango(tx, datos, usuarioId);
     agregados = guardado.fechas.length;
     repetidos = guardado.repetidos;
+    movidos = guardado.movidos;
     await tx.insert(bitacora).values({
       usuarioId,
       accion: "crear",
@@ -480,7 +481,7 @@ export async function agregarNoHabiles({
       despues: { ...datos, fechas: guardado.fechas },
     });
   });
-  return r.errores ? r : { agregados, repetidos };
+  return r.errores ? r : { agregados, repetidos, movidos };
 }
 
 /** Cambia un grupo completo, `original`, por lo que trae `entrada`. */
@@ -492,10 +493,11 @@ export async function editarNoHabiles({
   original: { del: string; al: string };
   entrada: Record<string, unknown>;
   usuarioId: string;
-}): Promise<Resultado & { repetidos?: number }> {
+}): Promise<Resultado & { repetidos?: number; movidos?: number }> {
   const { datos, errores } = validarRango(entrada);
   if (Object.keys(errores).length) return { errores };
   let repetidos = 0;
+  let movidos = 0;
   const r = await enTransaccion(async (tx) => {
     const quitadas = await tx
       .delete(diaNoHabil)
@@ -506,8 +508,9 @@ export async function editarNoHabiles({
       throw new Rechazo({
         form: "Alguien más cambió esos días. Cierra este cuadro y revisa la lista.",
       });
-    const guardado = await guardarRango(tx, datos);
+    const guardado = await guardarRango(tx, datos, usuarioId);
     repetidos = guardado.repetidos;
+    movidos = guardado.movidos;
     await tx.insert(bitacora).values({
       usuarioId,
       accion: "editar",
@@ -517,7 +520,7 @@ export async function editarNoHabiles({
       despues: { ...datos, fechas: guardado.fechas },
     });
   });
-  return r.errores ? r : { repetidos };
+  return r.errores ? r : { repetidos, movidos };
 }
 
 /** Quita todas las fechas guardadas de `del` a `al`. */

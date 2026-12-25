@@ -233,8 +233,8 @@ const formatoFechaHora = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Mexico_City",
 });
 
-export const fechaHora = (iso: string) =>
-  formatoFechaHora.format(new Date(iso));
+export const fechaHora = (iso?: string) =>
+  iso ? formatoFechaHora.format(new Date(iso)) : "—";
 
 export const dias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
 
@@ -250,6 +250,15 @@ export const diasRetraso = (
         ),
       )
     : 0;
+
+/** «Menos de 1 día», «2 días»; vacío si no hay retraso. */
+export const textoRetraso = (
+  venceEn?: string,
+  hasta: string | number | Date = Date.now(),
+) =>
+  venceEn && new Date(hasta) > new Date(venceEn)
+    ? dias(diasRetraso(venceEn, hasta)).replace(/^0 días$/, "Menos de 1 día")
+    : "";
 
 export const sancion = (m: Multa) =>
   m.motivo === "retraso" ? `${dias(m.dias)} sin préstamo` : "Reponer ejemplar";
