@@ -45,7 +45,7 @@ export function TarjetaTitulo({
         <h3 className="text-lg font-semibold leading-snug wrap-anywhere">
           <Link
             href={`/catalogo/${t.id}?${new URLSearchParams({ volver })}`}
-            transitionTypes={["adelante"]}
+            data-sentido="adelante"
             className="link link-hover"
           >
             <Resaltado texto={t.titulo} patron={patron} />

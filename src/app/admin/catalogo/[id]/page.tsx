@@ -75,7 +75,7 @@ export default async function EditarTitulo({
           titulo && (
             <Boton
               href={`/admin/catalogo/${titulo.id}/eliminar`}
-              transitionTypes={["adelante"]}
+              data-sentido="adelante"
               variante="contorno"
               color="error"
               bloqueo={
@@ -153,7 +153,7 @@ export default async function EditarTitulo({
                       {edita && (
                         <Boton
                           href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}`}
-                          transitionTypes={["adelante"]}
+                          data-sentido="adelante"
                           variante="contorno"
                           tamano="xs"
                         >
@@ -162,7 +162,7 @@ export default async function EditarTitulo({
                       )}
                       <Boton
                         href={`/admin/catalogo/${titulo.id}/ejemplares/${e.id}#baja`}
-                        transitionTypes={["adelante"]}
+                        data-sentido="adelante"
                         variante="texto"
                         color="error"
                         tamano="xs"

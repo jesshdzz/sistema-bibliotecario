@@ -14,7 +14,7 @@ export function Volver({ href }: { href: string }) {
   return (
     <Boton
       href={href}
-      transitionTypes={["atras"]}
+      data-sentido="atras"
       variante="texto"
       tamano="sm"
       className="-ml-3 mb-2"

@@ -253,7 +253,7 @@ export function ConPlancha({
               {enTiras(libres).map((tira) => (
                 <div
                   key={tira[0].numero}
-                  className={`flex rounded-selector border border-t-[3px] border-base-content/25 bg-base-100 ${tira.length > 1 ? "border-t-secondary" : "border-t-base-content/40"}`}
+                  className={`flex flex-wrap rounded-selector border border-t-[3px] border-base-content/25 bg-base-100 ${tira.length > 1 ? "border-t-secondary" : "border-t-base-content/40"}`}
                 >
                   {tira.map(({ numero, deBaja }) => {
                     const n = String(numero);

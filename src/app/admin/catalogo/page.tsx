@@ -53,7 +53,7 @@ export default async function Libros({
         descripcion="Títulos y ejemplares del acervo: libros, revistas y artículos."
         accion={
           escribe && (
-            <Boton href="/admin/catalogo/nuevo" transitionTypes={["adelante"]}>
+            <Boton href="/admin/catalogo/nuevo" data-sentido="adelante">
               Nuevo título
             </Boton>
           )
@@ -150,7 +150,7 @@ export default async function Libros({
                       <div className="flex gap-1">
                         <Boton
                           href={`/admin/catalogo/${t.id}?${volver}`}
-                          transitionTypes={["adelante"]}
+                          data-sentido="adelante"
                           variante="contorno"
                           tamano="xs"
                         >
@@ -160,7 +160,7 @@ export default async function Libros({
                         {!t.migrado && (
                           <Boton
                             href={`/admin/catalogo/${t.id}/eliminar`}
-                            transitionTypes={["adelante"]}
+                            data-sentido="adelante"
                             variante="texto"
                             color="error"
                             tamano="xs"
