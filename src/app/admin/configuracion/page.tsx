@@ -94,7 +94,7 @@ function ModalidadesPorTipo({ valor }: { valor: Parametros[typeof POR_TIPO] }) {
   const modalidades = Object.entries(MODALIDADES) as [Modalidad, string][];
   return (
     <Grupo etiqueta={PARAMETROS[POR_TIPO].etiqueta}>
-      <Tabla columnas={["Tipo", ...modalidades.map(([, m]) => m)]}>
+      <Tabla estrecha columnas={["Tipo", ...modalidades.map(([, m]) => m)]}>
         {(Object.entries(TIPOS_USUARIO) as [TipoUsuario, string][]).map(
           ([tipo, nombre]) => (
             <tr key={tipo}>
@@ -212,7 +212,7 @@ export default async function Configuracion({
             .filter((grupo) => PESTANA_DE[grupo] === activa)
             .map((grupo) => (
               <Seccion key={grupo} titulo={GRUPOS[grupo]}>
-                <Tarjeta className="max-w-3xl p-6">
+                <Tarjeta className="max-w-3xl p-4 sm:p-6">
                   {NOTAS[grupo] && (
                     <p className="mb-3 text-sm text-base-content/70">
                       {NOTAS[grupo]}
