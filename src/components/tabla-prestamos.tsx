@@ -4,31 +4,36 @@ import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import { fechaHora, MODALIDADES, type Prestamo } from "@/lib/biblioteca";
 
-// shortcut: los botones no hacen nada en el prototipo; conectar a server actions.
-function Acciones({ p, admin }: { p: Prestamo; admin: boolean }) {
-  const acciones = admin
-    ? p.estado === "pre_prestamo"
-      ? ["Entregar", "Cancelar"]
-      : p.estado === "activo" || p.estado === "vencido"
-        ? ["Registrar devolución"]
-        : []
-    : p.estado === "activo"
-      ? ["Renovar"]
-      : p.estado === "pre_prestamo"
-        ? ["Cancelar"]
-        : [];
+export function Material({
+  prestamo: p,
+  conCodigo = false,
+}: {
+  prestamo: Prestamo;
+  conCodigo?: boolean;
+}) {
   return (
-    <div className="flex gap-1 whitespace-nowrap">
-      {acciones.map((accion, i) => (
-        <Boton key={accion} variante={i === 0 ? "solido" : "texto"} tamano="xs">
-          {accion}
-        </Boton>
+    <ul className="space-y-1">
+      {p.titulos.map((t) => (
+        <li key={t.id}>
+          <p className="font-medium">{t.titulo}</p>
+          {(conCodigo || (t.devueltoEn && !p.devueltoEn)) && (
+            <p className="text-sm text-base-content/70">
+              {conCodigo && <Mono>{t.codigoBarras}</Mono>}
+              {t.devueltoEn && !p.devueltoEn && " Ya devuelto"}
+            </p>
+          )}
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
-/** Lista de préstamos. `admin` muestra las acciones de mostrador y, salvo `conUsuario={false}`, la columna de usuario. */
+export const BotonDevolver = ({ prestamo: p }: { prestamo: Prestamo }) => (
+  <Boton href={`/admin/devoluciones?folio=${p.folio}`} tamano="xs">
+    Registrar devolución
+  </Boton>
+);
+
 export function TablaPrestamos({
   prestamos,
   admin = false,
@@ -49,7 +54,7 @@ export function TablaPrestamos({
         "Material",
         "Vence",
         "Estado",
-        "Acciones",
+        ...(admin ? ["Acciones"] : []),
       ]}
     >
       {prestamos.map((p) => (
@@ -61,12 +66,8 @@ export function TablaPrestamos({
             </span>
           </td>
           {conUsuario && <td className="min-w-36">{p.usuario.nombre}</td>}
-          <td className="min-w-40 font-medium">
-            {p.titulos.map((t) => (
-              <span key={t.id} className="block">
-                {t.titulo}
-              </span>
-            ))}
+          <td className="min-w-40">
+            <Material prestamo={p} />
           </td>
           <td className="whitespace-nowrap text-base-content/70">
             {fechaHora(p.venceEn)}
@@ -74,9 +75,13 @@ export function TablaPrestamos({
           <td>
             <InsigniaEstado estado={p.estado} />
           </td>
-          <td>
-            <Acciones p={p} admin={admin} />
-          </td>
+          {admin && (
+            <td>
+              {(p.estado === "activo" || p.estado === "vencido") && (
+                <BotonDevolver prestamo={p} />
+              )}
+            </td>
+          )}
         </tr>
       ))}
     </Tabla>
