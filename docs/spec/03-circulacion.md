@@ -30,18 +30,18 @@ Los bloques son los de `biblioteca.horario` (`desde`, `fin` y las modalidades qu
 | Préstamo | Vence | Fuente |
 |---|---|---|
 | Sala | `min(entrega + sala.horas, fin del bloque)`, con el bloque de la entrega; su `fin` es el "máx." del CSV | P14, CSV |
-| Domicilio, `alumno`, `empleado` y `publico` (este, solo si `usuarios.modalidades_por_tipo` le permite domicilio; el cálculo no lo revisa) | A `prestamo.hora_vencimiento` del **día de vencimiento** que resulte de contar `prestamo.dias_domicilio` después del día de la entrega; con 1, el siguiente | P7, CSV, art. 5 |
+| Domicilio, `alumno`, `empleado` y `publico` (este, solo si `usuarios.modalidades_por_tipo` le permite domicilio; el cálculo no lo revisa) | A `prestamo.hora_vencimiento` del **día de vencimiento** que resulte de contar `prestamo.dias_domicilio` después del día de la entrega; con 1, el siguiente. Si ese día la biblioteca abre a esa hora o después, al cierre de ese día (2026-12-24) | P7, CSV, art. 5; la apertura tardía, decisión del equipo |
 | Domicilio, `profesor` | Al cierre de la fecha que fija el bibliotecario al entregar. Se rechaza una fecha en día cerrado (no tiene hora de cierre), anterior a la entrega o a más de `prestamo.max_dias_profesor` días de ella | CSV, arts. 5 y 20 (Q52) |
 | Fotocopia | Provisional: el mismo plazo que sala | Decisión del equipo (2026-12-23); ninguna fuente lo dice |
 
 Dos conceptos distintos, que no se deben calcular con la misma función:
 
 - **Día abierto:** tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil`. El cierre es el fin de su último bloque.
-- **Día de vencimiento:** de lunes a viernes y fuera de `dia_no_habil`, aunque la biblioteca abra en sábado. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado, el martes.
+- **Día de vencimiento:** día abierto de lunes a viernes: tiene al menos un bloque en `biblioteca.horario` y no está en `dia_no_habil` (2026-12-24). El sábado no cuenta, aunque la biblioteca abra. Lo prestado a domicilio en viernes o sábado vence el lunes; si el lunes es feriado o la biblioteca no abre los lunes, el martes. Si no hay ninguno en los 366 días siguientes (por ejemplo, si solo abre en sábado), el cálculo devuelve un error y no hay fecha de vencimiento.
 
 **Al agregar un día no hábil** (2026-12-23). Se captura un rango (del, al, motivo) y se guarda una fila por fecha. En la misma transacción, ya guardadas todas las fechas, se recalculan los préstamos a domicilio `activo` o `vencido` que vencían en una de ellas:
 
-- Los de alumnos, empleados y público pasan al siguiente día de vencimiento, a la misma hora; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
+- Los de alumnos, empleados y público pasan al siguiente día de vencimiento, a la hora que indica la tabla para ese día; los de profesores, al cierre del siguiente día abierto, según el horario vigente, aunque pase de `prestamo.max_dias_profesor`, que solo se revisa al entregar.
 - `vence_en` solo se mueve hacia adelante. Quitar un día no hábil no acorta plazos.
 - Un `vencido` vuelve a `activo` si su nueva fecha aún no pasa.
 - Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan, en la misma transacción (propuesta, Q66).
@@ -57,6 +57,10 @@ Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día no háb
 | Sala, entregado el martes a las 19:10 | Martes 20:00 |
 | Domicilio, alumno, entregado el martes a las 08:00 | Miércoles 10:00 |
 | Domicilio, empleado, entregado el viernes a las 12:00, lunes no hábil | Martes 10:00 |
+| Domicilio, alumno, entregado el martes a las 08:00, miércoles sin horario | Jueves 10:00 |
+| Domicilio, alumno, entregado el martes a las 08:00, miércoles de 12:00 a 18:00 (o de 10:00 a 18:00) | Miércoles 18:00 |
+| Domicilio, alumno, entregado el martes a las 08:00, miércoles de 09:00 a 18:00 | Miércoles 10:00 |
+| Domicilio, alumno, la biblioteca solo abre en sábado | Error: no hay día de vencimiento |
 | Solicitud a las 19:45 | Rechazada: ya no se aceptan apartados |
 | Profesor, con fecha en día cerrado | Rechazada |
 | Entrega a las 20:00 en punto | Rechazada: fuera del horario |

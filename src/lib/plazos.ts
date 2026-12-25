@@ -47,8 +47,16 @@ const cierreDe = (fecha: string, calendario: Calendario) =>
     .sort()
     .at(-1);
 
-const esDiaVencimiento = (fecha: string, { noHabiles }: Calendario) =>
-  diaSemana(fecha) <= 5 && !noHabiles.has(fecha);
+const esDiaVencimiento = (fecha: string, calendario: Calendario) =>
+  diaSemana(fecha) <= 5 && bloquesDe(fecha, calendario).length > 0;
+
+const MAX_BUSQUEDA = 366;
+function siguienteVencimiento(fecha: string, calendario: Calendario) {
+  for (let i = 1; i <= MAX_BUSQUEDA; i++) {
+    const dia = sumarDias(fecha, i);
+    if (esDiaVencimiento(dia, calendario)) return dia;
+  }
+}
 
 const loPrimero = (a: Date, b: Date) => (a < b ? a : b);
 
@@ -123,9 +131,17 @@ export function vencimiento(
   }
 
   let dia = hoy;
-  for (let faltan = parametros["prestamo.dias_domicilio"]; faltan > 0; ) {
-    dia = sumarDias(dia, 1);
-    if (esDiaVencimiento(dia, calendario)) faltan--;
+  for (let i = 0; i < parametros["prestamo.dias_domicilio"]; i++) {
+    const siguiente = siguienteVencimiento(dia, calendario);
+    if (!siguiente)
+      return {
+        error: `No hay ningún día para devolverlo en los próximos ${MAX_BUSQUEDA} días. Revisa el horario y los días no hábiles.`,
+      };
+    dia = siguiente;
   }
-  return { fecha: instante(dia, parametros["prestamo.hora_vencimiento"]) };
+  const hora = parametros["prestamo.hora_vencimiento"];
+  // Si ese día abre a esa hora o después, nadie podría devolverlo a tiempo.
+  const abreAntes = bloquesDe(dia, calendario).some((b) => b.desde < hora);
+  const cierre = cierreDe(dia, calendario);
+  return { fecha: instante(dia, abreAntes || !cierre ? hora : cierre) };
 }
