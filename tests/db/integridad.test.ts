@@ -1,5 +1,5 @@
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "@/db";
 import {
   actualizarEjemplar,
@@ -16,6 +16,7 @@ import {
   utmsDisponibles,
 } from "@/lib/numeracion";
 import { cambiarRol, validarTipo } from "@/lib/usuarios";
+import { aLaVez } from "./ayudas";
 
 const {
   categoria,
@@ -28,7 +29,8 @@ const {
 } = schema;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Prestamo = typeof prestamo.$inferInsert;
-type Estado = NonNullable<Prestamo["estado"]>;
+/** `vencido` no se guarda: se calcula al leer. */
+type Estado = Exclude<NonNullable<Prestamo["estado"]>, "vencido">;
 
 beforeEach(async () => {
   await db.execute(
@@ -85,12 +87,11 @@ async function conUtm(numeroUtm: string, baja = false) {
 const FECHAS = {
   pre_prestamo: { limiteRecogida: AHORA },
   activo: { activadoEn: AHORA, venceEn: AHORA },
-  vencido: { activadoEn: AHORA, venceEn: AHORA },
   devuelto: { activadoEn: AHORA, venceEn: AHORA, cerradoEn: AHORA },
   cancelado: { cerradoEn: AHORA },
 } satisfies Record<Estado, Partial<Prestamo>>;
 const ESTADOS = Object.keys(FECHAS) as Estado[];
-const VIVOS: Estado[] = ["pre_prestamo", "activo", "vencido"];
+const VIVOS: Estado[] = ["pre_prestamo", "activo"];
 
 /** Crea un préstamo con un ítem por ejemplar, en una transacción. */
 async function prestar({
@@ -155,34 +156,6 @@ const restriccion = (operacion: Promise<unknown>) =>
     () => null,
     (e) => errorPg(e).constraint ?? errorPg(e).message,
   );
-
-/**
- * Corre dos operaciones a la vez de verdad: retiene `bloqueo` hasta que las dos esperan por él
- * o entre sí, y lo suelta.
- */
-async function aLaVez<T>(
-  bloqueo: SQL,
-  una: () => Promise<T>,
-  otra: () => Promise<T>,
-) {
-  // En un arreglo: devolver la promesa sola haría que la transacción la esperara sin soltar el bloqueo.
-  const [resultados] = await db.transaction(async (tx) => {
-    await tx.execute(bloqueo);
-    const enCurso = Promise.all([una(), otra()]);
-    enCurso.catch(() => {});
-    await vi.waitFor(
-      async () => {
-        const { rows } = await db.execute(
-          sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
-        );
-        expect(rows).toHaveLength(2);
-      },
-      { timeout: 5000 },
-    );
-    return [enCurso];
-  });
-  return resultados;
-}
 
 // ---------- Pruebas ----------
 

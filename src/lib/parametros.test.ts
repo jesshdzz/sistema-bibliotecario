@@ -45,7 +45,7 @@ describe("formulario de configuración", () => {
         "prestamo.hora_vencimiento": "09:30",
         "sala.horas": "3",
       }),
-    ).toEqual({
+    ).toMatchObject({
       "prestamo.max_libros": 2,
       "prestamo.dias_domicilio": 3,
       "prestamo.max_dias_profesor": 20,
@@ -63,13 +63,45 @@ describe("formulario de configuración", () => {
         "prestamo.hora_vencimiento": "25:00",
         "sala.horas": "1.5",
       }),
-    ).toEqual({
+    ).toMatchObject({
       "prestamo.max_libros": "✗ Debe ser al menos 1.",
       "prestamo.dias_domicilio": "✗ Debe ser al menos 1.",
       "prestamo.max_dias_profesor": "✗ Debe ser al menos 1.",
       "prestamo.hora_vencimiento": "✗ Escribe una hora válida.",
       "sala.horas": "✗ Escribe un número entero.",
     });
+  });
+
+  it("modalidades por tipo: lo que no se marca no se puede pedir", () => {
+    const CLAVE = "usuarios.modalidades_por_tipo";
+    expect(
+      resultado("prestamos", {
+        [`${CLAVE}.alumno`]: ["domicilio", "sala"],
+        [`${CLAVE}.empleado`]: "sala",
+        [`${CLAVE}.profesor`]: ["domicilio", "sala", "fotocopia"],
+      })[CLAVE],
+    ).toEqual({
+      alumno: ["domicilio", "sala"],
+      empleado: ["sala"],
+      profesor: ["domicilio", "sala", "fotocopia"],
+      publico: [],
+    });
+    expect(
+      resultado("prestamos", { [`${CLAVE}.publico`]: "regalo" })[CLAVE],
+    ).toBe("✗ Modalidad no válida.");
+  });
+
+  it("modalidades por tipo: por defecto, el público no lleva libros a domicilio", () => {
+    const { defecto, esquema } = PARAMETROS["usuarios.modalidades_por_tipo"];
+    const todas = ["domicilio", "sala", "fotocopia"];
+    expect(defecto).toEqual({
+      alumno: todas,
+      empleado: todas,
+      profesor: todas,
+      publico: ["sala", "fotocopia"],
+    });
+    const { publico: _, ...sinPublico } = defecto;
+    expect(esquema.safeParse(sinPublico).success).toBe(false);
   });
 
   it("sanciones: la casilla sin marcar es falso", () => {

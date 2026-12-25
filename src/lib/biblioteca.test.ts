@@ -12,6 +12,7 @@ import {
   normalizar,
   pieDeImprenta,
   rutaPropia,
+  textoRetraso,
 } from "./biblioteca";
 
 test("normaliza acentos, mayúsculas y espacios", () => {
@@ -24,11 +25,22 @@ test("el retraso cuenta días completos desde el vencimiento", () => {
   expect(diasRetraso(undefined)).toBe(0);
 });
 
+test("el retraso de menos de un día también se dice", () => {
+  const hasta = "2026-11-15T12:00:00Z";
+  expect(textoRetraso("2026-11-15T12:00:00Z", hasta)).toBe("");
+  expect(textoRetraso("2026-11-15T11:59:00Z", hasta)).toBe("Menos de 1 día");
+  expect(textoRetraso("2026-11-14T12:01:00Z", hasta)).toBe("Menos de 1 día");
+  expect(textoRetraso("2026-11-14T12:00:00Z", hasta)).toBe("1 día");
+  expect(textoRetraso("2026-11-13T12:00:00Z", hasta)).toBe("2 días");
+  expect(textoRetraso(undefined, hasta)).toBe("");
+});
+
 test("la fecha se muestra en la zona de México", () => {
   // 03:00 UTC del 15 es todavía el día 14 en la Ciudad de México (UTC-6).
   expect(fecha("2026-11-15T03:00:00Z")).toContain("14");
   expect(fecha()).toBe("—");
   expect(fechaHora("2026-11-15T03:05:00Z")).toBe("14 nov 2026, 9:05 p.m.");
+  expect(fechaHora()).toBe("—");
 });
 
 test("la cita usa solo los datos que hay y no duplica el punto", () => {
