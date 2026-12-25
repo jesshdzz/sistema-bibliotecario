@@ -163,7 +163,8 @@ export function PanelNoHabiles({
               <CamposNoHabil
                 key={altas}
                 alCambiar={alCambiar}
-                accion={<BotonEnviar>Agregar</BotonEnviar>}
+                // Ancho de «Guardando…»: que al guardar no se muevan los campos.
+                accion={<BotonEnviar className="min-w-36">Agregar</BotonEnviar>}
               >
                 <Calendario
                   grupos={grupos}
