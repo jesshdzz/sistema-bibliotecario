@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotonDevolver, Material } from "@/components/tabla-prestamos";
 import { Insignia } from "@/components/ui/insignia";
 import { Indicador } from "@/components/ui/movimiento";
 import { Mono, Tabla } from "@/components/ui/tabla";
@@ -63,33 +64,13 @@ export function CeldaUsuario({ usuario }: { usuario: Prestamo["usuario"] }) {
   );
 }
 
-export function CeldaMaterial({ p }: { p: Prestamo }) {
-  const fuera = p.estado === "activo" || p.estado === "vencido";
-  return (
-    <td className="min-w-48">
-      <ul className="space-y-1">
-        {p.titulos.map((t) => (
-          <li key={t.id}>
-            <p className="font-medium">{t.titulo}</p>
-            {fuera && (
-              <p className="text-base-content/70">
-                <Mono>{t.codigoBarras}</Mono>
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
-    </td>
-  );
-}
+export const CeldaMaterial = ({ p }: { p: Prestamo }) => (
+  <td className="min-w-48">
+    <Material prestamo={p} conCodigo />
+  </td>
+);
 
-export function TablaPendientes({
-  prestamos,
-  accion,
-}: {
-  prestamos: Prestamo[];
-  accion: (p: Prestamo) => React.ReactNode;
-}) {
+export function TablaPendientes({ prestamos }: { prestamos: Prestamo[] }) {
   return (
     <Tabla
       columnas={[
@@ -116,7 +97,9 @@ export function TablaPendientes({
               <span className="text-base-content/70">En plazo</span>
             )}
           </td>
-          <td>{accion(p)}</td>
+          <td>
+            <BotonDevolver prestamo={p} />
+          </td>
         </tr>
       ))}
     </Tabla>
