@@ -2,7 +2,7 @@ import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import { fecha, MODALIDADES, type Prestamo } from "@/lib/biblioteca";
+import { fechaHora, MODALIDADES, type Prestamo } from "@/lib/biblioteca";
 
 // shortcut: los botones no hacen nada en el prototipo; conectar a server actions.
 function Acciones({ p, admin }: { p: Prestamo; admin: boolean }) {
@@ -69,7 +69,7 @@ export function TablaPrestamos({
             ))}
           </td>
           <td className="whitespace-nowrap text-base-content/70">
-            {fecha(p.venceEn)}
+            {fechaHora(p.venceEn)}
           </td>
           <td>
             <InsigniaEstado estado={p.estado} />

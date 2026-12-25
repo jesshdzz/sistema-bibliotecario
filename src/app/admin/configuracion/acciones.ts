@@ -8,6 +8,10 @@ import { cambiosFormulario, GRUPOS, type Grupo } from "@/lib/parametros";
 import { exigir } from "@/lib/sesion";
 
 const noValido = (que: string) => ({ errores: { form: `${que} no válido.` } });
+const seMovieron = (n = 0) =>
+  n
+    ? ` ${n === 1 ? "1 préstamo cambió" : `${n} préstamos cambiaron`} de fecha.`
+    : "";
 const idOpcional = z.uuid().optional();
 const rangoGuardado = z.object({ del: z.iso.date(), al: z.iso.date() });
 const catalogos = z.enum(
@@ -31,7 +35,7 @@ export async function guardarParametros(
     cambiosFormulario(grupo as Grupo, f),
     usuario.id,
   );
-  return r.errores ? r : listo("Cambios guardados.");
+  return r.errores ? r : listo(`Cambios guardados.${seMovieron(r.movidos)}`);
 }
 
 export async function guardarValor(
@@ -75,13 +79,15 @@ export async function agregarNoHabiles(
   f: FormData,
 ): Promise<EstadoAccion> {
   const usuario = await exigir("gestion");
-  const { errores, agregados, repetidos } =
+  const { errores, agregados, repetidos, movidos } =
     await configuracion.agregarNoHabiles({
       entrada: Object.fromEntries(f),
       usuarioId: usuario.id,
     });
   if (errores) return { errores };
-  return listo(`Días agregados: ${agregados}.${yaEstaban(repetidos)}`);
+  return listo(
+    `Días agregados: ${agregados}.${yaEstaban(repetidos)}${seMovieron(movidos)}`,
+  );
 }
 
 export async function editarNoHabiles(
@@ -95,14 +101,16 @@ export async function editarNoHabiles(
     al: originalAl,
   });
   if (!original.success) return noValido("Rango");
-  const { errores, repetidos } = await configuracion.editarNoHabiles({
+  const { errores, repetidos, movidos } = await configuracion.editarNoHabiles({
     original: original.data,
     entrada,
     usuarioId: usuario.id,
   });
   if (errores?.form) refresh();
   if (errores) return { errores };
-  return listo(`Cambios guardados.${yaEstaban(repetidos)}`);
+  return listo(
+    `Cambios guardados.${yaEstaban(repetidos)}${seMovieron(movidos)}`,
+  );
 }
 
 export async function quitarNoHabiles(

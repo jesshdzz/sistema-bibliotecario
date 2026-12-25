@@ -7,10 +7,10 @@ import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
 import {
-  diasRetraso,
-  fecha,
+  fechaHora,
   normalizar,
   type Prestamo,
+  textoRetraso,
   uno,
 } from "@/lib/biblioteca";
 import { exigir } from "@/lib/sesion";
@@ -113,11 +113,11 @@ export default async function Devoluciones({
               <CeldaUsuario usuario={p.usuario} />
               <CeldaMaterial p={p} />
               <td className="whitespace-nowrap text-base-content/70">
-                {fecha(p.venceEn)}
+                {fechaHora(p.venceEn)}
               </td>
-              <td className="whitespace-nowrap">{fecha(p.devueltoEn)}</td>
+              <td className="whitespace-nowrap">{fechaHora(p.devueltoEn)}</td>
               <td>
-                {diasRetraso(p.venceEn, p.devueltoEn) > 0 ? (
+                {textoRetraso(p.venceEn, p.devueltoEn) ? (
                   <Insignia color="warning">Con retraso</Insignia>
                 ) : (
                   <Insignia>A tiempo</Insignia>

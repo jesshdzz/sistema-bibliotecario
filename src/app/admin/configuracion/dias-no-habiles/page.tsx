@@ -15,7 +15,7 @@ export default async function DiasNoHabiles() {
     <>
       <Encabezado
         titulo="Días no hábiles"
-        descripcion="Feriados y suspensiones: esos días no se presta ni vencen préstamos a domicilio. Se aplicarán cuando el sistema registre préstamos."
+        descripcion="Feriados y suspensiones: esos días no se presta. Los préstamos a domicilio que vencían en uno de ellos pasan al siguiente día en que se puedan devolver."
         volver="/admin/configuracion"
       />
       <PanelNoHabiles grupos={grupos} hoy={fechaLocal(new Date())} />

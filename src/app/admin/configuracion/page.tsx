@@ -9,8 +9,14 @@ import { AreaTexto, Entrada, Grupo, Opcion } from "@/components/ui/campo";
 import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
+import { Tabla } from "@/components/ui/tabla";
 import { Cifra, Tarjeta } from "@/components/ui/tarjeta";
-import { uno } from "@/lib/biblioteca";
+import {
+  MODALIDADES,
+  type Modalidad,
+  TIPOS_USUARIO,
+  uno,
+} from "@/lib/biblioteca";
 import { opcionesCatalogo } from "@/lib/catalogo";
 import { CATALOGOS, listarNoHabiles } from "@/lib/configuracion";
 import {
@@ -24,6 +30,7 @@ import {
 } from "@/lib/parametros";
 import { fechaLocal } from "@/lib/plazos";
 import { exigir } from "@/lib/sesion";
+import type { TipoUsuario } from "@/lib/usuarios";
 import { Pestanas } from "../prestamos/celdas";
 import { guardarParametros } from "./acciones";
 import { EditorHorario } from "./editor-horario";
@@ -47,11 +54,11 @@ const PESTANA_DE: Record<GrupoParametros, Pestana> = {
   libros: "libros",
 };
 
-const SIN_PRESTAMOS =
-  "Se aplicarán cuando el sistema registre préstamos; mientras tanto, ya puedes dejarlos listos.";
 const NOTAS: Partial<Record<GrupoParametros, string>> = {
-  prestamos: SIN_PRESTAMOS,
-  sanciones: SIN_PRESTAMOS,
+  prestamos:
+    "Solo cambian los préstamos nuevos: los que ya se entregaron conservan su fecha de devolución.",
+  sanciones:
+    "Se aplicarán cuando el sistema registre sanciones; mientras tanto, ya puedes dejarlos listos.",
   registro:
     "Solo cambian los registros nuevos. Escribe un dominio por línea, sin la arroba.",
 };
@@ -81,9 +88,43 @@ function CamposObligatorios({ valor }: { valor: string[] }) {
   );
 }
 
+const POR_TIPO = "usuarios.modalidades_por_tipo";
+
+function ModalidadesPorTipo({ valor }: { valor: Parametros[typeof POR_TIPO] }) {
+  const modalidades = Object.entries(MODALIDADES) as [Modalidad, string][];
+  return (
+    <Grupo etiqueta={PARAMETROS[POR_TIPO].etiqueta}>
+      <Tabla columnas={["Tipo", ...modalidades.map(([, m]) => m)]}>
+        {(Object.entries(TIPOS_USUARIO) as [TipoUsuario, string][]).map(
+          ([tipo, nombre]) => (
+            <tr key={tipo}>
+              <th scope="row">{nombre}</th>
+              {modalidades.map(([modalidad, etiqueta]) => (
+                <td key={modalidad}>
+                  <Opcion
+                    tipo="checkbox"
+                    name={`${POR_TIPO}.${tipo}`}
+                    value={modalidad}
+                    defaultChecked={valor[tipo].includes(modalidad)}
+                    etiqueta={
+                      <span className="sr-only">{`${nombre}: ${etiqueta}`}</span>
+                    }
+                  />
+                </td>
+              ))}
+            </tr>
+          ),
+        )}
+      </Tabla>
+      <ErrorCampo nombre={POR_TIPO} />
+    </Grupo>
+  );
+}
+
 function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
   if (clave === "formulario.campos_obligatorios")
     return <CamposObligatorios valor={valores[clave]} />;
+  if (clave === POR_TIPO) return <ModalidadesPorTipo valor={valores[clave]} />;
   const { etiqueta } = PARAMETROS[clave];
   const valor =
     clave === "registro.semestre_max"

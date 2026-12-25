@@ -44,7 +44,7 @@ export function BuscadorIsbn({
         <Boton
           type="submit"
           variante="contorno"
-          className="mb-1"
+          className="mb-1 min-w-34"
           ocupado={buscando ? "Buscando…" : undefined}
         >
           Buscar datos

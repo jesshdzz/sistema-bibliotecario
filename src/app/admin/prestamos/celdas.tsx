@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Insignia } from "@/components/ui/insignia";
 import { Indicador } from "@/components/ui/movimiento";
 import { Mono, Tabla } from "@/components/ui/tabla";
-import { dias, diasRetraso, fecha, type Prestamo } from "@/lib/biblioteca";
+import { fechaHora, type Prestamo, textoRetraso } from "@/lib/biblioteca";
 
 export function Pestanas({
   filtros,
@@ -108,10 +108,10 @@ export function TablaPendientes({
           </td>
           <CeldaUsuario usuario={p.usuario} />
           <CeldaMaterial p={p} />
-          <td className="whitespace-nowrap">{fecha(p.venceEn)}</td>
+          <td className="whitespace-nowrap">{fechaHora(p.venceEn)}</td>
           <td className="whitespace-nowrap">
-            {diasRetraso(p.venceEn) > 0 ? (
-              <Insignia color="error">{dias(diasRetraso(p.venceEn))}</Insignia>
+            {p.estado === "vencido" ? (
+              <Insignia color="error">{textoRetraso(p.venceEn)}</Insignia>
             ) : (
               <span className="text-base-content/70">En plazo</span>
             )}
