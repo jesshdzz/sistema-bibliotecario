@@ -71,9 +71,10 @@ Maintain an authoritative, academic aesthetic. Avoid overly rounded "pill" shape
 
 Views compose the primitives in `src/components/ui/`; they never write DaisyUI control classes (`btn`, `input`, `select`, `textarea`, `badge`, `alert`, `fieldset`, empty-state `tarjeta p-6`) directly.
 
-- `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`, `pista`, `bloqueo`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
+- `Boton` (`variante` solido|contorno|texto, `color`, `tamano`, `anchoCompleto`, `pista`, `bloqueo`, `ocupado`; `href` renders a Link), `clasesBoton` (button look on a non-button element).
 - Tooltips (`src/components/ui/pista.tsx`): `pista` on a `Boton` whose label is not enough; `ConPista` around text or a badge (it adds a tab stop, so never on something repeated in every row); `Pista` for any other control. One short sentence that adds something the screen does not say. Never `title` nor DaisyUI `tooltip` (clipped inside tables, no keyboard or touch). Help needed to fill a field is visible text (`ayuda`), not a tooltip.
-- Blocked actions: pass the reason as `bloqueo` (why, and when it will be possible); it disables the button and shows the reason in a tooltip. Never a bare `disabled` for a rule the user cannot see; `disabled` alone is for work in progress. `BotonEnviar` already does it.
+- Blocked actions: pass the reason as `bloqueo` (why, and when it will be possible); it disables the button and shows the reason in a tooltip. Never a bare `disabled` for a rule the user cannot see; `BotonEnviar` already does it.
+- Work in progress: pass what is being done as `ocupado` ("Guardando…") while it lasts; it disables the button and replaces its label, with a spinner. `BotonEnviar` already does it (`ocupado` changes the text: "Eliminando…"). Outside a button, `Cargando` (`src/components/ui/cargando.tsx`) next to a text. If the request fails, the button must be usable again.
 - `Campo` (`ayuda`, `error`, `obligatorio`), `Entrada`, `Selector`, `AreaTexto`, `Grupo` (`error`, `nombre`) + `Opcion` (radio/checkbox), `Segmentado` (pick one), `Interruptores` (joined toggles, each on or off).
 - `EntradaContrasena` (client component, `src/components/ui/entrada-contrasena.tsx`): every password field, inside `Campo`, with `aria-label` repeating its label (otherwise the button's name is added to it); never `Entrada type="password"`. It has a show/hide button and turns off spellcheck, autocapitalize and autocorrect. Setting a new password uses `CamposContrasenaNueva` (`src/components/campos-contrasena-nueva.tsx`): the password and its confirmation, with a live checklist of the rules in `src/lib/contrasena.ts` and of the match.
 - `EntradaRestringida` (client component, `src/components/ui/entrada-restringida.tsx`): any field that only takes some characters, with `admite` (`digitos`, `isbn`, `anio`, `nombre`, `sinDigitos`; `src/lib/formatos.ts`). It drops the rest while typing or pasting, also in `type="number"`; the server still validates with the same rules. Fields that hold numbers legitimately (author, publisher, edition, subject) stay as `Entrada`.
@@ -102,14 +103,30 @@ Views compose the primitives in `src/components/ui/`; they never write DaisyUI c
 
 ## 6. Motion
 
-Only as an answer to something the user did, 400 ms at most, with `ease-suave`. No entrance animations on load or scroll, no hover effects on cards. No animation library: React `<ViewTransition>` and the utilities in `globals.css`, which already honor `prefers-reduced-motion`.
+Motion is part of the design: use it to answer an action, show that the system is working, connect two states, guide the eye or give a page its entrance. If an animation does none of these, leave it out.
+
+- **Duration:** 100-200 ms for hover, press and color; 200-300 ms for something that appears or leaves; 300-450 ms for pages, panels and elements that travel; up to 700 ms for page entrances (including the stagger, 40-60 ms per item) and charts. Exits are shorter than entrances. Easing: `ease-suave`.
+- **Entrances (load or scroll):** welcome on public pages, once per visit. On staff screens keep them short: they are seen all day. Never make the user wait: text and controls work from the first frame, and the main heading and the search box are never hidden at the start.
+- **Hover:** cards may react only if the whole card is a link.
+- **Loops:** only while something is loading or being saved.
+- **Performance:** animate `opacity`, `translate`, `scale` and `rotate`, not `width`, `height` or `top` (`despliega` and `Fila` are the exceptions: what is below must follow).
+- **`prefers-reduced-motion`:** `globals.css` already removes the movement from transitions and view transitions and keeps their fades and color changes. It does not cover CSS `animation` (put it inside `@media (prefers-reduced-motion: no-preference)`) nor `element.animate()` (check `matchMedia`, as `entrada-numero.tsx` does). The element's own style is its final, visible state: without animation nothing stays hidden.
+- **Tools, in this order:** the utilities in `globals.css`, CSS, React `<ViewTransition>`, and an animation library when those cannot do it (springs, gestures, interruptible sequences).
+
+What already exists:
 
 | Case | Use |
 | --- | --- |
 | Page change | Automatic: `TransicionPagina`, in the layouts, crossfades |
+| Waiting for a page (link, search, `router.push`) | Automatic: `BarraCarga`, in the root layout, after 150 ms. No `loading.tsx` where `EtiquetaLomo` travels: the fallback breaks the pair |
 | Link that enters a detail page | `transitionTypes={["adelante"]}`; `Volver` already carries `atras` |
-| Results that change in place (filters, sort, page) | `Fundido` with `clave` = the criteria |
+| Results that change in place (filters, sort, page) | `Fundido` with `clave` = the criteria, around the empty state too |
 | Active tab or nav link | `Indicador`: the underline slides; its `nombre` is unique per page |
 | Same title in a list and in its record | `EtiquetaLomo` with `titulo={id}`: the spine label travels between them |
 | Something appears after an action (message, fields) | class `aparece` |
-| `<details>` | class `despliega` |
+| Bar of a chart | class `crece` with its origin and `--desde` (`origin-left [--desde:0_1]`), inside a `Fundido` if it has filters |
+| Icon stroke that marks something as done | class `dibuja` on the `path`, with `pathLength={1}` |
+| `<details>` | class `despliega`; as a menu, `Desplegable` (it already fades in and out) |
+| Rows that are added and removed in a form | `useFilas` + `Fila` (`src/components/filas.tsx`): they open and close in place |
+| Entrance of the home page | `estante` (spine labels settle one after another, only on the first load) and `asoma` (children appear as they scroll into view), both with `escalonado` for the order |
+| Months of `Calendario` | They slide to the side chosen: `ViewTransition` + `addTransitionType` |
