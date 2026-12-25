@@ -82,7 +82,7 @@ En `horarios.csv`, la columna `horario` es el periodo para reservar y la entrega
 
 ## Cambios de estado
 
-Todo cambio de estado de un préstamo pasa por **una sola función transaccional** de la capa de servicio, que actualiza juntas las tres tablas: `prestamo` (estado y fechas), `prestamo_item` (`vivo` y datos de devolución) y `ejemplar` (`estado`). Ninguna pantalla, acción ni tarea programada escribe esos campos por su cuenta. La función todavía no existe: se escribe con circulación (RF-18 a RF-25).
+Todo cambio de estado de un préstamo pasa por **una sola función transaccional** de la capa de servicio, que actualiza juntas las tres tablas: `prestamo` (estado y fechas), `prestamo_item` (`vivo` y datos de devolución) y `ejemplar` (`estado`). Ninguna pantalla, acción ni tarea programada escribe esos campos por su cuenta. Es `cambiarEstado`, en `src/lib/prestamos.ts` (2026-12-24): cubre la entrega directa, la devolución y el recálculo; las transiciones de `pre_prestamo` se agregan ahí con la solicitud en línea (RF-18).
 
 La base rechaza lo que quede a medias (`01-dominio.md`, Invariantes). La regla entre préstamo e ítems se revisa al hacer commit, así que el orden de las escrituras no importa, pero el error llega en el commit: el servicio debe atraparlo ahí. La base **no** revisa que `ejemplar.estado` coincida con el préstamo; eso depende de esta función.
 
