@@ -9,8 +9,8 @@ import {
 } from "./biblioteca";
 import { getCarreras } from "./carreras";
 import type { Errores } from "./catalogo";
-import { contiene, textoBuscado } from "./formatos";
-import { estadoVisible } from "./prestamos";
+import { textoBuscado } from "./formatos";
+import { coincidePersona, estadoVisible } from "./prestamos";
 import { type Carreras, datosRegistro } from "./registro";
 
 export type Rol = (typeof schema.rolUsuario.enumValues)[number];
@@ -132,13 +132,7 @@ export async function buscarUsuarios({
 }> {
   const texto = textoBuscado(q);
   const donde = and(
-    ...texto
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(
-        (palabra) =>
-          sql`normalizar(concat_ws(' ', ${user.name}, ${user.email}, ${user.matricula}, ${user.numeroTrabajador})) like normalizar(${contiene(palabra)})`,
-      ),
+    coincidePersona(texto),
     esRol(rol) ? eq(user.rol, rol) : undefined,
     pendientes ? ne(user.tipoSolicitado, user.tipoUsuario) : undefined,
   );

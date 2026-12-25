@@ -4,7 +4,6 @@ import {
   count,
   desc,
   eq,
-  ilike,
   inArray,
   isNotNull,
   ne,
@@ -750,6 +749,18 @@ export async function listarPrestamos({
   };
 }
 
+/** Todas las palabras en los datos de la persona, sin importar el orden ni los acentos. */
+export const coincidePersona = (texto: string) =>
+  and(
+    ...texto
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(
+        (palabra) =>
+          sql`normalizar(concat_ws(' ', ${user.name}, ${user.email}, ${user.matricula}, ${user.numeroTrabajador})) like normalizar(${contiene(palabra)})`,
+      ),
+  );
+
 function coincide(q?: string) {
   const texto = textoBuscado(q);
   if (!texto) return undefined;
@@ -759,7 +770,7 @@ function coincide(q?: string) {
         eq(user.matricula, texto),
         eq(user.numeroTrabajador, texto),
       )
-    : or(ilike(user.name, contiene(texto)), ilike(user.email, contiene(texto)));
+    : coincidePersona(texto);
 }
 
 export async function contarPorEstado(
