@@ -3,42 +3,34 @@ import { notFound } from "next/navigation";
 import { AvisoGuardado } from "@/components/aviso-guardado";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Alerta } from "@/components/ui/alerta";
+import { Boton } from "@/components/ui/boton";
 import { Dato, Encabezado, Seccion } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
 import {
-  esTrabajador,
-  type Prestamo,
+  ESTADOS_CERRADOS,
+  ESTADOS_VIVOS,
   ROLES,
   TIPOS_USUARIO,
   uno,
 } from "@/lib/biblioteca";
 import { getCarreras } from "@/lib/carreras";
 import { puede } from "@/lib/permisos";
-import type { Carreras } from "@/lib/registro";
+import { credencialPendiente, listarPrestamos } from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
-import { type DetalleUsuario as Detalle, obtenerUsuario } from "@/lib/usuarios";
-import { CambiarRol, ValidarTipo } from "./formularios-usuario";
+import { obtenerUsuario, resumenUsuario } from "@/lib/usuarios";
+import {
+  CambiarRol,
+  CredencialPendiente,
+  ValidarTipo,
+} from "./formularios-usuario";
 
 export const metadata: Metadata = { title: "Detalle de usuario" };
 
 const AVISOS: Record<string, string> = {
   tipo_validado: "Tipo validado.",
   rol_actualizado: "Rol actualizado.",
+  credencial_entregada: "Credencial entregada.",
 };
-
-/** Lo declarado (o ya validado) en una línea: «Alumno · 2021020304 · ICO · 5.º semestre». */
-function resumen(u: Detalle, carreras: Carreras) {
-  const partes: (string | number | null)[] = [TIPOS_USUARIO[u.tipoSolicitado]];
-  if (u.tipoSolicitado === "alumno")
-    partes.push(
-      u.matricula,
-      u.carrera && (carreras.get(u.carrera)?.etiqueta ?? u.carrera),
-      u.semestre && `${u.semestre}.º semestre`,
-    );
-  if (esTrabajador(u.tipoSolicitado))
-    partes.push(u.numeroTrabajador && `Nº ${u.numeroTrabajador}`);
-  return partes.filter(Boolean).join(" · ");
-}
 
 export default async function DetalleUsuario({
   params,
@@ -51,13 +43,25 @@ export default async function DetalleUsuario({
   if (!u) notFound();
   const carreras = await getCarreras(u.carrera);
   const pendiente = u.tipoSolicitado !== u.tipoUsuario;
-  // shortcut: sin préstamos hasta circulación (RF-18); conectar a la tabla `prestamo` entonces.
-  const vigente: Prestamo[] = [];
-  const historial: Prestamo[] = [];
+  const [vigente, historial, credencial] = await Promise.all([
+    listarPrestamos({ usuarioId: id, estados: ESTADOS_VIVOS }),
+    listarPrestamos({ usuarioId: id, estados: ESTADOS_CERRADOS }),
+    credencialPendiente(id),
+  ]);
 
   return (
     <>
-      <Encabezado titulo={u.nombre} volver="/admin/usuarios" />
+      <Encabezado
+        titulo={u.nombre}
+        volver="/admin/usuarios"
+        accion={
+          vigente.total === 0 && (
+            <Boton href={`/admin/prestamos/nuevo?usuario=${u.id}`}>
+              Prestar
+            </Boton>
+          )
+        }
+      />
 
       {aviso && <AvisoGuardado>{aviso}</AvisoGuardado>}
 
@@ -71,9 +75,21 @@ export default async function DetalleUsuario({
           {pendiente && ` · pide ${TIPOS_USUARIO[u.tipoSolicitado]}`}
         </Dato>
         <Dato etiqueta={pendiente ? "Declaró" : "Datos"}>
-          {resumen(u, carreras)}
+          {resumenUsuario(u, carreras, u.tipoSolicitado)}
         </Dato>
       </dl>
+
+      {credencial && (
+        <Seccion titulo="Credencial">
+          <Tarjeta className="p-6">
+            <CredencialPendiente
+              usuarioId={u.id}
+              prestamoId={credencial.id}
+              folio={credencial.folio}
+            />
+          </Tarjeta>
+        </Seccion>
+      )}
 
       <Seccion titulo="Tipo de usuario">
         {u.id === usuario.id ? (
@@ -96,11 +112,17 @@ export default async function DetalleUsuario({
       )}
 
       <Seccion titulo="Préstamo vigente">
-        <TablaPrestamos admin conUsuario={false} prestamos={vigente} />
+        <TablaPrestamos admin conUsuario={false} prestamos={vigente.filas} />
       </Seccion>
 
       <Seccion titulo="Historial de préstamos">
-        <TablaPrestamos admin conUsuario={false} prestamos={historial} />
+        <TablaPrestamos admin conUsuario={false} prestamos={historial.filas} />
+        {historial.total > historial.filas.length && (
+          <p className="mt-3 text-sm text-base-content/70">
+            Se ven los {historial.filas.length} más recientes de{" "}
+            {historial.total}.
+          </p>
+        )}
       </Seccion>
     </>
   );

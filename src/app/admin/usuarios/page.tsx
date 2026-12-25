@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Opcion, Selector } from "@/components/ui/campo";
+import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Fundido } from "@/components/ui/movimiento";
 import { Encabezado } from "@/components/ui/pagina";
 import { Paginacion } from "@/components/ui/paginacion";
@@ -144,8 +145,14 @@ export default async function Usuarios({
                   </td>
                   <td>{ROLES[u.rol]}</td>
                   <td>
-                    {/* shortcut: sin préstamos hasta circulación (RF-18) */}
-                    <span className="text-base-content/70">Ninguno</span>
+                    {u.prestamo ? (
+                      <span className="flex items-center gap-2">
+                        <Mono>{u.prestamo.folio}</Mono>
+                        <InsigniaEstado estado={u.prestamo.estado} />
+                      </span>
+                    ) : (
+                      <span className="text-base-content/70">Ninguno</span>
+                    )}
                   </td>
                 </tr>
               ))}

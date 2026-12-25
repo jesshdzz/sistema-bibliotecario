@@ -10,7 +10,8 @@ import { Grupo, Opcion, Selector } from "@/components/ui/campo";
 import { EntradaRestringida } from "@/components/ui/entrada-restringida";
 import { esTrabajador, ROLES, TIPOS_USUARIO } from "@/lib/biblioteca";
 import type { Carreras } from "@/lib/registro";
-import type { DetalleUsuario, Rol, TipoUsuario } from "@/lib/usuarios";
+import type { FilaUsuario, Rol, TipoUsuario } from "@/lib/usuarios";
+import { entregarCredencial } from "../../prestamos/acciones";
 import { cambiarRol, validarTipo } from "../acciones";
 
 /** El bibliotecario corrige lo declarado contra la credencial y valida el tipo (RF-57). */
@@ -18,7 +19,7 @@ export function ValidarTipo({
   usuario,
   carreras,
 }: {
-  usuario: DetalleUsuario;
+  usuario: FilaUsuario;
   carreras: Carreras;
 }) {
   const [tipo, setTipo] = useState<TipoUsuario>(usuario.tipoSolicitado);
@@ -127,6 +128,30 @@ export function CambiarRol({ id, rol }: { id: string; rol: Rol }) {
           <BotonEnviar>Cambiar rol</BotonEnviar>
         </div>
       </div>
+    </FormularioAccion>
+  );
+}
+
+/** Se quedó en la biblioteca al cerrar el préstamo, por ejemplo porque devolvió otra persona (P15). */
+export function CredencialPendiente({
+  usuarioId,
+  prestamoId,
+  folio,
+}: {
+  usuarioId: string;
+  prestamoId: string;
+  folio: number;
+}) {
+  return (
+    <FormularioAccion
+      accion={entregarCredencial}
+      exigirCambios={false}
+      className="flex flex-wrap items-center justify-between gap-4"
+    >
+      <input type="hidden" name="usuario" value={usuarioId} />
+      <input type="hidden" name="prestamo" value={prestamoId} />
+      <p>Su credencial está en la biblioteca desde el préstamo {folio}.</p>
+      <BotonEnviar>Marcar como entregada</BotonEnviar>
     </FormularioAccion>
   );
 }
