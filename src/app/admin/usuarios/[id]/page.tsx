@@ -116,7 +116,7 @@ export default async function DetalleUsuario({
       </Seccion>
 
       <Seccion titulo="Historial de préstamos">
-        <TablaPrestamos admin conUsuario={false} prestamos={historial.filas} />
+        <TablaPrestamos prestamos={historial.filas} />
         {historial.total > historial.filas.length && (
           <p className="mt-3 text-sm text-base-content/70">
             Se ven los {historial.filas.length} más recientes de{" "}

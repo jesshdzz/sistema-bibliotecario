@@ -319,9 +319,16 @@ export function PanelPrestamo({
                 numero={3}
                 estado="hecho"
                 titulo={
-                  <strong className="font-semibold">
-                    {MODALIDADES[actual.modalidad]}
-                  </strong>
+                  <>
+                    <strong className="font-semibold">
+                      {MODALIDADES[actual.modalidad]}
+                    </strong>
+                    {actual.vence && (
+                      <span className="text-base-content/70">
+                        , vence {actual.vence.frase}
+                      </span>
+                    )}
+                  </>
                 }
                 accion={
                   <Boton
@@ -371,7 +378,9 @@ export function PanelPrestamo({
                                 {o.bloqueo ??
                                   (o.vence
                                     ? `Vence ${o.vence.frase}`
-                                    : "Tú eliges la fecha de devolución")}
+                                    : fechaValida
+                                      ? `Vence el ${dia(fechaValida)}, al cierre`
+                                      : "Tú eliges la fecha de devolución")}
                               </span>
                             </span>
                           }
