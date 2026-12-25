@@ -834,11 +834,11 @@ describe("leer préstamos", () => {
     });
   });
 
-  it("busca por folio exacto, nombre, matrícula o número de trabajador", async () => {
+  it("busca por folio exacto, nombre sin acentos ni orden, matrícula o número de trabajador", async () => {
     const p = await guardado({ venceEn: FUTURO });
     await db
       .update(user)
-      .set({ name: "Ana Ruiz", matricula: "2022020011" })
+      .set({ name: "Ana Ruíz", matricula: "2022020011" })
       .where(eq(user.id, p.usuarioId));
     const q = await guardado({ venceEn: PASADO, tipo: "profesor" });
     await db
@@ -849,6 +849,8 @@ describe("leer préstamos", () => {
       ["1", [1]],
       [" 2 ", [2]],
       ["ruiz", [1]],
+      ["RUIZ  aná", [1]],
+      ["ruiz luis", []],
       ["2022020011", [1]],
       ["3141", [2]],
       ["100%", [2]],
@@ -856,7 +858,7 @@ describe("leer préstamos", () => {
       ["\0", [2, 1]],
     ] as const)
       expect(await folios({ q: texto }), texto).toEqual(esperado);
-    expect(await contarPorEstado("ruiz")).toMatchObject({
+    expect(await contarPorEstado("ruiz ana")).toMatchObject({
       activo: 1,
       vencido: 0,
     });

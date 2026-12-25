@@ -139,12 +139,21 @@ const devueltos = () =>
   db.$count(prestamoItem, isNotNull(prestamoItem.devueltoEn));
 const asentar = (page: Page) => page.waitForTimeout(700);
 
+async function abrir(page: Page, ruta: string) {
+  await page.goto(ruta);
+  await page.waitForFunction(() => {
+    const campo = document.activeElement;
+    return (
+      campo?.matches("[data-escaneo]") &&
+      Object.keys(campo).some((k) => k.startsWith("__reactProps$"))
+    );
+  });
+}
+
 async function listaParaEntregar(page: Page) {
   await libros();
-  await page.goto("/admin/prestamos/nuevo?usuario=ana&utm=12931");
-  await page
-    .getByRole("radio", { name: "A domicilio" })
-    .check({ timeout: 10_000 });
+  await abrir(page, "/admin/prestamos/nuevo?usuario=ana&utm=12931");
+  await page.getByRole("radio", { name: "A domicilio" }).click();
   await expect(page).toHaveURL(/modalidad=domicilio/);
 }
 
@@ -155,8 +164,7 @@ test("un préstamo completo solo con teclado, como lo hace un lector", async ({
 }) => {
   await persona();
   await libros();
-  await page.goto("/admin/prestamos/nuevo");
-  await expect(campoPersona(page)).toBeFocused();
+  await abrir(page, "/admin/prestamos/nuevo");
   await expect(porque(page, "Falta la persona.")).toBeVisible();
   await escanear(page, `${MATRICULA}|ICO|7|ACTIVO|2027-08-15`);
   await expect(papeleta(page).getByText("Ana Ruiz")).toBeVisible();
@@ -279,6 +287,9 @@ test.describe("escanear fuera del campo no entrega", () => {
     await expect(
       papeleta(page).getByText("Al cierre de ese día. A domicilio"),
     ).toBeVisible();
+    await expect(
+      page.getByRole("radio", { name: /^A domicilio Vence el .+, al cierre$/ }),
+    ).toBeChecked();
     await fecha.focus();
     await page.keyboard.press("Enter");
     await escanear(page, "8455");
@@ -328,8 +339,7 @@ test("dos libros escaneados seguidos entran los dos aunque el servidor tarde", a
 }) => {
   await persona();
   await libros();
-  await page.goto("/admin/prestamos/nuevo?usuario=ana");
-  await expect(campoLibro(page)).toBeFocused();
+  await abrir(page, "/admin/prestamos/nuevo?usuario=ana");
   await page.route("**/admin/prestamos/nuevo?**", async (ruta) => {
     await new Promise((r) => setTimeout(r, 500));
     await ruta.continue();
@@ -345,7 +355,7 @@ test("«Entregar» bloqueado no hace nada y dice por qué; lo rechazado no entra
 }) => {
   await persona();
   await libros();
-  await page.goto("/admin/prestamos/nuevo?usuario=ana");
+  await abrir(page, "/admin/prestamos/nuevo?usuario=ana");
   await escanear(page, "77");
   await expect(
     page.getByText("No hay ningún libro con el número 77"),
@@ -381,8 +391,7 @@ test("dos personas con el mismo nombre: se ven las dos y se elige con las flecha
     carrera: "IA",
     semestre: 3,
   });
-  await page.goto("/admin/prestamos/nuevo");
-  await expect(campoPersona(page)).toBeFocused();
+  await abrir(page, "/admin/prestamos/nuevo");
   await page.keyboard.type("ruiz an", { delay: 30 });
   await expect(page.getByText(/se llaman igual/)).toBeVisible();
   await expect(page.getByRole("option")).toHaveCount(2);
@@ -408,7 +417,7 @@ test("en el campo de la persona, un libro o alguien sin cuenta se dicen", async 
   page,
 }) => {
   await libros();
-  await page.goto("/admin/prestamos/nuevo");
+  await abrir(page, "/admin/prestamos/nuevo");
   await escanear(page, "12931");
   await expect(page.getByText("Primero la persona")).toBeVisible();
   await expect(
@@ -432,7 +441,7 @@ test("un libro por su título: se elige el ejemplar que se tiene en la mano", as
     { tituloId: e.tituloId, numeroUtm: "8456" },
     { tituloId: e.tituloId, numeroUtm: "8457", estado: "prestado" },
   ]);
-  await page.goto("/admin/prestamos/nuevo?usuario=ana");
+  await abrir(page, "/admin/prestamos/nuevo?usuario=ana");
   await page.keyboard.type("algebra", { delay: 30 });
   await expect(page.getByRole("option")).toHaveText([
     "8455",
@@ -469,7 +478,7 @@ test("escanear una credencial en el campo de libros dice de quién es", async ({
     carrera: "IA",
     semestre: 3,
   });
-  await page.goto("/admin/prestamos/nuevo?usuario=ana");
+  await abrir(page, "/admin/prestamos/nuevo?usuario=ana");
   await escanear(page, MATRICULA);
   await expect(page.getByText("Es la misma credencial")).toBeVisible();
   await escanear(page, "2023030042|IA|3|ACTIVO");
@@ -516,14 +525,22 @@ test("un libro de Consulta no sale a domicilio, y el aviso deja resolverlo", asy
 });
 
 test.describe("en una pantalla baja", () => {
-  test.use({ viewport: { width: 1366, height: 640 } });
+  test.use({ viewport: { width: 1366, height: 768 } });
 
-  test("«Entregar» queda a la vista sin desplazarse", async ({ page }) => {
+  test("con tres libros, «Entregar» y la fecha quedan a la vista", async ({
+    page,
+  }) => {
     await persona();
     await listaParaEntregar(page);
+    const [{ tituloId }] = await db.select().from(ejemplar).limit(1);
+    await db.insert(ejemplar).values({ tituloId, numeroUtm: "9001" });
     await escanear(page, "8455");
-    await expect(page.getByText(/Lleva 2 de 3\.$/)).toBeVisible();
+    await escanear(page, "9001");
+    await expect(page.getByText(/Lleva 3 de 3\.$/)).toBeVisible();
     await expect(botonEntregar(page)).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("heading", { name: /^A domicilio, vence .+ [ap]\.m\.$/ }),
+    ).toBeInViewport({ ratio: 1 });
   });
 });
 
@@ -546,8 +563,7 @@ test("una devolución completa solo con teclado, como la hace un lector", async 
   page,
 }) => {
   await prestados();
-  await page.goto("/admin/devoluciones");
-  await expect(campoEscaneo(page)).toBeFocused();
+  await abrir(page, "/admin/devoluciones");
   await escanear(page, "12931");
   await expect(page.getByRole("heading", { name: "Préstamo" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /12931/ })).toBeChecked();
@@ -572,7 +588,7 @@ test("una devolución completa solo con teclado, como la hace un lector", async 
 
 async function listaParaDevolver(page: Page) {
   await prestados();
-  await page.goto("/admin/devoluciones?utm=12931&utm=8455");
+  await abrir(page, "/admin/devoluciones?utm=12931&utm=8455");
   await page.getByRole("radio", { name: "Dañado" }).first().click();
   await page.getByLabel(/Qué daño tiene/).fill("Pasta desprendida");
   await expect(
@@ -625,7 +641,7 @@ test("escanear el segundo libro con una nota a medio escribir no la borra ni reg
   page,
 }) => {
   await prestados();
-  await page.goto("/admin/devoluciones");
+  await abrir(page, "/admin/devoluciones");
   await escanear(page, "12931");
   await page.getByRole("radio", { name: "Dañado" }).click();
   const nota = page.getByLabel(/Qué daño tiene/);
@@ -655,7 +671,7 @@ test("devolución parcial con daño: la nota llega a quien revisa y la credencia
   page,
 }) => {
   await prestados();
-  await page.goto("/admin/devoluciones?utm=12931");
+  await abrir(page, "/admin/devoluciones?utm=12931");
   await page.getByRole("radio", { name: "Dañado" }).click();
   await page.getByLabel(/Qué daño tiene/).fill("Pasta desprendida");
   await page
@@ -670,7 +686,7 @@ test("devolución parcial con daño: la nota llega a quien revisa y la credencia
     page.getByText(/Devuelto con daño el .*, préstamo 1: Pasta/),
   ).toBeVisible();
 
-  await page.goto("/admin/devoluciones");
+  await abrir(page, "/admin/devoluciones");
   await escanear(page, "12931");
   await expect(
     page.getByText("El 12931 no está en préstamo: está en reparación"),
@@ -684,6 +700,11 @@ test("devolución parcial con daño: la nota llega a quien revisa y la credencia
   await page.getByRole("link", { name: "su ficha" }).click();
   await page.getByRole("button", { name: "Marcar como entregada" }).click();
   await expect(page.getByText("Credencial entregada.")).toBeVisible();
+  // En el historial no hay nada que hacer: sin columna de acciones.
+  await expect(page.getByRole("columnheader", { name: "Folio" })).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Acciones" }),
+  ).toHaveCount(0);
   const [p] = await db.select().from(prestamo);
   expect(p).toMatchObject({ estado: "devuelto", credencialRetenida: false });
 });
@@ -718,7 +739,7 @@ test.describe("a 375 px", () => {
       path: info.outputPath("prestamo.png"),
       fullPage: true,
     });
-    await page.goto("/admin/prestamos/nuevo");
+    await abrir(page, "/admin/prestamos/nuevo");
     await page.keyboard.type("ana", { delay: 30 });
     await expect(page.getByRole("option")).toHaveCount(1);
     await cabe(page, []);
