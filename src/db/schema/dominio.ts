@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth";
+import { tipoUsuario, user } from "./auth";
 
 export const tipoMaterial = pgEnum("tipo_material", [
   "libro",
@@ -313,9 +313,38 @@ export const prestamoItem = pgTable(
       .on(t.ejemplarId)
       .where(sql`${t.vivo} = true`),
     index("prestamo_item_prestamo_idx").on(t.prestamoId),
+    index("prestamo_item_ejemplar_idx").on(t.ejemplarId),
     check(
       "prestamo_item_vivo_sin_devolucion",
       sql`not ${t.vivo} or ${t.devueltoEn} is null`,
+    ),
+  ],
+);
+
+// Préstamos del sistema anterior, uno por libro y sin datos personales (Q29): solo para estadísticas.
+// La llena scripts/migracion/prestamos.ts y nadie más la escribe.
+export const prestamoHeredado = pgTable(
+  "prestamo_heredado",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tituloId: uuid("titulo_id")
+      .notNull()
+      .references(() => titulo.id, { onDelete: "restrict" }),
+    ejemplarId: uuid("ejemplar_id").references(() => ejemplar.id, {
+      onDelete: "restrict",
+    }),
+    modalidad: modalidadPrestamo("modalidad"),
+    // Nulo es el código 3 del sistema anterior: una cuenta institucional, no una persona (Q30).
+    tipoUsuario: tipoUsuario("tipo_usuario"),
+    prestadoEn: timestamp("prestado_en", { withTimezone: true }).notNull(),
+    devueltoEn: timestamp("devuelto_en", { withTimezone: true }),
+  },
+  (t) => [
+    index("prestamo_heredado_titulo_idx").on(t.tituloId),
+    index("prestamo_heredado_ejemplar_idx").on(t.ejemplarId),
+    check(
+      "prestamo_heredado_fechas",
+      sql`${t.devueltoEn} is null or ${t.devueltoEn} >= ${t.prestadoEn}`,
     ),
   ],
 );

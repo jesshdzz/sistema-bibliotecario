@@ -1,4 +1,14 @@
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  inArray,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -219,6 +229,18 @@ export function validarEjemplares(
 export const faltaConfirmar = (avisos: Aviso[], aceptados: string[]) =>
   avisos.some((a) => !aceptados.includes(a.clave ?? a.texto));
 
+/** Por qué no se puede eliminar un título; nada si se puede. */
+export const bloqueoEliminar = (
+  t: { migrado: boolean; conHistorial: boolean },
+  /** `historialHeredadoCargado()`: sin él no se sabe si un migrado tuvo préstamos. */
+  heredadoCargado: boolean,
+) =>
+  t.migrado && !heredadoCargado
+    ? "Título migrado del sistema anterior: no se puede eliminar hasta migrar su historial de préstamos."
+    : t.conHistorial
+      ? "El título tiene historial de préstamos: da de baja sus ejemplares."
+      : undefined;
+
 // ---------- Servicio (BD) ----------
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -228,12 +250,39 @@ const {
   tituloMateria,
   ejemplar,
   numeroApartado,
+  prestamoHeredado,
   prestamoItem,
 } = schema;
 
+export const conHistorial = () =>
+  sql<boolean>`${or(
+    exists(
+      db
+        .select({ x: sql`1` })
+        .from(prestamoHeredado)
+        .where(eq(prestamoHeredado.tituloId, titulo.id)),
+    ),
+    exists(
+      db
+        .select({ x: sql`1` })
+        .from(prestamoItem)
+        .innerJoin(ejemplar, eq(prestamoItem.ejemplarId, ejemplar.id))
+        .where(eq(ejemplar.tituloId, titulo.id)),
+    ),
+  )}`;
+
+export async function historialHeredadoCargado(
+  lector: Pick<typeof db, "select"> = db,
+) {
+  const [fila] = await lector
+    .select({ id: prestamoHeredado.id })
+    .from(prestamoHeredado)
+    .limit(1);
+  return !!fila;
+}
+
 const MSG_UTM = "Ese número UTM ya lo tiene otro ejemplar vigente.";
 const MSG_FICHA = "Esa ficha ya la tiene otro título.";
-/** Deshace el alta de quien escribió una ficha y la perdió por un instante. */
 const FICHA_TOMADA = new Error(MSG_FICHA);
 const form = (msg: string) => ({ errores: { form: msg } });
 
@@ -251,7 +300,6 @@ async function enCatalogo(tx: Tx, catalogo: string, codigo: string) {
   return !!fila;
 }
 
-/** Es tesis si su categoría es Tesis: no se captura aparte. */
 async function conTesis(ficha: Record<string, unknown>) {
   const [tesis] = await db
     .select({ id: schema.categoria.id })
@@ -282,7 +330,6 @@ async function bloqueosFicha(
       errores[campo] = "Elige un valor de la lista.";
   }
   const lugar = f.lugarPublicacion;
-  // Algunos migrados traen números: se conservan mientras no se cambien.
   if (
     lugar &&
     lugar !== antes?.lugarPublicacion &&
@@ -343,7 +390,6 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
           excluirId ? ne(titulo.id, excluirId) : undefined,
         ),
       )
-      // Orden fijo: el texto del aviso debe salir igual al confirmarlo.
       .orderBy(titulo.numeroFicha);
     for (const isbn of isbns) {
       const fichas = [
@@ -377,7 +423,6 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
   return avisos;
 }
 
-/** Filas de `numero_apartado` de esos números; los que llevan letras nunca están ahí. */
 const esApartado = (tipo: "ficha" | "utm", numeros: string[]) =>
   and(
     eq(numeroApartado.tipo, tipo),
@@ -398,7 +443,6 @@ async function avisosUtm(tx: Tx, utms: string[]): Promise<Aviso[]> {
     .from(numeroApartado)
     .where(esApartado("utm", utms))
     .orderBy(numeroApartado.numero);
-  // Lo eliminado ya no está en la base, pero el libro puede seguir en el estante con su etiqueta.
   const { rows: eliminados } = await tx.execute<{
     utm: string;
     titulo: string;
@@ -430,7 +474,6 @@ async function avisosUtm(tx: Tx, utms: string[]): Promise<Aviso[]> {
   ];
 }
 
-/** Error de la ficha elegida, o `undefined` si se puede usar. */
 async function bloqueoFicha(tx: Tx, numero: number, siguiente: number) {
   if (numero > siguiente)
     return `La siguiente ficha es ${siguiente}: deja el campo vacío para tomarla.`;
@@ -487,10 +530,6 @@ export async function revisarFicha(
   }, SOLO_LECTURA);
 }
 
-/**
- * Revisa, sin guardar nada, los UTM de un formulario: juntos, porque los seguidos no se saltan la numeración.
- * No revisa los vacíos ni el que ya tiene `ejemplarId`.
- */
 export async function revisarUtms(
   valores: string[],
   ejemplarId?: string,
@@ -527,14 +566,12 @@ export async function revisarUtms(
   }, SOLO_LECTURA);
 }
 
-// Convierte en error del campo el choque con un UTM vigente o con una ficha ocupada; relanza lo demás.
 function errorNumero(
   e: unknown,
   utms: string[],
   ruta: (i: number) => string,
 ): { errores: Errores } {
   if (e === FICHA_TOMADA) return { errores: { numeroFicha: MSG_FICHA } };
-  // Drizzle envuelve el error de pg en DrizzleQueryError (.cause).
   const c = ((e as { cause?: unknown })?.cause ?? e) as {
     code?: string;
     constraint?: string;
@@ -597,7 +634,6 @@ export async function crearTitulo({
 }: {
   ficha: Record<string, unknown>;
   ejemplares: Record<string, unknown>[];
-  /** Claves de los avisos que se confirmaron. */
   confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
@@ -617,7 +653,6 @@ export async function crearTitulo({
       await bloqueosFicha(tx, f.datos, errores);
       await bloqueosEjemplares(tx, e.datos, (i) => `ejemplares.${i}.`, errores);
       const siguiente = await siguienteFicha(tx);
-      // La siguiente la pone la secuencia: insertarla a mano la haría chocar en la próxima alta.
       const numero = elegida.numero === siguiente ? null : elegida.numero;
       const bloqueo = numero && (await bloqueoFicha(tx, numero, siguiente));
       if (bloqueo) errores.numeroFicha = bloqueo;
@@ -635,7 +670,6 @@ export async function crearTitulo({
       const { isbns, materias, ...columnas } = f.datos;
       const [nuevo] = await tx
         .insert(titulo)
-        // La columna es de identidad: sin esto PostgreSQL rechaza un número elegido. Sin número, lo pone ella.
         .overridingSystemValue()
         .values({
           ...columnas,
@@ -678,9 +712,7 @@ export async function actualizarTitulo({
 }: {
   id: string;
   ficha: Record<string, unknown>;
-  /** `actualizado_en` del título cuando se abrió el formulario. */
   version: string;
-  /** Claves de los avisos que se confirmaron. */
   confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
@@ -691,7 +723,6 @@ export async function actualizarTitulo({
   if (Object.keys(f.errores).length) return { errores: f.errores };
 
   return db.transaction(async (tx) => {
-    // De uno en uno: dos personas que guardan a la vez verían la misma versión.
     await tx
       .select({ id: titulo.id })
       .from(titulo)
@@ -706,7 +737,6 @@ export async function actualizarTitulo({
     const actual = antes.actualizadoEn.toISOString();
     if (version !== actual)
       avisos.unshift({
-        // Se confirma una versión concreta: no autoriza a pisar un cambio que llegó después.
         clave: actual,
         texto:
           "Alguien guardó cambios en este título después de que lo abriste. Si guardas, los tuyos reemplazan a los suyos; los suyos quedan en el historial de cambios.",
@@ -734,25 +764,19 @@ export async function eliminarTitulo({
   return db.transaction(async (tx) => {
     const antes = await fichaCompleta(tx, id);
     if (!antes) return form("El título no existe.");
-    // shortcut: bloquea todo título migrado; quitar al migrar el historial de préstamos (fase 2), cuando la comprobación de historial lo cubra.
-    if (antes.migrado)
-      return form(
-        "Título migrado del sistema anterior: no se puede eliminar hasta migrar su historial de préstamos.",
-      );
+    const [historial] = await tx
+      .select({ migrado: titulo.migrado, conHistorial: conHistorial() })
+      .from(titulo)
+      .where(eq(titulo.id, id));
+    const bloqueo = bloqueoEliminar(
+      historial,
+      await historialHeredadoCargado(tx),
+    );
+    if (bloqueo) return form(bloqueo);
     const ejemplares = await tx
       .select()
       .from(ejemplar)
       .where(eq(ejemplar.tituloId, id));
-    const [historial] = await tx
-      .select({ id: prestamoItem.id })
-      .from(prestamoItem)
-      .innerJoin(ejemplar, eq(prestamoItem.ejemplarId, ejemplar.id))
-      .where(eq(ejemplar.tituloId, id))
-      .limit(1);
-    if (historial)
-      return form(
-        "El título tiene historial de préstamos: da de baja sus ejemplares.",
-      );
     await tx.delete(ejemplar).where(eq(ejemplar.tituloId, id));
     await tx.delete(titulo).where(eq(titulo.id, id));
     await bitacora(
@@ -776,7 +800,6 @@ export async function agregarEjemplar({
 }: {
   tituloId: string;
   ejemplar: Record<string, unknown>;
-  /** Claves de los avisos que se confirmaron. */
   confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
@@ -821,7 +844,6 @@ export async function actualizarEjemplar({
   id: string;
   ejemplar: Record<string, unknown>;
   estado?: "disponible" | "no_disponible";
-  /** Claves de los avisos que se confirmaron. */
   confirmar: string[];
   usuarioId: string;
 }): Promise<Resultado> {
@@ -914,10 +936,12 @@ export async function darDeBajaEjemplar({
 
 const esUuid = (v: unknown): v is string => z.uuid().safeParse(v).success;
 
-// cache: la página y el título de la pestaña piden lo mismo en una sola petición.
 export const obtenerTitulo = cache(async (id: string) => {
   if (!esUuid(id)) return undefined;
-  const [fila] = await db.select().from(titulo).where(eq(titulo.id, id));
+  const [fila] = await db
+    .select({ ...getTableColumns(titulo), conHistorial: conHistorial() })
+    .from(titulo)
+    .where(eq(titulo.id, id));
   if (!fila) return undefined;
   const [isbns, materias, ejemplares] = await Promise.all([
     db
@@ -932,7 +956,6 @@ export const obtenerTitulo = cache(async (id: string) => {
       .select()
       .from(ejemplar)
       .where(eq(ejemplar.tituloId, id))
-      // El UTM es texto: por largo primero, para que 4 quede antes que 3131.
       .orderBy(
         ejemplar.creadoEn,
         sql`length(${ejemplar.numeroUtm})`,
@@ -947,7 +970,6 @@ export const obtenerTitulo = cache(async (id: string) => {
   };
 });
 
-/** Todos los valores, también los inactivos: los títulos viejos los conservan y hay que poder mostrarlos. */
 export async function opcionesCatalogo() {
   const valores = await db
     .select()
