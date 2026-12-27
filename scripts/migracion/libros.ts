@@ -2,13 +2,19 @@
 // Uso: pnpm migracion:libros <ruta-del-dump> [--reemplazar] [--excluir=<archivo>]
 // --excluir: archivo con un número de ficha por línea que no se migra (Q36)
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import pg from "pg";
 import { fechaPublicacionValida } from "../../src/lib/fecha-publicacion.ts";
 import { isbnValido } from "../../src/lib/isbn.ts";
 import { ordenLcc } from "../../src/lib/lcc.ts";
-import { leerFila, type Valor } from "./dump.ts";
+import {
+  type Columna,
+  cargarLegacy,
+  escribirCsv,
+  insertar,
+  type Valor,
+} from "./dump.ts";
 import {
   aNombre,
   aOracion,
@@ -34,69 +40,6 @@ const TABLAS = [
   "tesis",
   "ejemplares",
 ];
-
-type Columna = string | [nombre: string, plantilla: string];
-
-// ---------- Carga del dump a `legacy` ----------
-
-async function insertar(
-  db: pg.Client,
-  tabla: string,
-  columnas: Columna[],
-  filas: unknown[][],
-  sistema = false,
-) {
-  const nombres = columnas.map((c) => (typeof c === "string" ? c : c[0]));
-  const plantillas = columnas.map((c) => (typeof c === "string" ? "$" : c[1]));
-  const porLote = Math.floor(60000 / plantillas.length); // límite de 65 535 parámetros
-  for (let i = 0; i < filas.length; i += porLote) {
-    const lote = filas.slice(i, i + porLote);
-    let n = 0;
-    const valores = lote.map(
-      () =>
-        `(${plantillas.map((p) => p.replace("$", () => `$${++n}`)).join(", ")})`,
-    );
-    await db.query(
-      `INSERT INTO ${tabla} (${nombres.join(", ")})${sistema ? " OVERRIDING SYSTEM VALUE" : ""} VALUES ${valores.join(", ")}`,
-      lote.flat(),
-    );
-  }
-}
-
-async function cargarLegacy(db: pg.Client, ruta: string) {
-  const dump = readFileSync(ruta, "latin1");
-  await db.query("DROP SCHEMA IF EXISTS legacy CASCADE; CREATE SCHEMA legacy;");
-
-  const columnas: Record<string, string[]> = {};
-  for (const tabla of TABLAS) {
-    const m = dump.match(
-      new RegExp(`^CREATE TABLE ${tabla} \\(\\n([\\s\\S]*?)\\n\\);`, "m"),
-    );
-    if (!m) throw new Error(`No se encontró CREATE TABLE ${tabla} en el dump`);
-    columnas[tabla] = m[1].split("\n").map((l) => l.trim().split(/\s+/)[0]);
-    const defs = columnas[tabla].map((c) => `"${c}" text`).join(", ");
-    await db.query(`CREATE TABLE legacy.${tabla} (${defs})`);
-  }
-
-  const filas: Record<string, Valor[][]> = Object.fromEntries(
-    TABLAS.map((t) => [t, []]),
-  );
-  const re = new RegExp(`^INSERT INTO (${TABLAS.join("|")}) VALUES \\(`, "gm");
-  for (let m = re.exec(dump); m; m = re.exec(dump)) {
-    const [valores, fin] = leerFila(dump, re.lastIndex);
-    filas[m[1]].push(valores);
-    re.lastIndex = fin;
-  }
-  for (const tabla of TABLAS) {
-    await insertar(
-      db,
-      `legacy.${tabla}`,
-      columnas[tabla].map((c) => `"${c}"`),
-      filas[tabla],
-    );
-    console.log(`legacy.${tabla}: ${filas[tabla].length} filas`);
-  }
-}
 
 // ---------- Transformación ----------
 
@@ -322,6 +265,7 @@ async function transformar(
       );
       if (rows[0].n > 0)
         throw new Error("Hay préstamos registrados: no se puede reemplazar");
+      await db.query("DELETE FROM prestamo_heredado");
       await db.query("DELETE FROM ejemplar");
       await db.query("DELETE FROM titulo");
     }
@@ -698,15 +642,12 @@ async function transformar(
       [JSON.stringify({ ...resultado, archivo })],
     );
     await db.query("COMMIT");
-    const csv = ["tipo,folio,utm,isbn,titulo,detalle", ...conflictos]
-      .map((c) =>
-        Array.isArray(c)
-          ? c.map((v) => `"${v.replaceAll('"', '""')}"`).join(",")
-          : c,
-      )
-      .join("\n");
-    writeFileSync(rutaCsv, `\uFEFF${csv}\n`);
+    escribirCsv(rutaCsv, "tipo,folio,utm,isbn,titulo,detalle", conflictos);
     console.log(JSON.stringify(resultado, null, 2));
+    if (reemplazar)
+      console.log(
+        "El historial de préstamos heredado quedó vacío: vuelve a correr `pnpm migracion:prestamos`.",
+      );
   } catch (e) {
     await db.query("ROLLBACK");
     throw e;
@@ -732,7 +673,7 @@ const excluir = new Set(
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 try {
-  await cargarLegacy(db, ruta);
+  await cargarLegacy(db, ruta, TABLAS);
   await transformar(
     db,
     basename(ruta),
@@ -744,5 +685,6 @@ try {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 1;
 } finally {
+  await db.query("DROP SCHEMA IF EXISTS legacy CASCADE");
   await db.end();
 }
