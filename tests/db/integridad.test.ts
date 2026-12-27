@@ -1,12 +1,14 @@
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, schema } from "@/db";
+import { buscarTitulos } from "@/lib/busqueda";
 import {
   actualizarEjemplar,
   actualizarTitulo,
   agregarEjemplar,
   crearTitulo,
   eliminarTitulo,
+  obtenerTitulo,
   revisarFicha,
   revisarUtms,
 } from "@/lib/catalogo";
@@ -23,6 +25,7 @@ const {
   ejemplar,
   numeroApartado,
   prestamo,
+  prestamoHeredado,
   prestamoItem,
   titulo,
   user,
@@ -51,11 +54,11 @@ async function nuevoUsuario(rol: "usuario" | "administrador" = "usuario") {
   return id;
 }
 
-async function nuevoTitulo() {
+async function nuevoTitulo(migrado = false) {
   const [cat] = await db.select({ id: categoria.id }).from(categoria).limit(1);
   const [t] = await db
     .insert(titulo)
-    .values({ titulo: "Prueba", categoriaId: cat.id })
+    .values({ titulo: "Prueba", categoriaId: cat.id, migrado })
     .returning();
   return t;
 }
@@ -205,6 +208,84 @@ describe("catálogo", () => {
         db.delete(ejemplar).where(eq(ejemplar.tituloId, con.id)),
       ),
     ).toBe("prestamo_item_ejemplar_id_ejemplar_id_fk");
+  });
+
+  describe("historial heredado", () => {
+    const heredar = (
+      tituloId: string,
+      datos: Partial<typeof prestamoHeredado.$inferInsert> = {},
+    ) =>
+      db
+        .insert(prestamoHeredado)
+        .values({ tituloId, prestadoEn: AHORA, devueltoEn: AHORA, ...datos });
+    const eliminar = async (id: string) =>
+      eliminarTitulo({ id, usuarioId: await nuevoUsuario() });
+
+    it("sin cargarlo, ningún migrado se elimina", async () => {
+      const { id } = await nuevoTitulo(true);
+      expect(await eliminar(id)).toEqual({
+        errores: { form: expect.stringContaining("hasta migrar su historial") },
+      });
+    });
+
+    it("ya cargado, solo se elimina el migrado que no tuvo préstamos", async () => {
+      const [con, sin] = [await nuevoTitulo(true), await nuevoTitulo(true)];
+      await heredar(con.id);
+      expect(await eliminar(con.id)).toEqual({
+        errores: { form: expect.stringContaining("da de baja") },
+      });
+      expect(await eliminar(sin.id)).toEqual({ id: sin.id });
+    });
+
+    it("la ficha y la búsqueda dicen qué títulos tienen historial, nuevo o heredado", async () => {
+      const [heredado, nuevo, sin] = [
+        await nuevoTitulo(true),
+        await nuevoTitulo(),
+        await nuevoTitulo(),
+      ];
+      await heredar(heredado.id);
+      await prestar({ ejemplares: [await nuevoEjemplar(nuevo.id)] });
+      await nuevoEjemplar(sin.id);
+
+      const esperado = {
+        [heredado.id]: true,
+        [nuevo.id]: true,
+        [sin.id]: false,
+      };
+      const { filas } = await buscarTitulos({ interno: true, pagina: 1 });
+      expect(
+        Object.fromEntries(filas.map((t) => [t.id, t.conHistorial])),
+      ).toEqual(esperado);
+      for (const [id, conHistorial] of Object.entries(esperado))
+        expect(await obtenerTitulo(id)).toMatchObject({ conHistorial });
+    });
+
+    it("acepta un préstamo sin devolución, pero no una devolución anterior al préstamo", async () => {
+      const { id } = await nuevoTitulo(true);
+      const antes = new Date(AHORA.getTime() - 1);
+      expect(await restriccion(heredar(id, { devueltoEn: null }))).toBeNull();
+      expect(await restriccion(heredar(id, { devueltoEn: antes }))).toBe(
+        "prestamo_heredado_fechas",
+      );
+    });
+
+    it("la base no deja borrar el título ni el ejemplar", async () => {
+      const [t, conEjemplar] = [
+        await nuevoTitulo(true),
+        await nuevoTitulo(true),
+      ];
+      const ejemplarId = await nuevoEjemplar(conEjemplar.id);
+      await heredar(t.id);
+      await heredar(conEjemplar.id, { ejemplarId });
+      expect(
+        await restriccion(db.delete(titulo).where(eq(titulo.id, t.id))),
+      ).toBe("prestamo_heredado_titulo_id_titulo_id_fk");
+      expect(
+        await restriccion(
+          db.delete(ejemplar).where(eq(ejemplar.id, ejemplarId)),
+        ),
+      ).toBe("prestamo_heredado_ejemplar_id_ejemplar_id_fk");
+    });
   });
 
   it("numero_ficha no se puede cambiar", async () => {

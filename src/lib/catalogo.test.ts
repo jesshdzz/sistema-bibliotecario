@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bloqueoEliminar,
   faltaConfirmar,
   validarEjemplares,
   validarFicha,
@@ -181,6 +182,19 @@ describe("validarEjemplares", () => {
       "numeroUtm",
     );
   });
+});
+
+it("bloqueoEliminar: sin el historial heredado no se sabe si un migrado tuvo préstamos", () => {
+  const motivo = (migrado: boolean, conHistorial: boolean, cargado: boolean) =>
+    bloqueoEliminar({ migrado, conHistorial }, cargado);
+  const SIN_CARGAR = expect.stringContaining("hasta migrar su historial");
+  const CON_HISTORIAL = expect.stringContaining("da de baja sus ejemplares");
+  expect(motivo(true, false, false)).toEqual(SIN_CARGAR);
+  expect(motivo(true, true, false)).toEqual(SIN_CARGAR);
+  expect(motivo(true, true, true)).toEqual(CON_HISTORIAL);
+  expect(motivo(true, false, true)).toBeUndefined();
+  expect(motivo(false, true, false)).toEqual(CON_HISTORIAL);
+  expect(motivo(false, false, false)).toBeUndefined();
 });
 
 it("faltaConfirmar: basta un aviso que no se haya mostrado", () => {
