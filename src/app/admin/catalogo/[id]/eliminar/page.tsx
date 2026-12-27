@@ -7,7 +7,11 @@ import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
 import { Tarjeta } from "@/components/ui/tarjeta";
-import { obtenerTitulo } from "@/lib/catalogo";
+import {
+  bloqueoEliminar,
+  historialHeredadoCargado,
+  obtenerTitulo,
+} from "@/lib/catalogo";
 import { exigir } from "@/lib/sesion";
 import { eliminarTitulo } from "../../acciones";
 
@@ -21,6 +25,7 @@ export default async function EliminarTitulo({
   const { id } = await params;
   const t = await obtenerTitulo(id);
   if (!t) notFound();
+  const bloqueo = bloqueoEliminar(t, await historialHeredadoCargado());
   const vigentes = t.ejemplares.filter((e) => e.estado !== "baja");
   const bajas = t.ejemplares.length - vigentes.length;
   const fuera = t.ejemplares.filter((e) =>
@@ -56,12 +61,7 @@ export default async function EliminarTitulo({
             />
           </div>
         </div>
-        {t.migrado && (
-          <Alerta tono="error">
-            Título migrado del sistema anterior: no se puede eliminar hasta
-            migrar su historial de préstamos.
-          </Alerta>
-        )}
+        {bloqueo && <Alerta tono="error">{bloqueo}</Alerta>}
         {fuera > 0 && (
           <Alerta tono="warning">
             Ejemplares en préstamo, en sala o apartados: {fuera}. Conviene
@@ -77,7 +77,7 @@ export default async function EliminarTitulo({
           <Boton href="/admin/catalogo" variante="texto">
             Cancelar
           </Boton>
-          {t.migrado ? (
+          {bloqueo ? (
             <Boton disabled color="error">
               Eliminar título
             </Boton>
