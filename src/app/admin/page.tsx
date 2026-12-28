@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ActualizarSolo } from "@/components/actualizar-solo";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -19,9 +20,13 @@ const POR_LISTA = 20;
 
 export default async function Resumen() {
   const usuario = await exigir("personal");
-  const [totales, porEntregar, vencidos, porRevisar] = await Promise.all([
+  const [totales, porRecoger, vencidos, porRevisar] = await Promise.all([
     contarPorEstado(),
-    listarPrestamos({ estados: ["pre_prestamo"], porPagina: POR_LISTA }),
+    listarPrestamos({
+      estados: ["pre_prestamo"],
+      orden: "recoge",
+      porPagina: POR_LISTA,
+    }),
     listarPrestamos({
       estados: ["vencido"],
       orden: "vence",
@@ -37,7 +42,7 @@ export default async function Resumen() {
 
   const cifras = [
     [
-      "Solicitudes por entregar",
+      "Solicitudes por recoger",
       totales.pre_prestamo,
       "/admin/prestamos?estado=pre_prestamo",
       "Entregar solicitudes",
@@ -70,8 +75,22 @@ export default async function Resumen() {
           </li>
         ))}
       </ul>
-      <Seccion titulo="Solicitudes por entregar">
-        <TablaPrestamos admin prestamos={porEntregar.filas} />
+      <ActualizarSolo />
+      <Seccion titulo="Por recoger">
+        {porRecoger.total === 0 ? (
+          <Vacio>No hay solicitudes por recoger.</Vacio>
+        ) : (
+          <TablaPrestamos admin prestamos={porRecoger.filas} />
+        )}
+        {porRecoger.total > POR_LISTA && (
+          <Boton
+            href="/admin/prestamos?estado=pre_prestamo"
+            variante="contorno"
+            className="mt-4"
+          >
+            {`Ver las ${porRecoger.total}`}
+          </Boton>
+        )}
       </Seccion>
       <Seccion titulo="Préstamos vencidos">
         <TablaPrestamos admin prestamos={vencidos.filas} />

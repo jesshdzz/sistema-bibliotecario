@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActualizarSolo } from "@/components/actualizar-solo";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado } from "@/components/ui/pagina";
 import {
@@ -9,6 +10,7 @@ import {
   leerFolio,
   MODALIDADES,
   type Modalidad,
+  nombreLibro,
   type Prestamo,
   TIPOS_USUARIO,
   textoRetraso,
@@ -23,12 +25,17 @@ import { fechaLocal } from "@/lib/plazos";
 import {
   bloqueoEjemplar,
   bloqueoModalidad,
+  comoEntro,
   credencialPendiente,
+  ejemplaresPorRevisar,
+  emparejar,
   librosPorUtm,
   listarPrestamos,
+  numerosIguales,
   prestamoPorDevolver,
   preverEntregas,
   revisarEscaneo,
+  solicitudDe,
 } from "@/lib/prestamos";
 import { exigir } from "@/lib/sesion";
 import {
@@ -74,19 +81,70 @@ export default async function NuevoPrestamo({
         />
       ) : (
         <>
-          <PasoPersona maximo={await getParametro("prestamo.max_libros")} />
-          {entregado && <Entregado folio={entregado} />}
+          <ActualizarSolo />
+          <Empezar cancelada={leerFolio(uno(sp.cancelada))} />
+          {entregado && (
+            <Entregado folio={entregado} perdidos={todos(sp.perdido)} />
+          )}
         </>
       )}
     </>
   );
 }
 
-async function Entregado({ folio }: { folio: number }) {
+// Son pocas a la vez: si hay más, están en el Resumen y en Préstamos.
+const MAX_ENLACES = 8;
+
+async function Empezar({ cancelada }: { cancelada?: number }) {
+  const [maximo, porRecoger, canceladas] = await Promise.all([
+    getParametro("prestamo.max_libros"),
+    listarPrestamos({
+      estados: ["pre_prestamo"],
+      orden: "recoge",
+      porPagina: MAX_ENLACES,
+    }),
+    cancelada === undefined
+      ? undefined
+      : listarPrestamos({ folio: cancelada, estados: ["cancelado"] }),
+  ]);
+  const [hecha] = canceladas?.filas ?? [];
+  return (
+    <PasoPersona
+      maximo={maximo}
+      porRecoger={porRecoger.filas.map((p) => ({
+        folio: p.folio,
+        usuarioId: p.usuario.id,
+        nombre: p.usuario.nombre,
+      }))}
+      hecho={
+        hecha && {
+          tono: "success",
+          texto: `Solicitud ${hecha.folio} cancelada`,
+          detalle:
+            hecha.motivo === "no_entregada"
+              ? "No cuenta contra la persona. Lo que no se encontró quedó por revisar."
+              : "Los libros quedaron libres. Cuenta entre las que la persona canceló hoy.",
+        }
+      }
+    />
+  );
+}
+
+async function Entregado({
+  folio,
+  perdidos,
+}: {
+  folio: number;
+  /** Ids de los apartados que se dijo que no aparecieron. */
+  perdidos: string[];
+}) {
   const p = await prestamoPorDevolver(folio);
   if (!p?.venceEn) return null;
   const utms = p.titulos.map((t) => t.codigoBarras);
-  const libros = await librosPorUtm(utms);
+  const [libros, porRevisar] = await Promise.all([
+    librosPorUtm(utms),
+    perdidos.length ? ejemplaresPorRevisar() : [],
+  ]);
   return (
     <ResumenEntrega
       folio={p.folio}
@@ -94,18 +152,26 @@ async function Entregado({ folio }: { folio: number }) {
       numero={p.usuario.matricula}
       modalidad={p.modalidad}
       libros={libros
-        .map(({ numeroUtm, titulo, autor, signatura }) => ({
-          numeroUtm,
-          titulo,
-          autor,
-          signatura,
-        }))
+        .map(paraPapeleta)
         .sort((a, b) => utms.indexOf(a.numeroUtm) - utms.indexOf(b.numeroUtm))}
       vence={cuandoVence(p.venceEn).frase}
       credencial={p.credencialRetenida}
+      perdidos={porRevisar
+        .filter((e) => e.noEncontradoEn && perdidos.includes(e.id))
+        .map((e) => e.numeroUtm)}
     />
   );
 }
+
+type Leido = Awaited<ReturnType<typeof librosPorUtm>>[number];
+
+const paraPapeleta = (l: Leido) => ({
+  id: l.id,
+  numeroUtm: l.numeroUtm,
+  titulo: nombreLibro(l),
+  autor: l.autor,
+  signatura: l.signatura,
+});
 
 async function Prestar({
   id,
@@ -118,13 +184,14 @@ async function Prestar({
 }) {
   const u = await obtenerUsuario(id);
   if (!u) notFound();
-  const [carreras, parametros, vigentes, pendiente, encontrados] =
+  const [carreras, parametros, vigentes, pendiente, leidos, solicitud] =
     await Promise.all([
       getCarreras(u.carrera),
       getParametros(),
       listarPrestamos({ usuarioId: id, estados: ESTADOS_VIVOS }),
       credencialPendiente(id),
       librosPorUtm(utms),
+      solicitudDe(id),
     ]);
   const maximo = parametros["prestamo.max_libros"];
   const persona: Persona = {
@@ -147,7 +214,7 @@ async function Prestar({
     </p>
   );
 
-  const [vigente] = vigentes.filas;
+  const vigente = vigentes.filas.find((p) => p.estado !== "pre_prestamo");
   if (vigente)
     return (
       <NoSePuede
@@ -175,8 +242,20 @@ async function Prestar({
       />
     );
 
-  const modalidad = suyas.find((m) => m === pedida);
+  const apartados = solicitud?.libros ?? [];
+  const propios = apartados.map((l) => l.id);
+  const encontrados = await Promise.all(
+    leidos.map(async (l) => {
+      if (propios.includes(l.id))
+        return { ...l, estado: "disponible" as const };
+      if (l.estado !== "apartado") return l;
+      const puestos = leidos.map((x) => x.id);
+      return { ...l, iguales: await numerosIguales(l, propios, puestos) };
+    }),
+  );
+  const modalidad = suyas.find((m) => m === (pedida || solicitud?.modalidad));
   const { libros, avisos } = revisarEscaneo(utms, encontrados, maximo);
+  const parejas = emparejar(apartados, libros);
   const plazos = await preverEntregas(u.tipoUsuario, parametros);
   const eligeFecha = (m: Modalidad) =>
     u.tipoUsuario === "profesor" && m === "domicilio";
@@ -206,7 +285,8 @@ async function Prestar({
   );
   const errores = suyas.map((m) => plazos[m]);
   const [primero] = errores;
-  const hoy = fechaLocal(new Date());
+  const ahora = new Date();
+  const hoy = fechaLocal(ahora);
 
   return (
     <PanelPrestamo
@@ -216,13 +296,22 @@ async function Prestar({
       nota={nota}
       opciones={opciones}
       modalidad={modalidad}
+      ahora={ahora.toISOString()}
+      solicitud={
+        solicitud && {
+          id: solicitud.id,
+          folio: solicitud.folio,
+          limite: solicitud.limiteRecogida.toISOString(),
+          libros: parejas.map(({ apartado, entregado }) => ({
+            ...paraPapeleta(apartado),
+            entregado: entregado?.numeroUtm,
+          })),
+        }
+      }
       libros={libros.map((l) => ({
-        id: l.id,
-        numeroUtm: l.numeroUtm,
-        titulo: l.titulo,
-        autor: l.autor,
-        signatura: l.signatura,
+        ...paraPapeleta(l),
         bloqueo: bloqueoEjemplar(l, modalidad),
+        entro: solicitud && comoEntro(l, parejas),
       }))}
       avisos={
         await Promise.all(

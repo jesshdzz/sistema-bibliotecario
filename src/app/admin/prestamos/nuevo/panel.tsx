@@ -5,17 +5,24 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { CampoAccion, FormularioAccion } from "@/components/formulario-accion";
 import { Resaltado } from "@/components/resaltado";
+import { Quedan } from "@/components/tiempo-restante";
 import { Alerta } from "@/components/ui/alerta";
 import { Boton } from "@/components/ui/boton";
 import { Entrada, Opcion } from "@/components/ui/campo";
 import { Mono } from "@/components/ui/tabla";
-import { cuandoVence, MODALIDADES, type Modalidad } from "@/lib/biblioteca";
+import {
+  cuandoVence,
+  laHora,
+  MODALIDADES,
+  type Modalidad,
+} from "@/lib/biblioteca";
 import { leerCredencial, leerUtm } from "@/lib/formatos";
-import type { AvisoEscaneo } from "@/lib/prestamos";
+import type { AvisoEscaneo, comoEntro } from "@/lib/prestamos";
 import { crearPatron } from "@/lib/resaltado";
 import type { Libros } from "@/lib/sugerencias";
-import { entregar, sugerirLibros } from "../acciones";
+import { cancelarSolicitud, entregar, sugerirLibros } from "../acciones";
 import { BotonMostrador, Mostrador, volverAlEscaneo } from "../mostrador";
+import { type LibroApartado, ListaApartados, type Salida } from "./apartados";
 import {
   CampoBusqueda,
   Instruccion,
@@ -42,6 +49,14 @@ type Lista = { modalidad?: Modalidad; utms: string[] };
 type LibroElegido = LibroPapeleta & {
   id: string;
   bloqueo?: string;
+  /** Al entregar una solicitud: si es de los que se apartaron, otro igual o uno agregado. */
+  entro?: ReturnType<typeof comoEntro>;
+};
+type Solicitud = {
+  id: string;
+  folio: number;
+  limite: string;
+  libros: LibroApartado[];
 };
 export type OpcionModalidad = {
   modalidad: Modalidad;
@@ -71,6 +86,8 @@ export function PanelPrestamo({
   cerrado,
   fechas,
   credencialPendiente,
+  solicitud,
+  ahora,
 }: {
   usuarioId: string;
   persona: Persona;
@@ -83,6 +100,10 @@ export function PanelPrestamo({
   cerrado?: string;
   fechas?: { min: string; max: string };
   credencialPendiente?: number;
+  /** La que tiene por recoger. Sin ella es un préstamo directo. */
+  solicitud?: Solicitud;
+  /** La hora del servidor. */
+  ahora: string;
 }) {
   const router = useRouter();
   const [ultimo, setUltimo] = useState<Ultimo>({ vez: 0 });
@@ -91,6 +112,13 @@ export function PanelPrestamo({
   const [fecha, setFecha] = useState("");
   const [revisando, revisar] = useTransition();
   const pedida = useRef<Lista>({ utms: [] });
+  const [salidas, setSalidas] = useState<Record<string, Salida | undefined>>(
+    {},
+  );
+  // Si vence o la cancelan con la pantalla abierta, lo escaneado sigue como préstamo directo.
+  const [vista, setVista] = useState(solicitud);
+  if (solicitud && solicitud.id !== vista?.id) setVista(solicitud);
+  const perdida = solicitud ? undefined : vista;
 
   function cambiar(
     cambio: (lista: Lista) => Partial<Lista>,
@@ -100,7 +128,7 @@ export function PanelPrestamo({
       ? pedida.current
       : { modalidad, utms: libros.map((l) => l.numeroUtm) };
     const nueva = { ...lista, ...cambio(lista) };
-    if (!nueva.utms.length) nueva.modalidad = undefined;
+    if (!nueva.utms.length && !solicitud) nueva.modalidad = undefined;
     pedida.current = nueva;
     const p = new URLSearchParams({ usuario: usuarioId });
     if (nueva.modalidad) p.set("modalidad", nueva.modalidad);
@@ -145,7 +173,8 @@ export function PanelPrestamo({
   // ---------- Qué pasó con lo último ----------
 
   const entro = libros.find((l) => l.numeroUtm === ultimo.escaneado);
-  const bien = !avisos.length && !entro?.bloqueo;
+  const bien =
+    !avisos.length && !entro?.bloqueo && entro?.entro?.tono !== "warning";
   const sonar = useRef(false);
   useEffect(() => {
     if (revisando) sonar.current = true;
@@ -158,43 +187,82 @@ export function PanelPrestamo({
   const otraModalidad = opciones.find((o) => !o.bloqueo)?.modalidad;
   const noVan = libros.filter((l) => l.bloqueo);
 
+  // ---------- Lo que se apartó ----------
+
+  const apartados = solicitud?.libros ?? [];
+  const pendientes = apartados.filter((l) => !l.entregado && !salidas[l.id]);
+  const noLleva = apartados.filter(
+    (l) => !l.entregado && salidas[l.id] === "no_lleva",
+  );
+  const noEncontrados = apartados.filter(
+    (l) => l.entregado !== l.numeroUtm && salidas[l.id] === "no_encontrado",
+  );
+  const agregados = libros.filter(
+    (l) => !apartados.some((a) => a.entregado === l.numeroUtm),
+  );
+  /** Ya se dijo qué pasó con todos y no se lleva ninguno. */
+  const nada = !!solicitud && !libros.length && !pendientes.length;
+
   // ---------- Qué falta ----------
 
   const actual = opciones.find((o) => o.modalidad === modalidad);
   const fechaValida =
     fechas && fecha >= fechas.min && fecha <= fechas.max ? fecha : undefined;
-  const bloqueo =
-    cerrado ??
-    (!libros.length
-      ? "Falta al menos un libro."
-      : !actual
-        ? "Falta elegir cómo se lo lleva."
-        : noVan.length
-          ? "Quita el libro que no va con la modalidad, o cámbiala."
-          : (actual.bloqueo ??
-            (fechas && !fechaValida
-              ? "Falta la fecha de devolución."
-              : undefined)));
+  const falta = () => {
+    if (cerrado) return cerrado;
+    if (pendientes.length)
+      return `Falta escanear «${pendientes[0].titulo}», o decir qué pasó con él.`;
+    if (!libros.length) return "Falta al menos un libro.";
+    if (!actual) return "Falta elegir cómo se lo lleva.";
+    if (noVan.length)
+      return "Quita el libro que no va con la modalidad, o cámbiala.";
+    if (actual.bloqueo) return actual.bloqueo;
+    if (fechas && !fechaValida) return "Falta la fecha de devolución.";
+  };
+  // Cancelar no pide nada más, ni que la biblioteca esté abierta.
+  const bloqueo = nada ? undefined : falta();
   const elegir =
     !actual || !!actual.bloqueo || !!noVan.length || !!fechas || cambiando;
 
+  const tituloLibros = nada
+    ? "No se lleva ninguno"
+    : pendientes.length
+      ? `${pendientes.length === 1 ? "Falta" : "Faltan"} ${pendientes.length} de ${apartados.length} por escanear`
+      : !libros.length
+        ? "¿Qué se lleva?"
+        : libros.length < maximo
+          ? `Lleva ${libros.length} de ${maximo}`
+          : `Lleva ${libros.length} de ${maximo}: no cabe otro`;
+
   return (
     <Mostrador>
-      <FormularioAccion accion={entregar} exigirCambios={false}>
+      <FormularioAccion
+        accion={nada ? cancelarSolicitud : entregar}
+        exigirCambios={false}
+      >
         <Columnas>
           <Pasos>
-            <PasoPersonaHecho persona={persona}>{nota}</PasoPersonaHecho>
-            <Paso
-              numero={2}
-              estado="abierto"
-              titulo={
-                !libros.length
-                  ? "¿Qué se lleva?"
-                  : libros.length < maximo
-                    ? `Lleva ${libros.length} de ${maximo}`
-                    : `Lleva ${libros.length} de ${maximo}: no cabe otro`
-              }
-            >
+            <PasoPersonaHecho persona={persona}>
+              {nota}
+              <div aria-live="polite">
+                {perdida && (
+                  <Resultado
+                    tono="warning"
+                    texto={
+                      ahora > perdida.limite
+                        ? `La solicitud ${perdida.folio} venció a ${laHora(perdida.limite)}`
+                        : `La solicitud ${perdida.folio} se canceló`
+                    }
+                    detalle={
+                      libros.length
+                        ? "Lo que ya escaneaste sigue aquí: entrégalo como préstamo directo."
+                        : "Escanea los libros para entregarlos como préstamo directo."
+                    }
+                  />
+                )}
+              </div>
+            </PasoPersonaHecho>
+            <Paso numero={2} estado="abierto" titulo={tituloLibros}>
               <CampoBusqueda
                 etiqueta={
                   libros.length
@@ -282,6 +350,18 @@ export function PanelPrestamo({
                             Quitar el libro
                           </Boton>
                         </Resultado>
+                      ) : entro.entro ? (
+                        <Resultado {...entro.entro}>
+                          {entro.entro.tono === "warning" && (
+                            <Boton
+                              variante="contorno"
+                              tamano="xs"
+                              onClick={() => quitar(entro)}
+                            >
+                              Quitar el libro
+                            </Boton>
+                          )}
+                        </Resultado>
                       ) : (
                         <Resultado
                           tono="success"
@@ -311,8 +391,27 @@ export function PanelPrestamo({
                   </div>
                 )}
               </div>
+              {solicitud && (
+                <ListaApartados
+                  libros={apartados}
+                  salidas={salidas}
+                  alSalir={(id, salida) =>
+                    setSalidas((s) => ({ ...s, [id]: salida }))
+                  }
+                  alQuitar={(utm) => {
+                    const libro = libros.find((l) => l.numeroUtm === utm);
+                    if (libro) quitar(libro);
+                  }}
+                />
+              )}
             </Paso>
-            {!libros.length ? (
+            {nada ? (
+              <Paso
+                numero={3}
+                estado="pendiente"
+                titulo="No hay nada que entregar"
+              />
+            ) : !libros.length && !solicitud ? (
               <Paso numero={3} estado="pendiente" titulo="¿Cómo se lo lleva?" />
             ) : !elegir ? (
               <Paso
@@ -426,14 +525,49 @@ export function PanelPrestamo({
 
           <PapeletaNueva
             persona={persona}
+            solicitud={
+              solicitud && {
+                folio: solicitud.folio,
+                plazo: (
+                  <>
+                    Se entrega hasta {laHora(solicitud.limite)},{" "}
+                    <Quedan limite={solicitud.limite} ahora={ahora} />
+                  </>
+                ),
+              }
+            }
             lugares={
               <>
                 <input type="hidden" name="usuario" value={usuarioId} />
                 <input type="hidden" name="modalidad" value={modalidad ?? ""} />
-                {libros.map((l) => (
+                {solicitud && (
+                  <input type="hidden" name="solicitud" value={solicitud.id} />
+                )}
+                <Ocultos nombre="ejemplar" libros={libros} />
+                <Ocultos nombre="no_lleva" libros={noLleva} />
+                <Ocultos nombre="no_encontrado" libros={noEncontrados} />
+                {apartados.map((a) => {
+                  const suyo = libros.find((l) => l.numeroUtm === a.entregado);
+                  return suyo ? (
+                    <div key={a.id} className="aparece">
+                      <Libro libro={suyo}>
+                        {suyo.bloqueo && (
+                          <p className="text-sm text-error">{suyo.bloqueo}</p>
+                        )}
+                      </Libro>
+                    </div>
+                  ) : (
+                    <Hueco key={a.id} falta={!salidas[a.id]}>
+                      {salidas[a.id] ? <s>{a.titulo}</s> : `Falta ${a.titulo}`}
+                    </Hueco>
+                  );
+                })}
+                {agregados.map((l) => (
                   <div key={l.id} className="aparece">
-                    <input type="hidden" name="ejemplar" value={l.id} />
                     <Libro libro={l}>
+                      {solicitud && (
+                        <p className="text-sm">Agregado en ventanilla</p>
+                      )}
                       {l.bloqueo && (
                         <p className="text-sm text-error">{l.bloqueo}</p>
                       )}
@@ -450,17 +584,19 @@ export function PanelPrestamo({
                     </Libro>
                   </div>
                 ))}
-                <Huecos
-                  libres={maximo - libros.length}
-                  vacia={!libros.length}
-                  falta={!libros.length}
-                />
+                {!nada && (
+                  <Huecos
+                    libres={maximo - libros.length - pendientes.length}
+                    vacia={!libros.length && !solicitud}
+                    falta={!libros.length && !solicitud}
+                  />
+                )}
               </>
             }
             vence={
-              actual &&
-              !actual.bloqueo &&
-              (fechas ? fechaValida : actual.vence) ? (
+              nada ? undefined : actual &&
+                !actual.bloqueo &&
+                (fechas ? fechaValida : actual.vence) ? (
                 <div
                   key={`${modalidad}${fechaValida}`}
                   className="aparece"
@@ -492,33 +628,42 @@ export function PanelPrestamo({
               )
             }
           >
-            {credencialPendiente !== undefined && (
+            {!nada && credencialPendiente !== undefined && (
               <Alerta tono="info" className="mb-2">
                 Su credencial sigue en la biblioteca desde el préstamo{" "}
                 {credencialPendiente}. Si la marcas aquí, pasa a este préstamo.
               </Alerta>
             )}
-            <Opcion
-              tipo="checkbox"
-              name="credencial"
-              value="1"
-              etiqueta="La biblioteca se queda con su credencial"
-            />
+            {!nada && (
+              <Opcion
+                tipo="checkbox"
+                name="credencial"
+                value="1"
+                etiqueta="La biblioteca se queda con su credencial"
+              />
+            )}
             <p
               aria-live="polite"
-              className={`my-3 font-semibold ${bloqueo ? "text-warning" : "text-success"}`}
+              className={`my-3 font-semibold ${bloqueo ? "text-warning" : nada ? "" : "text-success"}`}
             >
-              {bloqueo ?? "Todo listo."}
+              {bloqueo ??
+                (!nada
+                  ? "Todo listo."
+                  : noEncontrados.length
+                    ? "Se cancelará porque la biblioteca no la pudo entregar. No cuenta contra la persona."
+                    : "Se cancelará como si lo pidiera la persona. Cuenta en su tope de hoy.")}
             </p>
             <BotonMostrador
               grande
               bloqueo={bloqueo}
               revisando={revisando}
-              ocupado="Entregando…"
+              ocupado={nada ? "Cancelando…" : "Entregando…"}
             >
-              {libros.length
-                ? `Entregar ${cuantos(libros.length)}`
-                : "Entregar"}
+              {nada
+                ? "Cancelar solicitud"
+                : libros.length
+                  ? `Entregar ${cuantos(libros.length)}`
+                  : "Entregar"}
             </BotonMostrador>
           </PapeletaNueva>
         </Columnas>
@@ -526,6 +671,17 @@ export function PanelPrestamo({
     </Mostrador>
   );
 }
+
+const Ocultos = ({
+  nombre,
+  libros,
+}: {
+  nombre: string;
+  libros: { id: string }[];
+}) =>
+  libros.map((l) => (
+    <input key={l.id} type="hidden" name={nombre} value={l.id} />
+  ));
 
 const dia = (fecha: string) => cuandoVence(`${fecha}T18:00:00Z`).fecha;
 

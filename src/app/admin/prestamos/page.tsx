@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Form from "next/form";
+import { ActualizarSolo } from "@/components/actualizar-solo";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campo";
@@ -35,6 +36,7 @@ export default async function Prestamos({
     listarPrestamos({
       estados: estado ? [estado] : undefined,
       q,
+      orden: estado === "pre_prestamo" ? "recoge" : undefined,
       pagina,
       porPagina: POR_PAGINA,
     }),
@@ -55,6 +57,7 @@ export default async function Prestamos({
         descripcion="Entrega libros y consulta quién los tiene."
         accion={<Boton href="/admin/prestamos/nuevo">Nuevo préstamo</Boton>}
       />
+      <ActualizarSolo />
       {/* key: vuelve a montar el campo para que refleje la búsqueda de la URL */}
       <Form
         key={q}

@@ -244,13 +244,15 @@ export function Huecos({
 
 export function PapeletaNueva({
   persona: p,
+  solicitud,
   lugares,
   vence,
   children,
 }: {
   persona?: Persona;
+  solicitud?: { folio: number; plazo: React.ReactNode };
   lugares: React.ReactNode;
-  vence: React.ReactNode;
+  vence?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -260,9 +262,11 @@ export function PapeletaNueva({
       className="divide-y divide-base-300 px-5 xl:sticky xl:top-4 *:py-4"
     >
       <header className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="font-sans text-lg font-semibold">Papeleta</h2>
+        <h2 className="font-sans text-lg font-semibold">
+          {solicitud ? `Solicitud ${solicitud.folio}` : "Papeleta"}
+        </h2>
         <p className="text-sm text-base-content/70">
-          El folio sale al entregar
+          {solicitud ? solicitud.plazo : "El folio sale al entregar"}
         </p>
       </header>
       {p ? (
@@ -277,10 +281,12 @@ export function PapeletaNueva({
         </div>
       )}
       <div className="space-y-3">{lugares}</div>
-      <div>
-        <p className="mb-1 text-sm text-base-content/70">Vence</p>
-        {vence}
-      </div>
+      {vence && (
+        <div>
+          <p className="mb-1 text-sm text-base-content/70">Vence</p>
+          {vence}
+        </div>
+      )}
       <div className="-mt-px rounded-b-box border-t border-base-300 bg-base-100 xl:sticky xl:bottom-0">
         {children}
       </div>
