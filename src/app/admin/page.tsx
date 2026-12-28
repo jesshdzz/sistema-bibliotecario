@@ -88,18 +88,20 @@ export default async function Resumen() {
       {porRevisar && (
         <Seccion titulo="Ejemplares por revisar">
           {porRevisar.length === 0 ? (
-            <Vacio>Ningún ejemplar devuelto con daño espera revisión.</Vacio>
+            <Vacio>Ningún ejemplar espera revisión.</Vacio>
           ) : (
-            <Tabla columnas={["UTM", "Título", "Daño", "Devuelto", "Acciones"]}>
+            <Tabla columnas={["UTM", "Título", "Motivo", "Fecha", "Acciones"]}>
               {porRevisar.map((e) => (
                 <tr key={e.id}>
                   <td>
                     <Mono>{e.numeroUtm}</Mono>
                   </td>
                   <td className="min-w-40 font-medium">{e.titulo}</td>
-                  <td className="min-w-48 wrap-anywhere">{e.nota}</td>
+                  <td className="min-w-48 wrap-anywhere">
+                    {e.noEncontradoEn ? "No se encontró" : e.nota}
+                  </td>
                   <td className="whitespace-nowrap text-base-content/70">
-                    {fecha(e.devueltoEn?.toISOString())}
+                    {fecha((e.noEncontradoEn ?? e.devueltoEn)?.toISOString())}
                   </td>
                   <td>
                     <Boton

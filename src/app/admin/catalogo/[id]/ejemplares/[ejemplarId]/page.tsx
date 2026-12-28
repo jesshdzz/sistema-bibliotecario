@@ -36,9 +36,16 @@ export default async function EditarEjemplar({
         descripcion={`Ficha ${titulo.numeroFicha} · ${titulo.titulo}`}
         volver={`/admin/catalogo/${titulo.id}`}
       />
-      {porRevisar && (
+      {porRevisar?.noEncontradoEn && (
         <Alerta tono="warning">
-          Devuelto con daño el {fecha(porRevisar.devueltoEn?.toISOString())},
+          No se encontró al buscarlo para entregarlo, el{" "}
+          {fecha(porRevisar.noEncontradoEn.toISOString())}. Cuando aparezca,
+          ponlo disponible.
+        </Alerta>
+      )}
+      {porRevisar?.devueltoEn && (
+        <Alerta tono="warning">
+          Devuelto con daño el {fecha(porRevisar.devueltoEn.toISOString())},
           préstamo{" "}
           <Link
             href={`/admin/prestamos?q=${porRevisar.folio}`}
