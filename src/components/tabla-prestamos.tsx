@@ -2,7 +2,14 @@ import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Mono, Tabla } from "@/components/ui/tabla";
 import { Vacio } from "@/components/ui/tarjeta";
-import { fechaHora, MODALIDADES, type Prestamo } from "@/lib/biblioteca";
+import {
+  fechaHora,
+  laHora,
+  MODALIDADES,
+  MOTIVOS_CANCELACION,
+  type Prestamo,
+  textoQuedan,
+} from "@/lib/biblioteca";
 
 export function Material({
   prestamo: p,
@@ -34,6 +41,9 @@ export const BotonDevolver = ({ prestamo: p }: { prestamo: Prestamo }) => (
   </Boton>
 );
 
+const quedan = (limite: string) =>
+  textoQuedan((Date.parse(limite) - Date.now()) / 1000);
+
 export function TablaPrestamos({
   prestamos,
   admin = false,
@@ -52,7 +62,9 @@ export function TablaPrestamos({
         "Folio",
         ...(conUsuario ? ["Usuario"] : []),
         "Material",
-        "Vence",
+        prestamos.every((p) => p.estado === "pre_prestamo")
+          ? "Se recoge"
+          : "Vence",
         "Estado",
         ...(admin ? ["Acciones"] : []),
       ]}
@@ -70,15 +82,39 @@ export function TablaPrestamos({
             <Material prestamo={p} />
           </td>
           <td className="whitespace-nowrap text-base-content/70">
-            {fechaHora(p.venceEn)}
+            {p.estado === "pre_prestamo" && p.limiteRecogida ? (
+              <>
+                <span className="font-semibold text-base-content">
+                  Hasta {laHora(p.limiteRecogida)}
+                </span>
+                <span className="block text-sm">
+                  {quedan(p.limiteRecogida)}
+                </span>
+              </>
+            ) : (
+              fechaHora(p.venceEn)
+            )}
           </td>
           <td>
             <InsigniaEstado estado={p.estado} />
+            {p.motivo && (
+              <span className="mt-1 block text-sm text-base-content/70">
+                {MOTIVOS_CANCELACION[p.motivo]}
+              </span>
+            )}
           </td>
           {admin && (
             <td>
               {(p.estado === "activo" || p.estado === "vencido") && (
                 <BotonDevolver prestamo={p} />
+              )}
+              {p.estado === "pre_prestamo" && (
+                <Boton
+                  href={`/admin/prestamos/nuevo?${new URLSearchParams({ usuario: p.usuario.id })}`}
+                  tamano="xs"
+                >
+                  Entregar
+                </Boton>
               )}
             </td>
           )}
