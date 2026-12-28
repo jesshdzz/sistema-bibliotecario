@@ -23,6 +23,9 @@ const hora = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Escribe una hora válida.");
 
+/** Desde este día el sistema anterior dejó de registrar la mayoría de los préstamos (spec 04, sección 1). */
+export const REGISTRO_INCOMPLETO_DESDE = "2020-01-01";
+
 const TIPOS = Object.keys(TIPOS_USUARIO) as TipoUsuario[];
 const modalidad = z.enum(Object.keys(MODALIDADES) as Modalidad[], {
   error: "Modalidad no válida.",
@@ -171,6 +174,22 @@ export const PARAMETROS = {
     etiqueta: "Horas de uso en sala",
     defecto: 2,
     esquema: entero(24),
+  },
+  // Vacío mientras se usen los dos sistemas: no se puede deducir del primer préstamo.
+  "prestamo.registro_completo_desde": {
+    grupo: "prestamos",
+    etiqueta: "Fecha desde la que todos los préstamos se registran aquí",
+    defecto: "",
+    esquema: z
+      .literal("")
+      .or(
+        z.iso
+          .date("Escribe una fecha válida.")
+          .refine(
+            (f) => f >= REGISTRO_INCOMPLETO_DESDE,
+            "Debe ser de 2020 en adelante.",
+          ),
+      ),
   },
   "sancion.llamados_para_sancion": {
     grupo: "sanciones",

@@ -224,12 +224,11 @@ type Cambio =
         | "activadoEn"
         | "venceEn"
         | "credencialRetenida"
+        | "tipoUsuario"
+        | "carrera"
+        | "semestre"
       >;
       ejemplares: string[];
-      persona: Pick<
-        typeof user.$inferSelect,
-        "tipoUsuario" | "carrera" | "semestre"
-      >;
     }
   | {
       accion: "devolver";
@@ -249,7 +248,7 @@ async function cambiarEstado(
   usuarioId: string,
 ): Promise<Fila> {
   if (cambio.accion === "entregar") {
-    const { datos, ejemplares, persona } = cambio;
+    const { datos, ejemplares } = cambio;
     const [nuevo] = await tx
       .insert(prestamo)
       .values({ ...datos, estado: "activo", atendidoPor: usuarioId })
@@ -267,7 +266,6 @@ async function cambiarEstado(
     await anotar(tx, usuarioId, "entregar", nuevo.id, null, {
       ...nuevo,
       ejemplares,
-      ...persona,
     });
     return nuevo;
   }
@@ -424,9 +422,9 @@ export function entregar({
           activadoEn: entrega,
           venceEn: plazo.fecha,
           credencialRetenida,
+          ...persona,
         },
         ejemplares: libros.map((l) => l.id),
-        persona,
       },
       usuarioId,
     );

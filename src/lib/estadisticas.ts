@@ -77,10 +77,19 @@ export function completar(filas: { clave: number | null; total: number }[]) {
 
 const { titulo, tituloMateria, ejemplar } = schema;
 
-const MAS_FRECUENTES = 10;
+export const MAS_FRECUENTES = 10;
 
-const dia = (columna: AnyPgColumn) =>
+/** El día en la biblioteca, no en UTC. */
+export const dia = (columna: AnyPgColumn) =>
   sql`(${columna} at time zone 'America/Mexico_City')::date`;
+
+/** Clave numérica del año o del mes, para `completar`: el mes es año × 12 + mes, desde cero. */
+export function periodo(fecha: SQL, agrupar: Filtros["agrupar"]) {
+  const anio = sql`extract(year from ${fecha})`;
+  return agrupar === "mes"
+    ? sql<number>`(${anio} * 12 + extract(month from ${fecha}) - 1)::int`
+    : sql<number>`${anio}::int`;
+}
 
 const captura = (contar: Filtros["contar"]) =>
   contar === "ejemplares" ? ejemplar.creadoEn : titulo.creadoEn;
@@ -128,8 +137,6 @@ export async function estadisticasAcervo(f: Filtros) {
     // Una consulta de Drizzle no se ejecuta hasta esperarla.
     f.ver.includes(vista) ? consulta : [];
   const conBajas = isNotNull(ejemplar.id);
-  const fecha = dia(captura(f.contar));
-  const anio = sql`extract(year from ${fecha})`;
   const vigente = alias(ejemplar, "vigente");
 
   const [
@@ -161,9 +168,7 @@ export async function estadisticasAcervo(f: Filtros) {
       "altas",
       agrupar(
         f,
-        f.agrupar === "mes"
-          ? sql<number>`(${anio} * 12 + extract(month from ${fecha}) - 1)::int`
-          : sql<number>`${anio}::int`,
+        periodo(dia(captura(f.contar)), f.agrupar),
         // Un ejemplar que ya se dio de baja también fue un alta.
         { copias: conBajas },
       ),

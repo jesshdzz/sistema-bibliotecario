@@ -273,6 +273,9 @@ export const prestamo = pgTable(
       onDelete: "set null",
     }),
     venceEn: timestamp("vence_en", { withTimezone: true }),
+    tipoUsuario: tipoUsuario("tipo_usuario"),
+    carrera: text("carrera"),
+    semestre: integer("semestre"),
     creadoEn: timestamp("creado_en", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -290,6 +293,10 @@ export const prestamo = pgTable(
         and (${t.estado} in ('devuelto', 'cancelado')) = (${t.cerradoEn} is not null)`,
     ),
     check("prestamo_vencido_no_se_guarda", sql`${t.estado} <> 'vencido'`),
+    check(
+      "prestamo_entregado_con_tipo",
+      sql`${t.activadoEn} is null or ${t.tipoUsuario} is not null`,
+    ),
   ],
 );
 
