@@ -221,6 +221,9 @@ export function PanelPrestamo({
   };
   // Cancelar no pide nada más, ni que la biblioteca esté abierta.
   const bloqueo = nada ? undefined : falta();
+  const vence = fechaValida
+    ? `vence el ${dia(fechaValida)}, al cierre`
+    : actual?.vence && `vence ${actual.vence.frase}`;
   const elegir =
     !actual || !!actual.bloqueo || !!noVan.length || !!fechas || cambiando;
 
@@ -648,7 +651,9 @@ export function PanelPrestamo({
             >
               {bloqueo ??
                 (!nada
-                  ? "Todo listo."
+                  ? [actual && MODALIDADES[actual.modalidad], vence]
+                      .filter(Boolean)
+                      .join(", ")
                   : noEncontrados.length
                     ? "Se cancelará porque la biblioteca no la pudo entregar. No cuenta contra la persona."
                     : "Se cancelará como si lo pidiera la persona. Cuenta en su tope de hoy.")}

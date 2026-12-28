@@ -19,6 +19,7 @@ import { nombrarDia } from "./atencion";
 import {
   type EstadoEjemplar,
   type EstadoPrestamo,
+  laHora,
   MODALIDADES,
   type Modalidad,
   type MotivoCancelacion,
@@ -38,7 +39,6 @@ import {
   abiertoEn,
   ajustarVencimiento,
   fechaLocal,
-  horaLocal,
   inicioDia,
   limiteRecogida,
   type Plazo,
@@ -936,7 +936,7 @@ export async function cancelar({
     if (p.estado !== "pre_prestamo")
       rechazar(
         p.motivoCancelacion === "no_recogida" && p.limiteRecogida
-          ? `La solicitud ${p.folio} ya había vencido a las ${horaLocal(p.limiteRecogida)}.`
+          ? `La solicitud ${p.folio} ya había vencido a ${laHora(p.limiteRecogida.toISOString())}`
           : yaNoEsta(p),
       );
     const apartados = (await bloquearApartados(tx, [prestamoId])).map(
@@ -992,8 +992,9 @@ export const numerosIguales = (
   puestos: string[],
 ) => utmsIguales(db, libro, propios, puestos, estadoEjemplarVisible());
 
+// Sin punto tras la hora: ya termina en «a.m.» o «p.m.».
 const vencio = (folio: number, limite: Date) =>
-  `La solicitud ${folio} venció a las ${horaLocal(limite)}. Puedes entregar los mismos libros como préstamo directo.`;
+  `La solicitud ${folio} venció a ${laHora(limite.toISOString())} Puedes entregar los mismos libros como préstamo directo.`;
 
 /** Por qué una solicitud de esa persona ya no se puede entregar. */
 async function yaNoSeEntrega(tx: Tx, prestamoId: string, personaId: string) {

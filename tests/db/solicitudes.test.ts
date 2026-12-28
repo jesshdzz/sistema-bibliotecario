@@ -596,7 +596,7 @@ describe("cancelar", () => {
         usuarioId: p.usuarioId,
         propia: true,
       }),
-    ).toEqual(error("La solicitud 1 ya había vencido a las 10:30."));
+    ).toEqual(error("La solicitud 1 ya había vencido a las 10:30 a.m."));
     expect(await ver(1)).toMatchObject({ motivoCancelacion: "no_recogida" });
   });
 
@@ -659,7 +659,7 @@ describe("una solicitud vencida, sin que nada la haya cerrado", () => {
     alReloj(YA_VENCIDA);
     expect(await recoger(q)).toEqual(
       error(
-        "La solicitud 2 venció a las 10:30. Puedes entregar los mismos libros como préstamo directo.",
+        "La solicitud 2 venció a las 10:30 a.m. Puedes entregar los mismos libros como préstamo directo.",
       ),
     );
     expect(await ver(2)).toMatchObject({
@@ -684,7 +684,7 @@ describe("una solicitud vencida, sin que nada la haya cerrado", () => {
     });
     expect(await enCurso).toEqual(
       error(
-        "La solicitud 1 venció a las 10:30. Puedes entregar los mismos libros como préstamo directo.",
+        "La solicitud 1 venció a las 10:30 a.m. Puedes entregar los mismos libros como préstamo directo.",
       ),
     );
   });
