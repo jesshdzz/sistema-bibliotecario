@@ -100,6 +100,7 @@ async function prestados() {
         estado: "activo",
         activadoEn: new Date(),
         venceEn: new Date("2100-01-01T16:00:00Z"),
+        tipoUsuario: "alumno",
         credencialRetenida: true,
       })
       .returning();

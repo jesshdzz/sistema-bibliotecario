@@ -12,12 +12,25 @@ El cliente pidió: estadísticas e informes **mensuales y anuales** sobre prést
 | Inventario | Títulos y ejemplares por categoría, por clasificación y por estado | Categoría, LCC, estado |
 | Numeración UTM | UTM disponibles, retirados y huecos | — |
 
-Estado (2026-12-22): `/admin/estadisticas` muestra el acervo (`src/lib/estadisticas.ts`): altas por año o mes, títulos o ejemplares por categoría, clase LCC, década de publicación y tema, ejemplares por estado y motivos de baja. Filtros, guardados en la URL: qué contar, fechas de captura, categoría, prefijo LCC, estado y qué gráficas se muestran. Las fechas se comparan con la captura del título o del ejemplar, según lo que se cuente; en los motivos de baja, con la fecha de baja. Los motivos de baja son texto libre, así que el rol `consulta` no los ve (RF-40). Faltan los informes de préstamos y usuarios (dependen de circulación), la numeración UTM, la exportación y la impresión del inventario.
+Estado (2026-12-27): `/admin/estadisticas` tiene dos pestañas, cada una con sus filtros en la URL.
 
-Los informes de préstamos leerán dos tablas: `prestamo` y `prestamo_heredado`, el historial del sistema anterior (Q29, 2026-12-25). Al sumarlas:
-- Se cuenta por libro: cada fila heredada es un libro prestado y equivale a un `prestamo_item`, no a un `prestamo`, que agrupa varios.
-- Desde 2020 el registro heredado está incompleto (devoluciones cargadas, por año del préstamo: 5 986 en 2019, 1 119 en 2020, entre 112 y 299 por año de 2021 a 2024 y ninguna en 2025). Comparar años de antes y después de 2020 no mide la demanda.
-- El historial heredado no tiene carrera ni semestre: los informes por carrera o semestre solo cubren los préstamos nuevos.
+- **Préstamos** (`src/lib/circulacion.ts`): por año o mes, modalidad, categoría y tipo de usuario; títulos más prestados; devoluciones a tiempo y títulos sin préstamos. Filtros: periodo, modalidad, tipo de usuario, categoría y prefijo LCC.
+- **Acervo** (`src/lib/estadisticas.ts`, 2026-12-22): altas por año o mes, títulos o ejemplares por categoría, clase LCC, década de publicación y tema, ejemplares por estado y motivos de baja. Filtros: qué contar, fechas de captura, categoría, prefijo LCC, estado y qué gráficas se muestran. Las fechas se comparan con la captura del título o del ejemplar, según lo que se cuente; en los motivos de baja, con la fecha de baja. Los motivos de baja son texto libre, así que el rol `consulta` no los ve (RF-40).
+
+Faltan la tasa de no recogida y las sanciones (dependen de circulación), los informes de usuarios y por carrera y semestre, la numeración UTM, la exportación y la impresión del inventario.
+
+Los préstamos salen de dos tablas: `prestamo` y `prestamo_heredado`, el historial del sistema anterior (Q29, 2026-12-25). Se unen en un solo lugar, con estas reglas (2026-12-27):
+- Se cuenta por libro: cada fila heredada es un libro prestado y equivale a un `prestamo_item`, no a un `prestamo`, que agrupa varios. Un préstamo de tres libros cuenta tres.
+- Un préstamo cuenta en la fecha en que se entregó. Una solicitud que no se entregó no cuenta.
+- El tipo de usuario es el que tenía la persona al recibir los libros. La categoría y la clasificación son las que el título tiene hoy.
+- Lo que no tiene modalidad o tipo de usuario se muestra como «Sin dato»; solo pasa en el historial anterior.
+- Devoluciones a tiempo: de los libros devueltos, los que llegaron a más tardar en su vencimiento. Solo préstamos de este sistema, porque el anterior no guardaba el vencimiento. Los vencidos sin devolver se dicen aparte.
+- El registro empieza en octubre de 2004: antes solo hay 13 préstamos sueltos (1 de 2003 y 12 de 2004), que sí se cuentan. Por eso un título sin préstamos dice «Ninguno desde 2004» y no «Nunca», y la gráfica por año avisa que 2004 solo incluye de octubre a diciembre (2026-12-27).
+- Desde 2020 el registro heredado está incompleto (devoluciones cargadas, por año del préstamo: 5 986 en 2019, 1 119 en 2020, entre 112 y 299 por año de 2021 a 2024 y ninguna en 2025). Comparar años de antes y después de 2020 no mide la demanda. Si el periodo toca fechas desde 2020 hasta `prestamo.registro_completo_desde` (sección 3), la pantalla lo avisa.
+- El historial heredado no tiene carrera ni semestre: los informes por carrera o semestre solo cubrirán los préstamos nuevos.
+- El historial heredado no aparece en la lista de Préstamos ni en la ficha de ninguna persona.
+
+Títulos sin préstamos: los que tienen ejemplares vigentes, se capturaron antes de que terminara el periodo y no se prestaron en él. La lista es completa, en orden de clasificación, con el último préstamo de cualquier fecha y la fecha de captura. Sirve para revisar el estante: avisa que no se dé de baja un libro solo por aparecer ahí. La página del título (`/admin/catalogo/[id]`) dice cuántas veces se prestó, cuántas en el sistema anterior y cuándo fue la última.
 
 Impresión de inventario:
 - El bibliotecario elige filtros (categoría, rango LCC, estado, fecha de captura), **columnas** (número de ficha, UTM, título, autor, LCC, ejemplares, estado…) y **orden**; ve una vista previa.
@@ -54,6 +67,7 @@ Estado (2026-12-15): se editan en `/admin/configuracion` las claves `biblioteca.
 | `prestamo.hora_vencimiento` | `10:00` del día que resulte de `prestamo.dias_domicilio` | P7 |
 | `prestamo.max_dias_profesor` | 15 (Q52) | Art. 20 |
 | `sala.horas` | 2, o hasta el fin del bloque si llega antes; ampliable si nadie espera | P14, CSV |
+| `prestamo.registro_completo_desde` | Vacío: fecha desde la que todos los préstamos se registran en este sistema, de 2020 en adelante. Mientras esté vacía, el aviso de registro incompleto de las estadísticas llega hasta hoy. No se deduce del primer préstamo, porque durante el piloto se usan los dos sistemas | Decisión 2026-12-27 |
 | `sancion.llamados_para_sancion` | 3 | P10 |
 | `sancion.multas_activas` | verdadero (la universidad evalúa eliminarlas) | P11 |
 | `sancion.dias_reposicion` | 30: el material dañado o perdido se repone en menos de esos días | Arts. 25 y 45 |

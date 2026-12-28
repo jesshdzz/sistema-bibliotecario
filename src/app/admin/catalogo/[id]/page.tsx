@@ -6,6 +6,7 @@ import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
 import { Mono, Tabla } from "@/components/ui/tabla";
+import { Cifra } from "@/components/ui/tarjeta";
 import {
   bloqueoBaja,
   fecha,
@@ -14,12 +15,18 @@ import {
   rutaPropia,
   uno,
 } from "@/lib/biblioteca";
+import { esUuid } from "@/lib/busqueda";
 import {
   bloqueoEliminar,
   historialHeredadoCargado,
   obtenerTitulo,
   opcionesCatalogo,
 } from "@/lib/catalogo";
+import {
+  huecoRegistro,
+  prestamosDelTitulo,
+  textoUltimo,
+} from "@/lib/circulacion";
 import { fichasDisponibles, utmsDisponibles } from "@/lib/numeracion";
 import { getParametro } from "@/lib/parametros";
 import { puede } from "@/lib/permisos";
@@ -54,18 +61,29 @@ export default async function EditarTitulo({
   const aviso = AVISOS[uno(sp.aviso)];
   const volver = rutaPropia(uno(sp.volver), "/admin/catalogo");
   const nuevo = id === "nuevo";
-  const [titulo, opciones, obligatorios, utms, fichas, heredadoCargado] =
-    await Promise.all([
-      nuevo ? undefined : obtenerTitulo(id),
-      opcionesCatalogo(),
-      getParametro("formulario.campos_obligatorios"),
-      utmsDisponibles(),
-      nuevo ? fichasDisponibles() : undefined,
-      historialHeredadoCargado(),
-    ]);
+  const [
+    titulo,
+    opciones,
+    obligatorios,
+    utms,
+    fichas,
+    heredadoCargado,
+    prestamos,
+    completoDesde,
+  ] = await Promise.all([
+    nuevo ? undefined : obtenerTitulo(id),
+    opcionesCatalogo(),
+    getParametro("formulario.campos_obligatorios"),
+    utmsDisponibles(),
+    nuevo ? fichasDisponibles() : undefined,
+    historialHeredadoCargado(),
+    nuevo || !esUuid(id) ? undefined : prestamosDelTitulo(id),
+    getParametro("prestamo.registro_completo_desde"),
+  ]);
   if (!nuevo && !titulo) notFound();
   // El sistema anterior solo guardaba el día. En un alta es la hora actual; la definitiva la pone la base al registrar.
   const captura = (titulo?.creadoEn ?? new Date()).toISOString();
+  const hueco = huecoRegistro({}, completoDesde);
   const fechaCaptura = titulo?.migrado ? fecha(captura) : fechaHora(captura);
 
   return (
@@ -123,6 +141,32 @@ export default async function EditarTitulo({
           obligatorios={obligatorios}
           numeros={fichas && { fichas, utms }}
         />
+      )}
+
+      {prestamos && (
+        <Seccion titulo="Préstamos">
+          <ul className="grid gap-4 sm:grid-cols-3">
+            <li>
+              <Cifra
+                etiqueta="Veces prestado"
+                valor={prestamos.total.toLocaleString("es-MX")}
+              />
+            </li>
+            <li>
+              <Cifra
+                etiqueta="De ellas, en el sistema anterior"
+                valor={prestamos.heredados.toLocaleString("es-MX")}
+              />
+            </li>
+            <li>
+              <Cifra
+                etiqueta="Último préstamo"
+                valor={textoUltimo(prestamos.ultimo)}
+                nota={hueco && `Faltan préstamos ${hueco}.`}
+              />
+            </li>
+          </ul>
+        </Seccion>
       )}
 
       {titulo && (

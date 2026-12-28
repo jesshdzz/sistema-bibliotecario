@@ -126,6 +126,21 @@ function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
     return <CamposObligatorios valor={valores[clave]} />;
   if (clave === POR_TIPO) return <ModalidadesPorTipo valor={valores[clave]} />;
   const { etiqueta } = PARAMETROS[clave];
+  if (clave === "prestamo.registro_completo_desde")
+    return (
+      <CampoAccion
+        nombre={clave}
+        etiqueta={etiqueta}
+        ayuda="Déjala vacía mientras se use también el sistema anterior. Las estadísticas avisan que faltan préstamos desde 2020 hasta esta fecha."
+      >
+        <Entrada
+          type="date"
+          name={clave}
+          defaultValue={valores[clave]}
+          className="w-44"
+        />
+      </CampoAccion>
+    );
   const valor =
     clave === "registro.semestre_max"
       ? valores[clave].por_defecto

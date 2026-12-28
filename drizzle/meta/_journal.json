@@ -176,6 +176,13 @@
       "when": 1798235042072,
       "tag": "0024_prestamo_heredado",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798419044386,
+      "tag": "0025_prestamo_persona",
+      "breakpoints": true
     }
   ]
 }

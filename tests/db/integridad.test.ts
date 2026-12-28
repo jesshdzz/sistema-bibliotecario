@@ -86,11 +86,16 @@ async function conUtm(numeroUtm: string, baja = false) {
   });
 }
 
-/** Las fechas que exige cada estado, y ninguna otra. */
+const ENTREGADO = {
+  activadoEn: AHORA,
+  venceEn: AHORA,
+  tipoUsuario: "alumno",
+} as const;
+/** Los datos que exige cada estado, y ninguno más. */
 const FECHAS = {
   pre_prestamo: { limiteRecogida: AHORA },
-  activo: { activadoEn: AHORA, venceEn: AHORA },
-  devuelto: { activadoEn: AHORA, venceEn: AHORA, cerradoEn: AHORA },
+  activo: ENTREGADO,
+  devuelto: { ...ENTREGADO, cerradoEn: AHORA },
   cancelado: { cerradoEn: AHORA },
 } satisfies Record<Estado, Partial<Prestamo>>;
 const ESTADOS = Object.keys(FECHAS) as Estado[];
@@ -520,6 +525,30 @@ it("el lugar de publicación no lleva números, salvo el que ya los traía", asy
   expect(await guardar("224 P.")).toEqual({ id: t.id });
 });
 
+it("un ISBN mal impreso se guarda al confirmarlo, y se puede buscar", async () => {
+  const [cat] = await db.select({ id: categoria.id }).from(categoria).limit(1);
+  const usuarioId = await nuevoUsuario();
+  const alta = (isbn: string, confirmar: string[] = []) =>
+    crearTitulo({
+      ficha: { titulo: "Prueba", categoriaId: cat.id, isbns: [{ isbn }] },
+      ejemplares: [{ numeroUtm: "1" }],
+      confirmar,
+      usuarioId,
+    });
+  const texto =
+    "El ISBN 9681600070 no cumple el dígito verificador: confirma que está impreso así en el libro.";
+  expect(await alta("968-16-0007-0")).toEqual({ avisos: [{ texto }] });
+
+  const r = await alta("968-16-0007-0", [texto]);
+  expect(r).toEqual({ id: expect.any(String), ficha: 1 });
+  const { filas } = await buscarTitulos({
+    q: "968-16-0007-0",
+    interno: true,
+    pagina: 1,
+  });
+  expect(filas.map((t) => t.id)).toEqual([(r as { id: string }).id]);
+});
+
 describe("avisos de UTM", () => {
   const OK = { id: expect.any(String) };
 
@@ -784,8 +813,8 @@ describe("préstamos: unicidad", () => {
   });
 });
 
-describe("préstamos: fechas según el estado", () => {
-  it.each(ESTADOS)("%s se acepta con las fechas que exige", async (estado) => {
+describe("préstamos: datos según el estado", () => {
+  it.each(ESTADOS)("%s se acepta con los datos que exige", async (estado) => {
     expect(await restriccion(prestar({ estado }))).toBeNull();
   });
 
@@ -796,7 +825,9 @@ describe("préstamos: fechas según el estado", () => {
   )("%s se rechaza sin %s", async (estado, falta) => {
     const fechas = { ...FECHAS[estado], [falta]: null };
     expect(await restriccion(prestar({ estado, fechas }))).toBe(
-      "prestamo_estado_coherente",
+      falta === "tipoUsuario"
+        ? "prestamo_entregado_con_tipo"
+        : "prestamo_estado_coherente",
     );
   });
 

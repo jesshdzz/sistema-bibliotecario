@@ -192,6 +192,10 @@ describe("entregar", () => {
       atendidoPor: personal,
       credencialRetenida: false,
       cerradoEn: null,
+      // Cambian con los años: se guardan los de hoy.
+      tipoUsuario: "alumno",
+      carrera: "ICO",
+      semestre: 7,
     });
     expect(p.items).toEqual(
       [a, b].map((l) => ({
@@ -205,7 +209,6 @@ describe("entregar", () => {
         estado,
       })),
     );
-    // La carrera y el semestre cambian con los años: se guardan los de hoy.
     expect(await anotado(p.id)).toEqual([
       {
         accion: "entregar",
@@ -433,6 +436,7 @@ describe("entregar", () => {
             estado: "activo",
             activadoEn: MARTES,
             venceEn: MARTES,
+            tipoUsuario: "alumno",
           })
           .returning();
         await tx.insert(prestamoItem).values({
@@ -697,6 +701,7 @@ async function guardado({
         estado: devuelto ? "devuelto" : "activo",
         activadoEn: MARTES,
         venceEn,
+        tipoUsuario: tipo,
         cerradoEn: devuelto ? MARTES : null,
       })
       .returning();

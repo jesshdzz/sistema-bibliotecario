@@ -21,7 +21,7 @@ import {
 } from "./biblioteca";
 import { fechaPublicacionValida } from "./fecha-publicacion";
 import { admite } from "./formatos";
-import { isbnValido, normalizarIsbn } from "./isbn";
+import { formaIsbn, isbnValido, normalizarIsbn } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
 import { saltosUtm, siguienteFicha, siguienteUtm } from "./numeracion";
 import { getParametro } from "./parametros";
@@ -126,9 +126,9 @@ export function validarFicha(
       const isbn = normalizarIsbn(String(x?.isbn ?? ""));
       const nota = texto(x?.nota, `isbns.${i}.nota`, errores);
       if (!isbn) return [];
-      if (!isbnValido(isbn))
+      if (!formaIsbn(isbn))
         errores[`isbns.${i}.isbn`] =
-          "ISBN no válido. Si está ilegible, anótalo en notas generales.";
+          "ISBN no válido: lleva 10 dígitos, o 13 que empiezan con 978 o 979. Si está ilegible, anótalo en notas generales.";
       else if (vistos.has(isbn)) errores[`isbns.${i}.isbn`] = "ISBN repetido.";
       vistos.add(isbn);
       return [{ isbn, nota }];
@@ -392,6 +392,10 @@ async function avisosTitulo(tx: Tx, f: Ficha, excluirId?: string) {
       )
       .orderBy(titulo.numeroFicha);
     for (const isbn of isbns) {
+      if (!isbnValido(isbn))
+        avisos.push({
+          texto: `El ISBN ${isbn} no cumple el dígito verificador: confirma que está impreso así en el libro.`,
+        });
       const fichas = [
         ...new Set(filas.filter((x) => x.isbn === isbn).map((x) => x.ficha)),
       ];
