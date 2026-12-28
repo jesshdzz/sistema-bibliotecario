@@ -2,9 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/db", () => ({ db: {}, schema: {} }));
 
-const { bloqueoEjemplar, bloqueoModalidad, revisarEscaneo } = await import(
-  "./prestamos"
-);
+const {
+  apartadoParaOtra,
+  bloqueoEjemplar,
+  bloqueoModalidad,
+  bloqueoSolicitud,
+  emparejar,
+  revisarEscaneo,
+} = await import("./prestamos");
 const { PARAMETROS } = await import("./parametros");
 
 const libro = (cambios = {}) => ({
@@ -52,6 +57,137 @@ it("la modalidad depende del tipo de usuario", () => {
   );
   expect(bloqueoModalidad("publico", "sala", permitidas)).toBeUndefined();
   expect(bloqueoModalidad("alumno", "domicilio", permitidas)).toBeUndefined();
+});
+
+describe("quién puede solicitar en línea", () => {
+  type Caso = Parameters<typeof bloqueoSolicitud>[0];
+  const bloqueo = (cambios: Partial<Caso> = {}, parametros = {}) =>
+    bloqueoSolicitud(
+      {
+        tipoUsuario: "alumno",
+        tipoSolicitado: "alumno",
+        sinRecoger: 0,
+        cuando: "mañana",
+        ...cambios,
+      },
+      {
+        "usuarios.solicitan_en_linea": ["alumno", "empleado", "profesor"],
+        "prestamo.max_sin_recoger_dia": 3,
+        ...parametros,
+      },
+    );
+
+  it("un alumno sin nada pendiente, sí", () => {
+    expect(bloqueo()).toBeUndefined();
+    expect(bloqueo({ sinRecoger: 2 })).toBeUndefined();
+  });
+
+  it("los tipos que no están en el parámetro, no", () => {
+    expect(bloqueo({ tipoUsuario: "publico", tipoSolicitado: "publico" })).toBe(
+      "Una cuenta de tipo Público no puede solicitar en línea. Pide los libros en ventanilla.",
+    );
+    expect(bloqueo({}, { "usuarios.solicitan_en_linea": [] })).toBe(
+      "Una cuenta de tipo Alumno no puede solicitar en línea. Pide los libros en ventanilla.",
+    );
+  });
+
+  it("si solo falta validar su credencial, se lo dice", () => {
+    expect(bloqueo({ tipoUsuario: "publico" })).toBe(
+      "Para solicitar en línea falta validar tu credencial. Llévala a ventanilla.",
+    );
+  });
+
+  it("con un préstamo vivo, no", () => {
+    expect(bloqueo({ vivo: { folio: 1042, estado: "pre_prestamo" } })).toBe(
+      "Ya tienes una solicitud por recoger: folio 1042.",
+    );
+    expect(bloqueo({ vivo: { folio: 1038, estado: "activo" } })).toBe(
+      "Primero devuelve los libros del préstamo 1038.",
+    );
+  });
+
+  it("al llegar al tope del día, no, y dice cuándo", () => {
+    expect(bloqueo({ sinRecoger: 3 })).toBe(
+      "Hoy cancelaste o no recogiste 3 solicitudes. Puedes pedir los libros en ventanilla o solicitar en línea mañana.",
+    );
+    expect(
+      bloqueo(
+        { sinRecoger: 1, cuando: "el lunes" },
+        { "prestamo.max_sin_recoger_dia": 1 },
+      ),
+    ).toBe(
+      "Hoy cancelaste o no recogiste 1 solicitud. Puedes pedir los libros en ventanilla o solicitar en línea el lunes.",
+    );
+    expect(bloqueo({ sinRecoger: 3, cuando: undefined })).toBe(
+      "Hoy cancelaste o no recogiste 3 solicitudes. Puedes pedir los libros en ventanilla.",
+    );
+  });
+});
+
+describe("qué se entrega por cada libro apartado", () => {
+  const copia = (
+    id: string,
+    tituloId = "t",
+    volumen: string | null = null,
+  ) => ({
+    id,
+    tituloId,
+    volumen,
+  });
+  type Copia = ReturnType<typeof copia>;
+  const parejas = (apartados: Copia[], entregados: Copia[]) =>
+    emparejar(apartados, entregados).map((p) => [
+      p.apartado.id,
+      p.entregado?.id,
+    ]);
+
+  it("el mismo ejemplar, u otro del mismo título y tomo", () => {
+    expect(parejas([copia("a")], [copia("a")])).toEqual([["a", "a"]]);
+    expect(parejas([copia("a")], [copia("b")])).toEqual([["a", "b"]]);
+  });
+
+  it("otro título, otro tomo o uno sin número de tomo no son iguales", () => {
+    const apartado = copia("a", "t", "1");
+    for (const otro of [
+      copia("b", "x", "1"),
+      copia("b", "t", "2"),
+      copia("b", "t"),
+    ]) {
+      expect(parejas([apartado], [otro])).toEqual([["a", undefined]]);
+      expect(parejas([otro], [apartado])).toEqual([["b", undefined]]);
+    }
+  });
+
+  it("el exacto gana aunque se escanee después, y cada uno sirve una vez", () => {
+    const [a, b] = [copia("a"), copia("b")];
+    expect(parejas([a, b], [b, a])).toEqual([
+      ["a", "a"],
+      ["b", "b"],
+    ]);
+    expect(parejas([a, b], [b])).toEqual([
+      ["a", undefined],
+      ["b", "b"],
+    ]);
+    expect(parejas([a, b], [copia("c")])).toEqual([
+      ["a", "c"],
+      ["b", undefined],
+    ]);
+  });
+});
+
+it("un ejemplar apartado para otra persona dice cuáles sí se entregan", () => {
+  const con = (...iguales: string[]) => apartadoParaOtra("8120", iguales);
+  const NO = "El 8120 está apartado para otra persona.";
+  expect(con()).toBe(`${NO} No hay otro igual disponible.`);
+  expect(con("8121")).toBe(
+    `${NO} De este título y tomo puedes entregar el 8121.`,
+  );
+  expect(con("8121", "9124")).toBe(
+    `${NO} De este título y tomo puedes entregar el 8121 o el 9124.`,
+  );
+  expect(con("1", "2", "3", "4", "5", "6", "7")).toBe(
+    `${NO} De este título y tomo puedes entregar el 1, el 2, el 3, el 4, el 5 o 2 más.`,
+  );
 });
 
 describe("lo escaneado para prestar", () => {

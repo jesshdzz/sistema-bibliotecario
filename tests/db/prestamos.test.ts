@@ -285,6 +285,7 @@ describe("entregar", () => {
       await rechazo({ ejemplares: ids }, "Puede llevar 3 libros como máximo.");
       expect(await configurar({ "prestamo.max_libros": () => 1 })).toEqual({
         movidos: 0,
+        canceladas: 0,
       });
       const antes = await db.$count(prestamo);
       expect(await prestar({ ejemplares: ids.slice(0, 2) })).toEqual({
@@ -796,6 +797,8 @@ describe("leer préstamos", () => {
           },
           modalidad: "domicilio",
           estado: "vencido",
+          limiteRecogida: undefined,
+          motivo: undefined,
           venceEn: MIERCOLES.toISOString(),
           devueltoEn: undefined,
           credencialRetenida: true,
@@ -1182,6 +1185,7 @@ describe("ejemplares por revisar", () => {
       nota: "Sin pasta",
       devueltoEn: MARTES,
       folio,
+      noEncontradoEn: null,
     };
     expect(await ejemplaresPorRevisar()).toEqual([esperado]);
     expect(await ejemplaresPorRevisar(ejemplarId)).toEqual([esperado]);
@@ -1258,6 +1262,7 @@ describe("recálculo de vencimientos", () => {
       agregados: 1,
       repetidos: 0,
       movidos: 2,
+      canceladas: 0,
     });
     expect(await vence(enPlazo.id)).toEqual(JUEVES);
     expect(await vence(profesor.id)).toEqual(mx("2026-12-17T20:00"));
@@ -1285,7 +1290,7 @@ describe("recálculo de vencimientos", () => {
         entrada: { del: "2026-12-16", al: "2026-12-17", tipo: "vacaciones" },
         usuarioId: personal,
       }),
-    ).toEqual({ repetidos: 0, movidos: 1 });
+    ).toEqual({ repetidos: 0, movidos: 1, canceladas: 0 });
     expect(await vence(p.id)).toEqual(mx("2026-12-18T10:00"));
   });
 
@@ -1294,7 +1299,10 @@ describe("recálculo de vencimientos", () => {
     const enPlazo = await guardado({ venceEn: MIERCOLES });
     const justo = await guardado({ venceEn: mx("2026-12-23T10:00") });
     alReloj(MIERCOLES);
-    expect(await guardarHorario(horario(3))).toEqual({ movidos: 2 });
+    expect(await guardarHorario(horario(3))).toEqual({
+      movidos: 2,
+      canceladas: 0,
+    });
     expect(await vence(vencido.id)).toEqual(vencido.venceEn);
     expect(await vence(enPlazo.id)).toEqual(JUEVES);
     expect(await vence(justo.id)).toEqual(mx("2026-12-24T10:00"));
@@ -1302,9 +1310,15 @@ describe("recálculo de vencimientos", () => {
 
   it("si ese día abre tarde, vence al cierre, y volver al horario anterior no lo acorta", async () => {
     const p = await guardado({ venceEn: MIERCOLES });
-    expect(await guardarHorario(horario(3, "12:00"))).toEqual({ movidos: 1 });
+    expect(await guardarHorario(horario(3, "12:00"))).toEqual({
+      movidos: 1,
+      canceladas: 0,
+    });
     expect(await vence(p.id)).toEqual(mx("2026-12-16T18:00"));
-    expect(await guardarHorario(horario(3, "07:00"))).toEqual({ movidos: 0 });
+    expect(await guardarHorario(horario(3, "07:00"))).toEqual({
+      movidos: 0,
+      canceladas: 0,
+    });
     expect(await vence(p.id)).toEqual(mx("2026-12-16T18:00"));
   });
 
@@ -1315,7 +1329,10 @@ describe("recálculo de vencimientos", () => {
       await guardado({ venceEn: MIERCOLES, devuelto: true }),
     ];
     expect(await agregar("2026-12-16")).toMatchObject({ movidos: 0 });
-    expect(await guardarHorario(horario(3))).toEqual({ movidos: 0 });
+    expect(await guardarHorario(horario(3))).toEqual({
+      movidos: 0,
+      canceladas: 0,
+    });
     for (const p of intactos) expect(await vence(p.id)).toEqual(MIERCOLES);
   });
 
@@ -1335,7 +1352,7 @@ describe("recálculo de vencimientos", () => {
         "sala.horas": () => 1,
         "prestamo.max_dias_profesor": () => 1,
       }),
-    ).toEqual({ movidos: 0 });
+    ).toEqual({ movidos: 0, canceladas: 0 });
     expect(await vence(p.id)).toEqual(JUEVES);
   });
 

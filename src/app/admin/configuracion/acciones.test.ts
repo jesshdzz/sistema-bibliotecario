@@ -94,6 +94,13 @@ describe("acciones de configuración", () => {
       { agregados: 1, repetidos: 0, movidos: 1 },
       { mensaje: "Días agregados: 1. 1 préstamo cambió de fecha." },
     ],
+    [
+      { agregados: 1, repetidos: 0, movidos: 2, canceladas: 1 },
+      {
+        mensaje:
+          "Días agregados: 1. 2 préstamos cambiaron de fecha. Se canceló 1 solicitud por recoger.",
+      },
+    ],
     [{ errores: { al: "No" } }, { errores: { al: "No" } }],
   ])("agregar días no hábiles: %j", async (respuesta, esperado) => {
     servicio.agregarNoHabiles.mockResolvedValueOnce(respuesta);
@@ -165,7 +172,7 @@ describe("acciones de configuración", () => {
     });
   });
 
-  it("al guardar el horario dice cuántos préstamos cambiaron de fecha", async () => {
+  it("al guardar el horario dice cuántos préstamos y solicitudes cambiaron", async () => {
     const guardar = () =>
       acciones.guardarParametros(
         undefined,
@@ -175,7 +182,17 @@ describe("acciones de configuración", () => {
     expect(await guardar()).toEqual({
       mensaje: "Cambios guardados. 4 préstamos cambiaron de fecha.",
     });
-    servicio.guardarParametros.mockResolvedValueOnce({ movidos: 0 });
+    servicio.guardarParametros.mockResolvedValueOnce({
+      movidos: 0,
+      canceladas: 3,
+    });
+    expect(await guardar()).toEqual({
+      mensaje: "Cambios guardados. Se cancelaron 3 solicitudes por recoger.",
+    });
+    servicio.guardarParametros.mockResolvedValueOnce({
+      movidos: 0,
+      canceladas: 0,
+    });
     expect(await guardar()).toEqual({ mensaje: "Cambios guardados." });
   });
 
