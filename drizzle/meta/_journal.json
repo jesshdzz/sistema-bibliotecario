@@ -183,6 +183,13 @@
       "when": 1798419044386,
       "tag": "0025_prestamo_persona",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798426553911,
+      "tag": "0026_solicitud_en_linea",
+      "breakpoints": true
     }
   ]
 }
