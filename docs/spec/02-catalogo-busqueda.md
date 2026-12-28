@@ -27,7 +27,7 @@ El formulario debe contener estos campos. Columnas propuestas; los nombres exact
 | 15 | Notas de contenido | `notas_contenido` | Bibliotecario | 505 / 520 por verificar |
 | 16 | Notas de tesis | `notas_tesis` (visible si la categoría es Tesis) | Bibliotecario | 502 verificado (nota de disertación) |
 | 17 | Contenido (índice) | `contenido` (texto largo) | Bibliotecario | 505 por verificar |
-| 18 | ISBN | `titulo_isbn` (varios por título, cada uno con nota opcional: tomo, editorial, encuadernación; sin unicidad global porque se repite entre ediciones y colecciones; opcional; validar dígito verificador) | Bibliotecario o autocompletado | 020 verificado |
+| 18 | ISBN | `titulo_isbn` (varios por título, cada uno con nota opcional: tomo, editorial, encuadernación; sin unicidad global porque se repite entre ediciones y colecciones; opcional; avisar si no cumple el dígito verificador) | Bibliotecario o autocompletado | 020 verificado |
 | 19 | Encabezamiento de materia, o tema (una sola lista, 2026-12-15) | `titulo_materia` (varios) | Bibliotecario | 650 verificado |
 | 20 | Ejemplares (número de libros y/o copias) | filas en `ejemplar` | Bibliotecario (ver sección 3) | Existencias; 852 por verificar |
 | 21 | Clasificación | `clasificacion_lcc` | Bibliotecario (hoy consulta tablas LCC a mano) | 050 verificado |
@@ -40,7 +40,7 @@ La lista del cliente terminaba con un renglón vacío: confirmar si faltaba un c
 
 Reglas:
 - `numero_ficha`: al crear el título se puede elegir una ficha libre; si se deja vacío, la base de datos asigna la siguiente (columna de identidad) y el aviso de guardado dice cuál fue (2026-12-22). Después ninguna ruta, acción de servidor ni formulario puede modificarlo: lo impide un disparador.
-- Validar ISBN-10 e ISBN-13 con su dígito verificador; aceptar títulos sin ISBN (captura manual obligatoria, P28).
+- Validar ISBN-10 e ISBN-13 con su dígito verificador; aceptar títulos sin ISBN (captura manual obligatoria, P28). Algunas editoriales imprimieron mal el ISBN: si el libro lo trae así, se guarda tal cual tras confirmar un aviso, se puede buscar como cualquier otro y la ficha de solo lectura del personal lo marca «impreso así» (2026-12-27).
 - Autocompletar por ISBN con Open Library (adaptador propio, caché) solo rellena lo que encuentre; el bibliotecario revisa y completa. Nunca sobrescribas lo que ya capturó. Solo en el alta, y solo después de que el bibliotecario confirma que es el libro (2026-12-23). Se rellenan título, mención de responsabilidad, edición, editorial, lugar, año, descripción física e ISBN; el autor principal, solo si el nombre tiene dos palabras, porque con más no se sabe dónde empieza el apellido. No se rellenan temas (vienen en inglés), clasificación, serie, categoría, tipo, país ni idioma. Si después se busca otro ISBN, sus datos reemplazan los que puso la búsqueda anterior, incluido el ISBN; lo escrito o corregido a mano no se toca.
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
 - Si alguien más guardó el título mientras se editaba, el sistema lo avisa y pide confirmar antes de reemplazar sus cambios (2026-12-16).
@@ -53,7 +53,8 @@ Pedidas por los bibliotecarios (2026-11-30) para no repetir los errores del sist
 | Campo | Validación | Tipo | Error heredado que evita |
 |---|---|---|---|
 | Obligatorios (`formulario.campos_obligatorios`) | Título, categoría y al menos un ejemplar (Q10) | Bloqueo | Fichas sin título; 64 títulos sin ejemplares (Q28) |
-| ISBN | ISBN-10 o ISBN-13 con dígito verificador; se guarda sin guiones. Un ISBN impreso inválido va a notas generales | Bloqueo | 525 fichas con ISBN inválido o ilegible (Q36) |
+| ISBN | 10 dígitos (el último puede ser X), o 13 que empiezan con 978 o 979; se guarda sin guiones. Uno ilegible o incompleto va a notas generales | Bloqueo | 525 fichas con ISBN inválido o ilegible (Q36) |
+| ISBN | No cumple el dígito verificador | Aviso (hay libros con el ISBN mal impreso, 2026-12-27) | 525 fichas con ISBN inválido o ilegible (Q36) |
 | ISBN | Ya existe en otro título | Aviso (se repite legítimamente entre ediciones y colecciones) | — |
 | Título | Otro título con el mismo título, edición e ISBN | Aviso, con enlace al existente | 5 grupos de fichas duplicadas (Q36) |
 | Ficha | Al crear: libre y no mayor que la siguiente | Bloqueo | — |
