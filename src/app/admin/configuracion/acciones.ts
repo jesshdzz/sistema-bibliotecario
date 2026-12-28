@@ -8,10 +8,18 @@ import { cambiosFormulario, GRUPOS, type Grupo } from "@/lib/parametros";
 import { exigir } from "@/lib/sesion";
 
 const noValido = (que: string) => ({ errores: { form: `${que} no válido.` } });
-const seMovieron = (n = 0) =>
-  n
-    ? ` ${n === 1 ? "1 préstamo cambió" : `${n} préstamos cambiaron`} de fecha.`
-    : "";
+const efectos = ({
+  movidos = 0,
+  canceladas = 0,
+}: Partial<configuracion.Efectos>) =>
+  [
+    movidos &&
+      ` ${movidos === 1 ? "1 préstamo cambió" : `${movidos} préstamos cambiaron`} de fecha.`,
+    canceladas &&
+      ` ${canceladas === 1 ? "Se canceló 1 solicitud" : `Se cancelaron ${canceladas} solicitudes`} por recoger.`,
+  ]
+    .filter(Boolean)
+    .join("");
 const idOpcional = z.uuid().optional();
 const rangoGuardado = z.object({ del: z.iso.date(), al: z.iso.date() });
 const catalogos = z.enum(
@@ -35,7 +43,7 @@ export async function guardarParametros(
     cambiosFormulario(grupo as Grupo, f),
     usuario.id,
   );
-  return r.errores ? r : listo(`Cambios guardados.${seMovieron(r.movidos)}`);
+  return r.errores ? r : listo(`Cambios guardados.${efectos(r)}`);
 }
 
 export async function guardarValor(
@@ -79,14 +87,13 @@ export async function agregarNoHabiles(
   f: FormData,
 ): Promise<EstadoAccion> {
   const usuario = await exigir("gestion");
-  const { errores, agregados, repetidos, movidos } =
-    await configuracion.agregarNoHabiles({
-      entrada: Object.fromEntries(f),
-      usuarioId: usuario.id,
-    });
-  if (errores) return { errores };
+  const r = await configuracion.agregarNoHabiles({
+    entrada: Object.fromEntries(f),
+    usuarioId: usuario.id,
+  });
+  if (r.errores) return { errores: r.errores };
   return listo(
-    `Días agregados: ${agregados}.${yaEstaban(repetidos)}${seMovieron(movidos)}`,
+    `Días agregados: ${r.agregados}.${yaEstaban(r.repetidos)}${efectos(r)}`,
   );
 }
 
@@ -101,16 +108,14 @@ export async function editarNoHabiles(
     al: originalAl,
   });
   if (!original.success) return noValido("Rango");
-  const { errores, repetidos, movidos } = await configuracion.editarNoHabiles({
+  const r = await configuracion.editarNoHabiles({
     original: original.data,
     entrada,
     usuarioId: usuario.id,
   });
-  if (errores?.form) refresh();
-  if (errores) return { errores };
-  return listo(
-    `Cambios guardados.${yaEstaban(repetidos)}${seMovieron(movidos)}`,
-  );
+  if (r.errores?.form) refresh();
+  if (r.errores) return { errores: r.errores };
+  return listo(`Cambios guardados.${yaEstaban(r.repetidos)}${efectos(r)}`);
 }
 
 export async function quitarNoHabiles(

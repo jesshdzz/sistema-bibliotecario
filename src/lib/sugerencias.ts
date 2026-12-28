@@ -4,7 +4,7 @@ import type { EstadoEjemplar } from "./biblioteca";
 import { buscarTitulos } from "./busqueda";
 import { getCarreras } from "./carreras";
 import { leerCredencial, leerUtm, textoBuscado } from "./formatos";
-import { librosPorUtm } from "./prestamos";
+import { estadoEjemplarVisible, librosPorUtm } from "./prestamos";
 import { buscarUsuarios, resumenUsuario } from "./usuarios";
 
 const { categoria, ejemplar, titulo } = schema;
@@ -105,7 +105,7 @@ export async function sugerirLibros(texto: string): Promise<Libros> {
       signatura: titulo.clasificacionLcc,
       soloSala: sql<boolean>`not ${categoria.permiteDomicilio}`,
       numeroUtm: ejemplar.numeroUtm,
-      estado: ejemplar.estado,
+      estado: estadoEjemplarVisible(),
     })
     .from(ejemplar)
     .innerJoin(titulo, eq(ejemplar.tituloId, titulo.id))
