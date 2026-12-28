@@ -27,6 +27,7 @@ const hora = z
 export const REGISTRO_INCOMPLETO_DESDE = "2020-01-01";
 
 const TIPOS = Object.keys(TIPOS_USUARIO) as TipoUsuario[];
+const tipoUsuario = z.enum(TIPOS, { error: "Tipo de usuario no válido." });
 const modalidad = z.enum(Object.keys(MODALIDADES) as Modalidad[], {
   error: "Modalidad no válida.",
 });
@@ -143,6 +144,20 @@ export const PARAMETROS = {
       publico: ["sala", "fotocopia"],
     },
     esquema: z.record(z.enum(TIPOS), z.array(modalidad)),
+  },
+  // Vacío, nadie solicita en línea. En ventanilla no se revisa.
+  "usuarios.solicitan_en_linea": {
+    grupo: "prestamos",
+    etiqueta: "Quiénes pueden solicitar en línea",
+    defecto: ["alumno", "empleado", "profesor"],
+    esquema: z.array(tipoUsuario),
+  },
+  "prestamo.max_sin_recoger_dia": {
+    grupo: "prestamos",
+    etiqueta:
+      "Solicitudes en línea que una persona puede cancelar o no recoger al día",
+    defecto: 3,
+    esquema: entero(50),
   },
   "prestamo.max_libros": {
     grupo: "prestamos",
@@ -279,6 +294,8 @@ export function cambiosFormulario(grupo: Grupo, f: FormData): Cambios {
       Object.fromEntries(
         TIPOS.map((t) => [t, f.getAll(`usuarios.modalidades_por_tipo.${t}`)]),
       ),
+    "usuarios.solicitan_en_linea": () =>
+      f.getAll("usuarios.solicitan_en_linea"),
     "formulario.campos_obligatorios": () => [
       ...FIJOS,
       ...f.getAll("formulario.campos_obligatorios"),

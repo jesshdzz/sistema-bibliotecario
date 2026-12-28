@@ -2,6 +2,7 @@ import type {
   estadoEjemplar,
   estadoPrestamo,
   modalidadPrestamo,
+  motivoCancelacion,
   tipoMaterial,
   tipoNoHabil,
 } from "@/db/schema";
@@ -13,6 +14,7 @@ export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
 export type EstadoEjemplar = (typeof estadoEjemplar.enumValues)[number];
 export type Modalidad = (typeof modalidadPrestamo.enumValues)[number];
 export type EstadoPrestamo = (typeof estadoPrestamo.enumValues)[number];
+export type MotivoCancelacion = (typeof motivoCancelacion.enumValues)[number];
 export type TipoNoHabil = (typeof tipoNoHabil.enumValues)[number];
 
 export const TIPOS: Record<TipoMaterial, string> = {
@@ -198,8 +200,12 @@ export type Prestamo = {
   usuario: Pick<Usuario, "id" | "nombre" | "matricula">;
   modalidad: Modalidad;
   estado: EstadoPrestamo;
+  /** Hasta cuándo se puede recoger lo que se solicitó en línea. */
+  limiteRecogida?: string;
+  /** Por qué se canceló. */
+  motivo?: MotivoCancelacion;
   venceEn?: string;
-  /** Cuando se devolvió el último libro. */
+  /** Cuando se devolvió el último libro o se canceló la solicitud. */
   devueltoEn?: string;
   credencialRetenida: boolean;
   /** `id` es el de `prestamo_item`; `devueltoEn`, si ese libro ya se devolvió. */

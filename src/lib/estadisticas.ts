@@ -14,6 +14,7 @@ import { db, schema } from "@/db";
 import { estadoEjemplar } from "@/db/schema";
 import { type EstadoEjemplar, uno } from "./biblioteca";
 import { ANIO, esFecha, esUuid, leerBusqueda, porLcc } from "./busqueda";
+import { estadoEjemplarVisible } from "./prestamos";
 
 // ---------- Filtros en la URL (sin BD) ----------
 
@@ -123,7 +124,7 @@ function agrupar<T>(
         f.capturaHasta
           ? sql`${dia(fecha)} <= ${f.capturaHasta}::date`
           : undefined,
-        f.estado ? eq(ejemplar.estado, f.estado) : undefined,
+        f.estado ? eq(estadoEjemplarVisible(), f.estado) : undefined,
         ejemplares ? copias : undefined,
       ),
     )
@@ -192,7 +193,7 @@ export async function estadisticasAcervo(f: Filtros) {
     ),
     si(
       "estado",
-      agrupar(f, sql<EstadoEjemplar>`${ejemplar.estado}`, {
+      agrupar(f, estadoEjemplarVisible(), {
         contar: "ejemplares",
         copias: conBajas,
       }),

@@ -25,6 +25,7 @@ import { formaIsbn, isbnValido, normalizarIsbn } from "./isbn";
 import { lccParsea, ordenLcc } from "./lcc";
 import { saltosUtm, siguienteFicha, siguienteUtm } from "./numeracion";
 import { getParametro } from "./parametros";
+import { cerrarVencidas, estadoEjemplarVisible } from "./prestamos";
 
 export type Errores = Record<string, string>;
 export type Aviso = {
@@ -855,6 +856,7 @@ export async function actualizarEjemplar({
   if (Object.keys(v.errores).length) return { errores: v.errores };
   const [datos] = v.datos;
 
+  await cerrarVencidas();
   try {
     return await db.transaction(async (tx) => {
       const [antes] = await tx
@@ -882,7 +884,12 @@ export async function actualizarEjemplar({
 
       const [despues] = await tx
         .update(ejemplar)
-        .set({ ...datos, ...(estado && { estado }) })
+        .set({
+          ...datos,
+          ...(estado && { estado }),
+          // Ya apareció.
+          ...(estado === "disponible" && { noEncontradoEn: null }),
+        })
         .where(eq(ejemplar.id, id))
         .returning();
       await bitacora(tx, usuarioId, "editar", "ejemplar", id, antes, despues);
@@ -909,6 +916,7 @@ export async function darDeBajaEjemplar({
       errores: { motivo: errores.motivo ?? "El motivo es obligatorio." },
     };
 
+  await cerrarVencidas();
   return db.transaction(async (tx) => {
     const [antes] = await tx
       .select()
@@ -928,7 +936,12 @@ export async function darDeBajaEjemplar({
     if (vivo) return form("El ejemplar tiene un préstamo vivo.");
     const [despues] = await tx
       .update(ejemplar)
-      .set({ estado: "baja", bajaEn: new Date(), motivoBaja: m })
+      .set({
+        estado: "baja",
+        bajaEn: new Date(),
+        motivoBaja: m,
+        noEncontradoEn: null,
+      })
       .where(eq(ejemplar.id, id))
       .returning();
     await bitacora(tx, usuarioId, "baja", "ejemplar", id, antes, despues);
@@ -957,7 +970,10 @@ export const obtenerTitulo = cache(async (id: string) => {
       .from(tituloMateria)
       .where(eq(tituloMateria.tituloId, id)),
     db
-      .select()
+      .select({
+        ...getTableColumns(ejemplar),
+        estado: estadoEjemplarVisible(),
+      })
       .from(ejemplar)
       .where(eq(ejemplar.tituloId, id))
       .orderBy(

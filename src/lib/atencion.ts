@@ -1,10 +1,28 @@
 import { DIAS, MODALIDADES, textoDias } from "./biblioteca";
 import { sumarDias, textoDiaMes } from "./calendario";
 import { type Bloque, bloqueDe, finSolicitudes } from "./horario";
-import { diaSemana, fechaLocal, horaLocal } from "./plazos";
+import {
+  diaSemana,
+  fechaLocal,
+  horaLocal,
+  inicioDia,
+  proximaApertura,
+} from "./plazos";
 
 const CERRADO = "Cerrado";
 const LISTA = new Intl.ListFormat("es");
+
+const nombre = (fecha: string) => DIAS[diaSemana(fecha) - 1];
+const larga = (fecha: string) => `${nombre(fecha)} ${textoDiaMes(fecha)}`;
+
+/** «hoy», «mañana», «el lunes» o, si falta una semana o más, «el lunes 4 de enero». */
+export function nombrarDia(fecha: string, hoy: string) {
+  const faltan =
+    (inicioDia(fecha).getTime() - inicioDia(hoy).getTime()) / 86_400_000;
+  if (faltan === 0) return "hoy";
+  if (faltan === 1) return "mañana";
+  return `el ${faltan < 7 ? nombre(fecha) : larga(fecha)}`;
+}
 
 export type Tramo = { dias: { dia: number; esHoy: boolean }[]; horas: string };
 
@@ -22,7 +40,6 @@ export function atencion(
 ) {
   const hoy = fechaLocal(ahora);
   const hora = horaLocal(ahora);
-  const nombre = (fecha: string) => DIAS[diaSemana(fecha) - 1];
   const normal = (fecha: string) => bloqueDe(horario, diaSemana(fecha));
   const motivos = new Map(noHabiles.map((d) => [d.fecha, d.motivo]));
   const motivo = (fecha: string) =>
@@ -49,7 +66,7 @@ export function atencion(
   const semana = cinta(abierto);
   const comun = { hoy: nombre(hoy), horas: horas(bloqueHoy), semana };
   const notas = [
-    ...notasNoHabiles(fechas, motivo, hoy, nombre),
+    ...notasNoHabiles(fechas, motivo, hoy),
     ...horario
       .filter((b) => b.modalidades.length < Object.keys(MODALIDADES).length)
       .map((b) => {
@@ -72,29 +89,21 @@ export function atencion(
     };
   }
 
-  const faltan =
-    bloqueHoy && hora < bloqueHoy.desde
-      ? 0
-      : Array.from({ length: 366 }, (_, i) => i + 1).find((n) =>
-          abierto(sumarDias(hoy, n)),
-        );
-  const abre = faltan === undefined ? undefined : sumarDias(hoy, faltan);
-  const larga = abre && `${nombre(abre)} ${textoDiaMes(abre)}`;
-  const cuando =
-    faltan === 0
-      ? "hoy"
-      : faltan === 1
-        ? "mañana"
-        : `el ${abre && faltan && faltan < 7 ? nombre(abre) : larga}`;
+  const abre = proximaApertura(ahora, {
+    horario,
+    noHabiles: new Set(motivos.keys()),
+  });
   return {
     ...comun,
     notas,
     estado: "cerrado" as const,
     titulo: motivo(hoy) ?? "Cerrado por ahora",
-    detalle: abre ? `Abre ${cuando} a las ${abierto(abre)?.desde}.` : "",
+    detalle: abre
+      ? `Abre ${nombrarDia(abre.fecha, hoy)} a las ${abre.desde}.`
+      : "",
     regreso:
-      larga && semana.length === 1 && semana[0].horas === CERRADO
-        ? { fecha: larga, semana: cinta(normal) }
+      abre && semana.length === 1 && semana[0].horas === CERRADO
+        ? { fecha: larga(abre.fecha), semana: cinta(normal) }
         : undefined,
   };
 }
@@ -103,7 +112,6 @@ function notasNoHabiles(
   fechas: string[],
   motivo: (fecha: string) => string | undefined,
   hoy: string,
-  nombre: (fecha: string) => string,
 ) {
   const grupos: { motivo: string; fechas: string[] }[] = [];
   for (const fecha of fechas) {

@@ -67,6 +67,36 @@ function aLaHora(dia: string, hora: string, calendario: Calendario) {
   return instante(dia, abreAntes || !cierre ? hora : cierre);
 }
 
+/** El primer instante de ese día en la biblioteca. */
+export const inicioDia = (fecha: string) => instante(fecha, "00:00");
+
+export const abiertoEn = (
+  cuando: Date,
+  modalidad: Modalidad,
+  calendario: Calendario,
+) => !!bloqueEn(cuando, modalidad, calendario);
+
+/** Cuándo vuelve a abrir. Con la biblioteca abierta, es la vez siguiente. */
+export function proximaApertura(
+  ahora: Date,
+  calendario: Calendario,
+  {
+    modalidad,
+    saltaHoy = false,
+  }: { modalidad?: Modalidad; saltaHoy?: boolean } = {},
+): { fecha: string; desde: string } | undefined {
+  const hoy = fechaLocal(ahora);
+  for (let i = saltaHoy ? 1 : 0; i <= MAX_BUSQUEDA; i++) {
+    const fecha = sumarDias(hoy, i);
+    const [desde] = bloquesDe(fecha, calendario)
+      .filter((b) => !modalidad || b.modalidades.includes(modalidad))
+      .map((b) => b.desde)
+      .filter((d) => i > 0 || d > horaLocal(ahora))
+      .sort();
+    if (desde) return { fecha, desde };
+  }
+}
+
 const loPrimero = (a: Date, b: Date) => (a < b ? a : b);
 
 /** Hasta cuándo se guarda una solicitud para recogerla. */
