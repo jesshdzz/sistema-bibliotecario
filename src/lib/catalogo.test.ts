@@ -62,6 +62,16 @@ describe("validarFicha", () => {
     expect(errores["isbns.2.isbn"]).toBeUndefined();
   });
 
+  it("un ISBN mal impreso no bloquea; uno que no tiene forma de ISBN, sí", () => {
+    const errores = (isbn: string) => ficha({ isbns: [{ isbn }] }).errores;
+    for (const isbn of ["968-16-0007-0", "978-607-7713-56-3"])
+      expect(errores(isbn)).toEqual({});
+    for (const isbn of ["968-16-638-0", "123-4-567-89012-8", "96816X0070"])
+      expect(errores(isbn)).toEqual({
+        "isbns.0.isbn": expect.stringMatching(/no válido/),
+      });
+  });
+
   it("pasa la X del ISBN-10 a mayúscula", () => {
     expect(
       ficha({ isbns: [{ isbn: "0-8044-2957-x" }] }).datos.isbns[0].isbn,

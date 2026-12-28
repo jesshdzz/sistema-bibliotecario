@@ -9,6 +9,7 @@ import {
   TIPOS_AUTOR,
 } from "@/lib/biblioteca";
 import type { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import { isbnValido } from "@/lib/isbn";
 
 /** Ficha para quien no puede editarla: como texto, para leer completos los valores largos, y solo los campos con dato. */
 export function FichaTitulo({
@@ -93,6 +94,7 @@ export function FichaTitulo({
               <span key={isbn} className="block">
                 <Mono>{isbn}</Mono>
                 {nota && ` (${nota})`}
+                {!isbnValido(isbn) && " · impreso así"}
               </span>
             )),
         ],
