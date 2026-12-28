@@ -7,6 +7,7 @@ import {
   laHora,
   MODALIDADES,
   MOTIVOS_CANCELACION,
+  MOTIVOS_PROPIOS,
   type Prestamo,
   textoQuedan,
 } from "@/lib/biblioteca";
@@ -48,24 +49,37 @@ export function TablaPrestamos({
   prestamos,
   admin = false,
   conUsuario = admin,
+  propio = false,
 }: {
   prestamos: Prestamo[];
   admin?: boolean;
   conUsuario?: boolean;
+  /** Los ve la persona: los motivos se le dicen a ella, y van antes de «Vence» para que quepan en el celular. */
+  propio?: boolean;
 }) {
   if (prestamos.length === 0) {
     return <Vacio>No hay préstamos que mostrar.</Vacio>;
   }
+  const vence = prestamos.every((p) => p.estado === "pre_prestamo")
+    ? "Se recoge"
+    : "Vence";
+  const celdaEstado = (p: Prestamo) => (
+    <td>
+      <InsigniaEstado estado={p.estado} />
+      {p.motivo && (
+        <span className="mt-1 block text-sm text-base-content/70">
+          {(propio ? MOTIVOS_PROPIOS : MOTIVOS_CANCELACION)[p.motivo]}
+        </span>
+      )}
+    </td>
+  );
   return (
     <Tabla
       columnas={[
         "Folio",
         ...(conUsuario ? ["Usuario"] : []),
         "Material",
-        prestamos.every((p) => p.estado === "pre_prestamo")
-          ? "Se recoge"
-          : "Vence",
-        "Estado",
+        ...(propio ? ["Estado", vence] : [vence, "Estado"]),
         ...(admin ? ["Acciones"] : []),
       ]}
     >
@@ -78,9 +92,10 @@ export function TablaPrestamos({
             </span>
           </td>
           {conUsuario && <td className="min-w-36">{p.usuario.nombre}</td>}
-          <td className="min-w-40">
+          <td className={propio ? "min-w-32" : "min-w-40"}>
             <Material prestamo={p} />
           </td>
+          {propio && celdaEstado(p)}
           <td className="whitespace-nowrap text-base-content/70">
             {p.estado === "pre_prestamo" && p.limiteRecogida ? (
               <>
@@ -95,14 +110,7 @@ export function TablaPrestamos({
               fechaHora(p.venceEn)
             )}
           </td>
-          <td>
-            <InsigniaEstado estado={p.estado} />
-            {p.motivo && (
-              <span className="mt-1 block text-sm text-base-content/70">
-                {MOTIVOS_CANCELACION[p.motivo]}
-              </span>
-            )}
-          </td>
+          {!propio && celdaEstado(p)}
           {admin && (
             <td>
               {(p.estado === "activo" || p.estado === "vencido") && (

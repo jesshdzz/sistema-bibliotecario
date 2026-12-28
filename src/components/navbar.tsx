@@ -4,6 +4,7 @@ import { Boton, clasesBoton } from "@/components/ui/boton";
 import { Desplegable } from "@/components/ui/desplegable";
 import { puede } from "@/lib/permisos";
 import { usuarioSesion } from "@/lib/sesion";
+import { listaSolicitud } from "@/lib/solicitudes";
 import { BotonCerrarSesion } from "./boton-cerrar-sesion";
 import { EnlaceNav } from "./enlace-nav";
 
@@ -12,6 +13,7 @@ export const ACTIVO_MENU =
 
 export async function Navbar() {
   const usuario = await usuarioSesion();
+  const libros = usuario ? (await listaSolicitud(usuario.id)).length : 0;
   const enlaces = [
     ["/catalogo", "Catálogo"],
     ...(usuario ? [["/perfil", "Mi cuenta"]] : []),
@@ -62,7 +64,8 @@ export async function Navbar() {
             />
           </svg> */}
           <Image src="/master-1024.png" alt="" width={40} height={40} />
-          <span className="leading-tight">
+          {/* En el celular no cabe junto a «Mi solicitud». */}
+          <span className={`leading-tight ${libros ? "max-sm:sr-only" : ""}`}>
             <span className="block text-xl font-semibold ">
               Biblioteca<span className="sm:hidden"> UTM</span>
             </span>
@@ -89,6 +92,20 @@ export async function Navbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 md:ml-2">
+          {libros > 0 && (
+            <EnlaceNav
+              href="/solicitud"
+              className="aparece flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium transition-colors hover:border-primary-content/50 aria-[current=page]:border-secondary"
+            >
+              Mi solicitud{" "}
+              <span className="grid size-5 place-items-center rounded-full bg-secondary font-semibold text-secondary-content">
+                {libros}
+              </span>
+              <span className="sr-only">
+                {libros === 1 ? "libro" : "libros"}
+              </span>
+            </EnlaceNav>
+          )}
           {usuario ? (
             <div className="hidden md:block">
               <BotonCerrarSesion className="h-10 cursor-pointer rounded-field border border-primary-content/40 px-3 text-sm font-medium hover:bg-primary-content/15" />
