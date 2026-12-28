@@ -31,12 +31,14 @@ import {
   devolver,
   ejemplaresPorRevisar,
   entregar,
+  librosPedidos,
   librosPorUtm,
   listarPrestamos,
   numerosIguales,
   solicitar,
   solicitudDe,
 } from "@/lib/prestamos";
+import { situacion } from "@/lib/solicitudes";
 import { sugerirLibros, sugerirPersonas } from "@/lib/sugerencias";
 import { buscarUsuarios, type TipoUsuario } from "@/lib/usuarios";
 import { aLaVez, enEspera } from "./ayudas";
@@ -370,14 +372,40 @@ describe("solicitar", () => {
       ));
 
     it("cuando ya no da tiempo de recogerla, y dice cuándo se puede", async () => {
-      const ESTA_HORA = "A esta hora no se aceptan solicitudes.";
+      const POR_CERRAR =
+        "La biblioteca cierra a las 20:00 y ya no da tiempo de recoger.";
       alReloj(mx("2026-12-15T19:30"));
-      await rechazo({}, `${ESTA_HORA} Podrás solicitar mañana a las 07:00.`);
+      await rechazo({}, `${POR_CERRAR} Podrás solicitar mañana a las 07:00.`);
       alReloj(mx("2026-12-15T06:00"));
-      await rechazo({}, `${ESTA_HORA} Podrás solicitar hoy a las 07:00.`);
+      await rechazo(
+        {},
+        "La biblioteca está cerrada. Podrás solicitar hoy a las 07:00.",
+      );
       alReloj(mx("2026-12-18T19:45"));
-      await rechazo({}, `${ESTA_HORA} Podrás solicitar el lunes a las 07:00.`);
+      await rechazo({}, `${POR_CERRAR} Podrás solicitar el lunes a las 07:00.`);
     });
+  });
+
+  it("repetir la misma devuelve la que ya tiene; con otros libros o de otra forma, se rechaza", async () => {
+    const personaId = await persona();
+    const { id } = await libro(["1", "1", "2"]);
+    const uno = { tituloId: id, volumen: "1" };
+    const otro = { tituloId: id, volumen: "2" };
+    const pedirla = (libros: object[], modalidad: Modalidad = "sala") =>
+      pedir({ personaId, modalidad, libros: libros as (typeof uno)[] });
+    const [a, b] = await aLaVez(
+      sql`select 1 from "user" where id = ${personaId} for update`,
+      () => pedirla([uno, otro]),
+      () => pedirla([otro, uno]),
+    );
+    expect(a).toMatchObject({ folio: 1 });
+    expect(b).toEqual(a);
+    expect(await db.$count(prestamo)).toBe(1);
+    expect((await ver(1)).items).toHaveLength(2);
+
+    const ya = error("Ya tienes una solicitud por recoger: folio 1.");
+    expect(await pedirla([uno])).toEqual(ya);
+    expect(await pedirla([uno, otro], "domicilio")).toEqual(ya);
   });
 
   it("si otra operación tiene tomado un ejemplar, aparta el otro igual sin esperar", async () => {
@@ -460,6 +488,92 @@ describe("solicitar", () => {
         await db.$count(prestamo, eq(prestamo.estado, "pre_prestamo")),
       ).toBe(0);
     });
+  });
+});
+
+describe("lo que se sabe antes de elegir libros", () => {
+  const de = (id: string, tipo: TipoUsuario = "alumno") =>
+    situacion({ id, tipoUsuario: tipo, tipoSolicitado: tipo });
+  // Las lecturas comparan con el reloj de la base, que no se simula.
+  async function venceEl(limiteRecogida: Date, cambios?: Partial<Solicitud>) {
+    const p = await apartar(cambios);
+    await db
+      .update(prestamo)
+      .set({ limiteRecogida })
+      .where(eq(prestamo.id, p.id));
+    return p;
+  }
+
+  it("a quien puede, nada se lo impide", async () => {
+    expect(await de(await persona())).toMatchObject({
+      bloqueo: undefined,
+      fuera: undefined,
+      sinRecoger: 0,
+      vivo: undefined,
+      cuando: "mañana",
+    });
+  });
+
+  it("su préstamo, su tipo de usuario, el tope y la hora", async () => {
+    const p = await venceEl(mx("2100-01-01T10:00"));
+    expect(await de(p.usuarioId)).toMatchObject({
+      vivo: { folio: 1, estado: "pre_prestamo" },
+      bloqueo: "Ya tienes una solicitud por recoger: folio 1.",
+    });
+    await configurar({ "prestamo.max_sin_recoger_dia": () => 1 });
+    // Vencida y sin que nada la haya cerrado: ya cuenta, igual que al solicitar.
+    const vencida = await venceEl(mx("2020-01-01T10:00"));
+    expect(await de(vencida.usuarioId)).toMatchObject({
+      vivo: undefined,
+      sinRecoger: 1,
+      bloqueo:
+        "Hoy cancelaste o no recogiste 1 solicitud. Puedes pedir los libros en ventanilla o solicitar en línea mañana.",
+    });
+    expect((await de(await persona(), "publico")).bloqueo).toMatch(
+      /^Una cuenta de tipo Público no puede solicitar en línea/,
+    );
+    alReloj(mx("2026-12-15T21:00"));
+    expect(await de(await persona())).toMatchObject({
+      bloqueo: undefined,
+      fuera: {
+        texto:
+          "La biblioteca está cerrada. Podrás solicitar mañana a las 07:00.",
+      },
+    });
+  });
+
+  it("un tipo sin modalidades no puede pedir nada", async () => {
+    await configurar({
+      "usuarios.modalidades_por_tipo": (actual) => ({ ...actual, alumno: [] }),
+    });
+    expect((await de(await persona())).bloqueo).toBe(
+      "Una cuenta de tipo Alumno no puede pedir libros. Pregunta en ventanilla.",
+    );
+  });
+
+  it("los libros de su lista: en su orden, si queda alguno y sin los que ya no existen", async () => {
+    const { id } = await libro(["1", "1", "2"], { nombre: "Cálculo" });
+    const [uno, dos] = ["1", "2"].map((volumen) => ({ tituloId: id, volumen }));
+    await venceEl(mx("2100-01-01T10:00"), { libros: [uno, dos] });
+    expect(
+      await librosPedidos([
+        dos,
+        uno,
+        { tituloId: id, volumen: "9" },
+        { tituloId: randomUUID(), volumen: null },
+      ]),
+    ).toMatchObject([
+      { ...dos, titulo: "Cálculo", disponible: false },
+      { ...uno, titulo: "Cálculo", disponible: true },
+    ]);
+    expect(await librosPedidos([])).toEqual([]);
+  });
+
+  it("en las listas de préstamos, un libro se nombra con su tomo", async () => {
+    const { id } = await libro(["2"], { nombre: "Cálculo" });
+    const p = await apartar({ libros: [{ tituloId: id, volumen: "2" }] });
+    const { filas } = await listarPrestamos({ folio: p.folio });
+    expect(filas[0].titulos[0].titulo).toBe("Cálculo, tomo 2");
   });
 });
 

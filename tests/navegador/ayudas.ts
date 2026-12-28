@@ -1,9 +1,10 @@
 import { expect, type Page, type PlaywrightTestArgs } from "@playwright/test";
-import { eq, ne, sql } from "drizzle-orm";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { TipoUsuario } from "@/lib/usuarios";
 
-const { parametro, user } = schema;
+const { categoria, ejemplar, parametro, prestamo, prestamoItem, titulo, user } =
+  schema;
 type Playwright = {
   request: {
     newContext: (o: {
@@ -32,32 +33,48 @@ export async function prepararPersonal(
       },
     ],
   });
+  const cookies = await crearCuenta(
+    playwright,
+    baseURL,
+    CORREO,
+    "Hilda Vargas",
+  );
+  await db
+    .update(user)
+    .set({ rol: "administrador" })
+    .where(eq(user.email, CORREO));
+  return cookies;
+}
+
+/** Una cuenta que puede iniciar sesión; devuelve su sesión. */
+export async function crearCuenta(
+  playwright: Playwright,
+  baseURL: string | undefined,
+  email: string,
+  name: string,
+) {
   const api = await playwright.request.newContext({ baseURL });
   const alta = await api.post("/api/auth/sign-up/email", {
     headers: { origin: baseURL ?? "" },
     data: {
-      name: "Hilda Vargas",
-      email: CORREO,
+      name,
+      email,
       password: "Prueba-Larga-2026!",
       tipoSolicitado: "publico",
     },
   });
   expect(alta.ok(), await alta.text()).toBe(true);
-  await db
-    .update(user)
-    .set({ rol: "administrador" })
-    .where(eq(user.email, CORREO));
   const { cookies } = await api.storageState();
   await api.dispose();
   return cookies;
 }
 
-/** Deja solo la cuenta del personal. */
-export async function vaciar() {
+/** Deja solo la cuenta del personal, y las que se indiquen. */
+export async function vaciar(...correos: string[]) {
   await db.execute(
     sql`truncate prestamo_item, prestamo, ejemplar, titulo, bitacora restart identity cascade`,
   );
-  await db.delete(user).where(ne(user.email, CORREO));
+  await db.delete(user).where(notInArray(user.email, [CORREO, ...correos]));
 }
 
 export async function persona(tipoUsuario: TipoUsuario = "alumno") {
@@ -118,3 +135,55 @@ export async function cabe(page: Page, botones: RegExp[]) {
     expect((caja?.x ?? 0) + (caja?.width ?? 0)).toBeLessThanOrEqual(ancho);
   }
 }
+
+export const enMinutos = (n: number) => new Date(Date.now() + n * 60_000);
+
+/** Tres ejemplares iguales de «Álgebra lineal» y los dos tomos de «Cálculo». */
+export async function libros() {
+  const [{ id: categoriaId }] = await db
+    .select({ id: categoria.id })
+    .from(categoria)
+    .where(eq(categoria.nombre, "Libros y revistas"));
+  for (const [nombre, copias] of [
+    ["Álgebra lineal", { "3319": null, "3320": null, "3321": null }],
+    ["Cálculo", { "8001": "1", "8002": "2" }],
+  ] as const) {
+    const [t] = await db
+      .insert(titulo)
+      .values({ titulo: nombre, categoriaId, clasificacionLcc: "QA184 K646" })
+      .returning();
+    for (const [numeroUtm, volumen] of Object.entries(copias))
+      await db.insert(ejemplar).values({ tituloId: t.id, numeroUtm, volumen });
+  }
+}
+
+/** Una solicitud por recoger, sin pasar por la pantalla de la persona. */
+export async function solicitud(
+  utms: string[],
+  { usuarioId = "ana", limiteRecogida = enMinutos(20) } = {},
+) {
+  const copias = await db
+    .update(ejemplar)
+    .set({ estado: "apartado" })
+    .where(inArray(ejemplar.numeroUtm, utms))
+    .returning();
+  return db.transaction(async (tx) => {
+    const [p] = await tx
+      .insert(prestamo)
+      .values({ usuarioId, modalidad: "domicilio", limiteRecogida })
+      .returning();
+    await tx
+      .insert(prestamoItem)
+      .values(copias.map((c) => ({ prestamoId: p.id, ejemplarId: c.id })));
+    return p;
+  });
+}
+export const otraPersona = (datos: Partial<typeof user.$inferInsert> = {}) =>
+  db.insert(user).values({
+    id: "luis",
+    name: "Luis Soto",
+    email: "luis@example.com",
+    tipoUsuario: "empleado",
+    tipoSolicitado: "empleado",
+    ...datos,
+  });

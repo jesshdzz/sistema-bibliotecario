@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import {
   abrir,
@@ -7,15 +7,19 @@ import {
   cabe,
   campoLibro,
   campoPersona,
+  enMinutos,
   escanear,
+  libros,
   MATRICULA,
+  otraPersona,
   persona,
   prepararPersonal,
+  solicitud,
   tabHasta,
   vaciar,
 } from "./ayudas";
 
-const { categoria, ejemplar, prestamo, prestamoItem, titulo, user } = schema;
+const { ejemplar, prestamo, prestamoItem } = schema;
 
 let cookies: Awaited<ReturnType<typeof prepararPersonal>>;
 test.beforeAll(async ({ playwright, baseURL }) => {
@@ -27,58 +31,6 @@ test.beforeEach(async ({ context }) => {
 });
 
 // ---------- Ayudas ----------
-
-const enMinutos = (n: number) => new Date(Date.now() + n * 60_000);
-
-/** Tres ejemplares iguales de «Álgebra lineal» y los dos tomos de «Cálculo». */
-async function libros() {
-  const [{ id: categoriaId }] = await db
-    .select({ id: categoria.id })
-    .from(categoria)
-    .where(eq(categoria.nombre, "Libros y revistas"));
-  for (const [nombre, copias] of [
-    ["Álgebra lineal", { "3319": null, "3320": null, "3321": null }],
-    ["Cálculo", { "8001": "1", "8002": "2" }],
-  ] as const) {
-    const [t] = await db
-      .insert(titulo)
-      .values({ titulo: nombre, categoriaId, clasificacionLcc: "QA184 K646" })
-      .returning();
-    for (const [numeroUtm, volumen] of Object.entries(copias))
-      await db.insert(ejemplar).values({ tituloId: t.id, numeroUtm, volumen });
-  }
-}
-
-/** Una solicitud por recoger, sin pasar por la pantalla de la persona. */
-async function solicitud(
-  utms: string[],
-  { usuarioId = "ana", limiteRecogida = enMinutos(20) } = {},
-) {
-  const copias = await db
-    .update(ejemplar)
-    .set({ estado: "apartado" })
-    .where(inArray(ejemplar.numeroUtm, utms))
-    .returning();
-  return db.transaction(async (tx) => {
-    const [p] = await tx
-      .insert(prestamo)
-      .values({ usuarioId, modalidad: "domicilio", limiteRecogida })
-      .returning();
-    await tx
-      .insert(prestamoItem)
-      .values(copias.map((c) => ({ prestamoId: p.id, ejemplarId: c.id })));
-    return p;
-  });
-}
-const otraPersona = (datos: Partial<typeof user.$inferInsert> = {}) =>
-  db.insert(user).values({
-    id: "luis",
-    name: "Luis Soto",
-    email: "luis@example.com",
-    tipoUsuario: "empleado",
-    tipoSolicitado: "empleado",
-    ...datos,
-  });
 
 const guardado = async () => (await db.select().from(prestamo))[0];
 const estado = async (utm: string) =>
