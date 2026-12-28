@@ -13,6 +13,8 @@ export default defineConfig({
     globalSetup: "tests/db/preparar.ts",
     // Todos los archivos comparten la misma base.
     fileParallelism: false,
+    // Borrar una base espera a que PostgreSQL escriba en disco todo lo que dejaron las pruebas: hasta 11 s.
+    hookTimeout: 60_000,
     env: {
       DATABASE_URL:
         process.env.DATABASE_URL_TEST ??
