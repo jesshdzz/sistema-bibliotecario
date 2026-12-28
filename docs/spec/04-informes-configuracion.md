@@ -25,6 +25,7 @@ Los préstamos salen de dos tablas: `prestamo` y `prestamo_heredado`, el histori
 - El tipo de usuario es el que tenía la persona al recibir los libros. La categoría y la clasificación son las que el título tiene hoy.
 - Lo que no tiene modalidad o tipo de usuario se muestra como «Sin dato»; solo pasa en el historial anterior.
 - Devoluciones a tiempo: de los libros devueltos, los que llegaron a más tardar en su vencimiento. Solo préstamos de este sistema, porque el anterior no guardaba el vencimiento. Los vencidos sin devolver se dicen aparte.
+- El registro empieza en octubre de 2004: antes solo hay 13 préstamos sueltos (1 de 2003 y 12 de 2004), que sí se cuentan. Por eso un título sin préstamos dice «Ninguno desde 2004» y no «Nunca», y la gráfica por año avisa que 2004 solo incluye de octubre a diciembre (2026-12-27).
 - Desde 2020 el registro heredado está incompleto (devoluciones cargadas, por año del préstamo: 5 986 en 2019, 1 119 en 2020, entre 112 y 299 por año de 2021 a 2024 y ninguna en 2025). Comparar años de antes y después de 2020 no mide la demanda. Si el periodo toca fechas desde 2020 hasta `prestamo.registro_completo_desde` (sección 3), la pantalla lo avisa.
 - El historial heredado no tiene carrera ni semestre: los informes por carrera o semestre solo cubrirán los préstamos nuevos.
 - El historial heredado no aparece en la lista de Préstamos ni en la ficha de ninguna persona.
