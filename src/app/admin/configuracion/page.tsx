@@ -56,7 +56,7 @@ const PESTANA_DE: Record<GrupoParametros, Pestana> = {
 
 const NOTAS: Partial<Record<GrupoParametros, string>> = {
   prestamos:
-    "Solo cambian los préstamos nuevos: los que ya se entregaron conservan su fecha de devolución. Lo de las solicitudes en línea se aplicará cuando esa función esté disponible.",
+    "Solo cambian los préstamos nuevos: los que ya se entregaron conservan su fecha de devolución.",
   sanciones:
     "Se aplicarán cuando el sistema registre sanciones; mientras tanto, ya puedes dejarlos listos.",
   registro:
