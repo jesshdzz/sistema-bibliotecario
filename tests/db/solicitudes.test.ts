@@ -1234,6 +1234,37 @@ describe("suspensión de labores", () => {
     expect(await motivo(1)).toBe("no_recogida");
   });
 
+  it("no se traba con una solicitud que vence mientras se guarda", async () => {
+    // Los candados se toman por `id`: la que vence después va antes, para que `cerrarVencidas` la tome primero.
+    const [despues, antes] = [await apartar(), await apartar()].sort((a, b) =>
+      a.id < b.id ? -1 : 1,
+    );
+    await db
+      .update(prestamo)
+      .set({ limiteRecogida: mx("2026-12-15T10:40") })
+      .where(eq(prestamo.id, despues.id));
+
+    alReloj(YA_VENCIDA);
+    const [enCurso] = await db.transaction(async (tx) => {
+      // La suspensión se queda a la mitad: ya bloqueó la vencida y le falta la otra.
+      await tx.execute(
+        sql`select 1 from ejemplar where id = ${antes.ejemplares[0]} for update`,
+      );
+      const suspension = noHabil("2026-12-15");
+      await enEspera(1);
+      alReloj(mx("2026-12-15T10:41"));
+      const cierre = cerrarVencidas();
+      await enEspera(2);
+      return [Promise.all([suspension, cierre])];
+    });
+    expect(await enCurso).toEqual([
+      expect.objectContaining({ canceladas: 1 }),
+      0,
+    ]);
+    for (const { folio } of [antes, despues])
+      expect(await motivo(folio)).toBe("suspension");
+  });
+
   it("si el cambio se rechaza, no cancela nada", async () => {
     await apartar();
     // Solo abre en sábado: los préstamos a domicilio se quedarían sin día.

@@ -638,7 +638,12 @@ const cancelarVencidas = (tx: Tx) =>
  * Guarda como canceladas las solicitudes que ya vencieron. Toda operación que toque préstamos o ejemplares
  * empieza por aquí: los índices únicos solo ven lo guardado. No hay tarea programada (spec 03, Flujo).
  */
-export const cerrarVencidas = () => db.transaction(cancelarVencidas);
+export const cerrarVencidas = () =>
+  db.transaction(async (tx) => {
+    // Como todo el que bloquea varios préstamos: sin él se traba con `cancelarPorSuspension`, que los bloquea en dos tandas.
+    await bloquearConfiguracion(tx, "compartido");
+    return cancelarVencidas(tx);
+  });
 
 /**
  * Cancela las solicitudes que ya no se podrán recoger con el horario y los días no hábiles recién guardados.
