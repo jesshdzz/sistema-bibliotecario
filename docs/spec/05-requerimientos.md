@@ -82,11 +82,11 @@ Todo el bloque depende de `sancion.multas_activas` (Q20) y está bloqueado por Q
 
 | ID | Requerimiento | Prio | Estado |
 |---|---|---|---|
-| RF-38 | Panel con préstamos por periodo, más solicitados, sin movimiento, por carrera, no recogida, devoluciones tardías, sanciones e inventario por estado | M | en curso (2026-12-22): hecho el acervo en `/admin/estadisticas`; lo demás depende de circulación |
-| RF-39 | Filtros por periodo, carrera y semestre; exportación a PDF, Excel y CSV | M | en curso (2026-12-22): filtro por fechas de captura, categoría, LCC y estado; faltan carrera, semestre y la exportación |
+| RF-38 | Panel con préstamos por periodo, más solicitados, sin movimiento, por carrera, no recogida, devoluciones tardías, sanciones e inventario por estado | M | en curso (2026-12-27): hechos el acervo y los préstamos en `/admin/estadisticas`, sumando el historial del sistema anterior; faltan por carrera, no recogida y sanciones |
+| RF-39 | Filtros por periodo, carrera y semestre; exportación a PDF, Excel y CSV | M | en curso (2026-12-27): el acervo se filtra por fechas de captura, categoría, LCC y estado; los préstamos, por periodo, modalidad, tipo de usuario, categoría y LCC; faltan carrera y semestre (ya se guardan en cada préstamo) y la exportación |
 | RF-40 | Informes para vicerrectoría agregados y sin datos personales por defecto | S | pendiente |
 | RF-41 | Historial de préstamos de cada alumno, visible para él y para el bibliotecario | M | pendiente |
-| RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | en curso (2026-12-22): altas del acervo por mes y por año |
+| RF-52 | Estadísticas e informes mensuales y anuales sobre préstamos, libros, usuarios y más | M (propuesta) | en curso (2026-12-27): altas del acervo y préstamos por mes y por año; faltan los de usuarios |
 | RF-53 | Impresión del inventario con filtros, selección de columnas y orden | M (propuesta) | pendiente |
 | RF-54 | Sección de configuración para el administrador bibliotecario: parámetros y catálogos editables (incluida el alta de carreras nuevas), con validación y bitácora | M | hecho (2026-12-15): `/admin/configuracion` edita los parámetros y los catálogos de categorías, carreras, idiomas, países y formas de obtención; faltan las claves que todavía no se usan (`04-informes-configuracion.md`, sección 3) |
 
