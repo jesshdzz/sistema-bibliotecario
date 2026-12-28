@@ -17,7 +17,7 @@ const DESFASE = 6 * 3_600_000;
 const local = (d: Date) => new Date(d.getTime() - DESFASE).toISOString();
 export const fechaLocal = (d: Date) => local(d).slice(0, 10);
 export const horaLocal = (d: Date) => local(d).slice(11, 16);
-const instante = (fecha: string, hora: string) =>
+export const instante = (fecha: string, hora: string) =>
   new Date(Date.parse(`${fecha}T${hora}Z`) + DESFASE);
 
 export const diaSemana = (fecha: string) =>

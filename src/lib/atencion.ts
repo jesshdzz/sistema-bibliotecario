@@ -1,16 +1,19 @@
-import { DIAS, MODALIDADES, textoDias } from "./biblioteca";
+import { DIAS, MODALIDADES, type Modalidad, textoDias } from "./biblioteca";
 import { sumarDias, textoDiaMes } from "./calendario";
 import { type Bloque, bloqueDe, finSolicitudes } from "./horario";
 import {
+  type Calendario,
   diaSemana,
   fechaLocal,
   horaLocal,
   inicioDia,
+  limiteRecogida,
   proximaApertura,
 } from "./plazos";
 
 const CERRADO = "Cerrado";
 const LISTA = new Intl.ListFormat("es");
+const LISTA_O = new Intl.ListFormat("es", { type: "disjunction" });
 
 const nombre = (fecha: string) => DIAS[diaSemana(fecha) - 1];
 const larga = (fecha: string) => `${nombre(fecha)} ${textoDiaMes(fecha)}`;
@@ -22,6 +25,48 @@ export function nombrarDia(fecha: string, hoy: string) {
   if (faltan === 0) return "hoy";
   if (faltan === 1) return "mañana";
   return `el ${faltan < 7 ? nombre(fecha) : larga(fecha)}`;
+}
+
+/**
+ * Por qué a esta hora no se puede solicitar en línea ninguna de esas modalidades, y cuándo se podrá. Es lo que
+ * se dice antes de elegir los libros y lo que responde `solicitar`.
+ */
+export function fueraDeHora(
+  ahora: Date,
+  modalidades: Modalidad[],
+  calendario: Calendario,
+  ventana: number,
+): { texto: string; abre?: { fecha: string; desde: string } } | undefined {
+  if (
+    modalidades.some(
+      (m) => "fecha" in limiteRecogida(ahora, m, calendario, ventana),
+    )
+  )
+    return undefined;
+  const hoy = fechaLocal(ahora);
+  const hora = horaLocal(ahora);
+  const bloque = calendario.noHabiles.has(hoy)
+    ? undefined
+    : bloqueDe(calendario.horario, diaSemana(hoy));
+  const porque =
+    !bloque || hora < bloque.desde || hora >= bloque.fin
+      ? "La biblioteca está cerrada."
+      : hora >= finSolicitudes(bloque, ventana)
+        ? `La biblioteca cierra a las ${bloque.fin} y ya no da tiempo de recoger.`
+        : `Hoy no se puede pedir ${LISTA_O.format(modalidades.map((m) => MODALIDADES[m].toLowerCase()))}.`;
+  const [abre] = modalidades
+    .flatMap(
+      (modalidad) => proximaApertura(ahora, calendario, { modalidad }) ?? [],
+    )
+    .sort((a, b) =>
+      `${a.fecha}${a.desde}`.localeCompare(`${b.fecha}${b.desde}`),
+    );
+  return {
+    texto: abre
+      ? `${porque} Podrás solicitar ${nombrarDia(abre.fecha, hoy)} a las ${abre.desde}.`
+      : porque,
+    abre,
+  };
 }
 
 export type Tramo = { dias: { dia: number; esHoy: boolean }[]; horas: string };

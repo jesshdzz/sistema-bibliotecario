@@ -171,23 +171,16 @@ export const MOTIVOS_CANCELACION: Record<MotivoCancelacion, string> = {
   no_entregada: "La biblioteca no la pudo entregar",
 };
 
+export const MOTIVOS_PROPIOS: typeof MOTIVOS_CANCELACION = {
+  ...MOTIVOS_CANCELACION,
+  persona: "La cancelaste",
+  no_entregada: "La biblioteca no encontró el libro",
+};
+
 export const bloqueoBaja = (estado: EstadoEjemplar) =>
   ["apartado", "prestado", "en_sala"].includes(estado)
     ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
     : undefined;
-
-export type Titulo = {
-  id: string;
-  isbn: string;
-  titulo: string;
-  autores: string;
-  editorial: string;
-  anio: string;
-  tipo: TipoMaterial;
-  clasificacion: string;
-  resumen: string;
-  ejemplares: { codigoBarras: string; estado: EstadoEjemplar }[];
-};
 
 export type Usuario = {
   id: string;
@@ -240,9 +233,6 @@ export const MOTIVOS: Record<Multa["motivo"], string> = {
   extravio: "Extravío",
   maltrato: "Maltrato",
 };
-
-export const disponibles = (t: Titulo) =>
-  t.ejemplares.filter((e) => e.estado === "disponible").length;
 
 export const normalizar = (s: string) =>
   s.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
