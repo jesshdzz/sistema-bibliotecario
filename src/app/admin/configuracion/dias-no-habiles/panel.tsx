@@ -162,6 +162,7 @@ export function PanelNoHabiles({
             <div ref={campos}>
               <CamposNoHabil
                 key={altas}
+                hoy={hoy}
                 alCambiar={alCambiar}
                 // Ancho de «Guardando…»: que al guardar no se muevan los campos.
                 accion={<BotonEnviar className="min-w-36">Agregar</BotonEnviar>}
@@ -236,7 +237,7 @@ export function PanelNoHabiles({
               <FormularioAccion key={apertura} accion={editar} ocultarMensaje>
                 <input type="hidden" name="originalDel" value={elegido.del} />
                 <input type="hidden" name="originalAl" value={elegido.al} />
-                <CamposNoHabil inicial={elegido} />
+                <CamposNoHabil inicial={elegido} hoy={hoy} />
                 <div className="mt-6 flex flex-wrap justify-end gap-2">
                   <Boton
                     variante="texto"
