@@ -45,6 +45,14 @@ export const estadoPrestamo = pgEnum("estado_prestamo", [
   "cancelado",
 ]);
 
+/** `no_entregada`: la biblioteca no pudo entregarla, así que no cuenta contra la persona. */
+export const motivoCancelacion = pgEnum("motivo_cancelacion", [
+  "persona",
+  "no_recogida",
+  "suspension",
+  "no_entregada",
+]);
+
 export const tipoAutor = pgEnum("tipo_autor", [
   "personal",
   "corporativo",
@@ -220,6 +228,8 @@ export const ejemplar = pgTable(
     }),
     bajaEn: timestamp("baja_en", { withTimezone: true }),
     motivoBaja: text("motivo_baja"),
+    /** Se buscó para entregarlo y no apareció en el estante. */
+    noEncontradoEn: timestamp("no_encontrado_en", { withTimezone: true }),
     creadoEn: timestamp("creado_en", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -236,6 +246,10 @@ export const ejemplar = pgTable(
     check(
       "ejemplar_baja_coherente",
       sql`(${t.estado} = 'baja') = (${t.bajaEn} is not null and ${t.motivoBaja} is not null)`,
+    ),
+    check(
+      "ejemplar_no_encontrado_no_disponible",
+      sql`${t.noEncontradoEn} is null or ${t.estado} = 'no_disponible'`,
     ),
   ],
 );
@@ -280,6 +294,7 @@ export const prestamo = pgTable(
       .notNull()
       .defaultNow(),
     cerradoEn: timestamp("cerrado_en", { withTimezone: true }),
+    motivoCancelacion: motivoCancelacion("motivo_cancelacion"),
   },
   (t) => [
     uniqueIndex("prestamo_un_vivo_por_usuario")
@@ -296,6 +311,10 @@ export const prestamo = pgTable(
     check(
       "prestamo_entregado_con_tipo",
       sql`${t.activadoEn} is null or ${t.tipoUsuario} is not null`,
+    ),
+    check(
+      "prestamo_cancelado_con_motivo",
+      sql`(${t.estado} = 'cancelado') = (${t.motivoCancelacion} is not null)`,
     ),
   ],
 );
