@@ -15,7 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { nombrarDia } from "./atencion";
+import { fueraDeHora, nombrarDia } from "./atencion";
 import {
   type EstadoEjemplar,
   type EstadoPrestamo,
@@ -76,7 +76,11 @@ type Categoria = {
 type Ejemplar = Categoria & { numeroUtm: string; estado: EstadoEjemplar };
 
 /** `libro` es cómo se le nombra: por su UTM en ventanilla, por su título a la persona (Q16). */
-function bloqueoCategoria(libro: string, c: Categoria, modalidad?: Modalidad) {
+export function bloqueoCategoria(
+  libro: string,
+  c: Categoria,
+  modalidad?: Modalidad,
+) {
   const es = `${libro} es de ${c.categoria}:`;
   if (modalidad === "domicilio" && !c.permiteDomicilio)
     return `${es} no sale a domicilio.`;
@@ -207,7 +211,7 @@ function cualesSi(iguales: string[]) {
     : "No hay otro igual disponible.";
 }
 
-const deMas = (maximo: number, puede = "Puede") =>
+export const deMas = (maximo: number, puede = "Puede") =>
   `${puede} llevar ${maximo} ${maximo === 1 ? "libro" : "libros"} como máximo.`;
 const sinEjemplar = (utm: string) =>
   `No hay ningún ejemplar con el número ${utm}.`;
@@ -315,6 +319,10 @@ export const estadoVisible = () =>
 export const estadoEjemplarVisible = () =>
   // La subconsulta no menciona al ejemplar de fuera: Drizzle le quita el nombre de la tabla si la consulta solo tiene una.
   sql<EstadoEjemplar>`case when ${ejemplar.estado} = 'apartado' and ${ejemplar.id} in (select i.ejemplar_id from prestamo_item i join prestamo p on p.id = i.prestamo_id where i.vivo and p.estado = 'pre_prestamo' and p.limite_recogida < now()) then 'disponible' else ${ejemplar.estado} end`;
+
+/** Por qué se canceló, también si `cerrarVencidas` todavía no lo ha guardado. */
+const motivoVisible = () =>
+  sql<MotivoCancelacion | null>`case when ${sinRecogerATiempo()} then 'no_recogida' else ${prestamo.motivoCancelacion} end`;
 
 const rechazar = (mensaje: string): never => {
   throw new Rechazo({ form: mensaje });
@@ -806,13 +814,34 @@ const conTomo = (l: { titulo: string; volumen: string | null }) =>
 /** Un libro de una solicitud: se pide título y tomo, y el sistema elige el ejemplar. */
 export type LibroPedido = { tituloId: string; volumen: string | null };
 
+export const claveLibro = (l: LibroPedido) =>
+  JSON.stringify([l.tituloId, l.volumen]);
+
 const mismoLibro = ({ tituloId, volumen }: LibroPedido) =>
   and(
     eq(ejemplar.tituloId, tituloId),
     volumen === null ? isNull(ejemplar.volumen) : eq(ejemplar.volumen, volumen),
   );
 
-/** Aparta los libros para que la persona los recoja, todos o ninguno. */
+/** Las solicitudes de hoy que esa persona canceló o no recogió: las que cuentan en su tope. */
+export const contarSinRecoger = (
+  con: Pick<typeof db, "$count">,
+  personaId: string,
+  hoy: string,
+) =>
+  con.$count(
+    prestamo,
+    and(
+      eq(prestamo.usuarioId, personaId),
+      inArray(motivoVisible(), ["persona", "no_recogida"]),
+      gte(prestamo.creadoEn, inicioDia(hoy)),
+    ),
+  );
+
+/**
+ * Aparta los libros para que la persona los recoja, todos o ninguno. Repetir la solicitud que ya tiene por
+ * recoger la devuelve: un segundo toque no es un error.
+ */
 export async function solicitar({
   personaId,
   modalidad,
@@ -829,51 +858,50 @@ export async function solicitar({
     const hoy = fechaLocal(ahora);
     const cal = await calendario(tx, parametros);
     const abre = proximaApertura(ahora, cal, { saltaHoy: true });
+    const pedidos = new Map(libros.map((l) => [claveLibro(l), l]));
+    if (
+      vivo?.estado === "pre_prestamo" &&
+      vivo.limiteRecogida &&
+      vivo.modalidad === modalidad
+    ) {
+      const suyos = await tx
+        .select({ tituloId: ejemplar.tituloId, volumen: ejemplar.volumen })
+        .from(prestamoItem)
+        .innerJoin(ejemplar, eq(prestamoItem.ejemplarId, ejemplar.id))
+        .where(eq(prestamoItem.prestamoId, vivo.id));
+      if (
+        suyos.length === pedidos.size &&
+        suyos.every((l) => pedidos.has(claveLibro(l)))
+      )
+        return { folio: vivo.folio, limiteRecogida: vivo.limiteRecogida };
+    }
     const bloqueo = bloqueoSolicitud(
       {
         ...persona,
         vivo,
-        sinRecoger: await tx.$count(
-          prestamo,
-          and(
-            eq(prestamo.usuarioId, personaId),
-            inArray(prestamo.motivoCancelacion, ["persona", "no_recogida"]),
-            gte(prestamo.creadoEn, inicioDia(hoy)),
-          ),
-        ),
+        sinRecoger: await contarSinRecoger(tx, personaId, hoy),
         cuando: abre && nombrarDia(abre.fecha, hoy),
       },
       parametros,
     );
     if (bloqueo) rechazar(bloqueo);
 
-    const pedidos = [
-      ...new Map(
-        libros.map((l) => [JSON.stringify([l.tituloId, l.volumen]), l]),
-      ).values(),
-    ];
     revisarPedido(
       persona.tipoUsuario,
       modalidad,
-      pedidos.length,
+      pedidos.size,
       parametros,
       "Puedes",
     );
-    const plazo = limiteRecogida(
-      ahora,
-      modalidad,
-      cal,
-      parametros["prestamo.ventana_recogida_min"],
-    );
-    if ("error" in plazo) {
-      const otra = proximaApertura(ahora, cal, { modalidad });
+    const ventana = parametros["prestamo.ventana_recogida_min"];
+    const plazo = limiteRecogida(ahora, modalidad, cal, ventana);
+    if ("error" in plazo)
       return rechazar(
-        `${plazo.error}${otra ? ` Podrás solicitar ${nombrarDia(otra.fecha, hoy)} a las ${otra.desde}.` : ""}`,
+        fueraDeHora(ahora, [modalidad], cal, ventana)?.texto ?? plazo.error,
       );
-    }
 
     const ejemplares: string[] = [];
-    for (const pedido of pedidos) {
+    for (const pedido of pedidos.values()) {
       const [libro] = await leerLibros(
         tx,
         and(mismoLibro(pedido), eq(ejemplar.estado, "disponible")),
@@ -1180,6 +1208,29 @@ export const librosPorUtm = async (utms: string[]) =>
       )
     : [];
 
+/** Los libros que alguien quiere solicitar, en su orden y sin los que ya no están en el catálogo. */
+export async function librosPedidos(libros: LibroPedido[]) {
+  if (!libros.length) return [];
+  const copias = await leerLibros(
+    db,
+    and(
+      inArray(
+        ejemplar.tituloId,
+        libros.map((l) => l.tituloId),
+      ),
+      ne(ejemplar.estado, "baja"),
+    ),
+    estadoEjemplarVisible(),
+  );
+  return libros.flatMap((l) => {
+    const suyas = copias.filter((c) => claveLibro(c) === claveLibro(l));
+    return suyas.slice(0, 1).map((c) => ({
+      ...c,
+      disponible: suyas.some((s) => s.estado === "disponible"),
+    }));
+  });
+}
+
 /** La solicitud por recoger de esa persona, con los ejemplares que se apartaron. */
 export async function solicitudDe(usuarioId: string) {
   const [s] = await db
@@ -1214,7 +1265,7 @@ export async function solicitudDe(usuarioId: string) {
   };
 }
 
-async function calendario(con: Con, parametros: Parametros) {
+export async function calendario(con: Con, parametros: Parametros) {
   const dias = await con.select({ fecha: diaNoHabil.fecha }).from(diaNoHabil);
   return {
     horario: parametros["biblioteca.horario"],
@@ -1446,7 +1497,7 @@ export async function listarPrestamos({
       modalidad: prestamo.modalidad,
       estado: estadoVisible(),
       limiteRecogida: prestamo.limiteRecogida,
-      motivo: sql<MotivoCancelacion | null>`case when ${sinRecogerATiempo()} then 'no_recogida' else ${prestamo.motivoCancelacion} end`,
+      motivo: motivoVisible(),
       venceEn: prestamo.venceEn,
       cerradoEn:
         sql`case when ${sinRecogerATiempo()} then ${prestamo.limiteRecogida} else ${prestamo.cerradoEn} end`.mapWith(
@@ -1476,6 +1527,7 @@ export async function listarPrestamos({
           prestamoId: prestamoItem.prestamoId,
           id: prestamoItem.id,
           titulo: titulo.titulo,
+          volumen: ejemplar.volumen,
           codigoBarras: ejemplar.numeroUtm,
           devueltoEn: prestamoItem.devueltoEn,
         })
@@ -1501,8 +1553,9 @@ export async function listarPrestamos({
         devueltoEn: cerradoEn?.toISOString(),
         titulos: items
           .filter((i) => i.prestamoId === p.id)
-          .map(({ prestamoId: _, devueltoEn, ...i }) => ({
+          .map(({ prestamoId: _, titulo, volumen, devueltoEn, ...i }) => ({
             ...i,
+            titulo: nombreLibro({ titulo, volumen }),
             devueltoEn: devueltoEn?.toISOString(),
           })),
       }),
