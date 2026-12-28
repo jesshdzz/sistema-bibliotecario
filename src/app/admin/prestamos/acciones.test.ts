@@ -4,6 +4,7 @@ const exigir = vi.fn();
 const servicio = {
   entregar: vi.fn(async (_: unknown): Promise<object> => ({ folio: 7 })),
   devolver: vi.fn(async (_: unknown): Promise<object> => ({ folio: 7 })),
+  cancelar: vi.fn(async (_: unknown): Promise<object> => ({ folio: 7 })),
   marcarCredencialEntregada: vi.fn(
     async (_: unknown): Promise<object> => ({ folio: 7 }),
   ),
@@ -40,6 +41,7 @@ const DEVOLUCION = {
   [`items.${B}.condicion`]: "danado",
   [`items.${B}.nota`]: "Sin pasta",
 };
+const CANCELACION = { solicitud: B, no_encontrado: [A] };
 const CREDENCIAL = { prestamo: A, usuario: "u9" };
 
 beforeEach(() => {
@@ -51,6 +53,7 @@ describe("acciones de ventanilla", () => {
   it.each([
     ["entregar", ENTREGA, "entregar"],
     ["devolver", DEVOLUCION, "devolver"],
+    ["cancelarSolicitud", CANCELACION, "cancelar"],
     ["entregarCredencial", CREDENCIAL, "marcarCredencialEntregada"],
   ] as const)("%s exige personal antes de guardar", async (nombre, campos, funcion) => {
     exigir.mockRejectedValue(new Error("sin permiso"));
@@ -97,6 +100,38 @@ describe("acciones de ventanilla", () => {
     );
   });
 
+  it("entregar una solicitud: dice qué pasó con lo que no se escaneó", async () => {
+    await acciones.entregar(
+      undefined,
+      formulario({
+        ...ENTREGA,
+        ejemplar: A,
+        solicitud: B,
+        no_lleva: A,
+        no_encontrado: B,
+      }),
+    );
+    expect(servicio.entregar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apartado: { prestamoId: B, noLleva: [A], noEncontrados: [B] },
+      }),
+    );
+    // El resumen dice cuáles quedaron por revisar.
+    expect(redirect).toHaveBeenCalledWith(
+      `/admin/prestamos/nuevo?entregado=7&perdido=${B}`,
+    );
+  });
+
+  it("cancelar una solicitud en ventanilla", async () => {
+    await acciones.cancelarSolicitud(undefined, formulario(CANCELACION));
+    expect(servicio.cancelar).toHaveBeenCalledWith({
+      prestamoId: B,
+      noEncontrados: [A],
+      usuarioId: "yo",
+    });
+    expect(redirect).toHaveBeenCalledWith("/admin/prestamos/nuevo?cancelada=7");
+  });
+
   it("devolver: cada libro con su condición y su nota", async () => {
     await acciones.devolver(undefined, formulario(DEVOLUCION));
     expect(servicio.devolver).toHaveBeenCalledWith({
@@ -135,9 +170,12 @@ describe("acciones de ventanilla", () => {
     expect(
       await acciones.entregarCredencial(undefined, formulario(CREDENCIAL)),
     ).toEqual({ errores });
+    expect(
+      await acciones.cancelarSolicitud(undefined, formulario(CANCELACION)),
+    ).toEqual({ errores });
     expect(redirect).not.toHaveBeenCalled();
-    // Lo pudo cambiar otra ventanilla: entregar y devolver traen la pantalla al día.
-    expect(refresh).toHaveBeenCalledTimes(2);
+    // Lo pudo cambiar otra ventanilla: entregar, devolver y cancelar traen la pantalla al día.
+    expect(refresh).toHaveBeenCalledTimes(3);
   });
 
   it("lo que no pudo salir de la pantalla no llega al servicio", async () => {
@@ -145,7 +183,9 @@ describe("acciones de ventanilla", () => {
       { modalidad: "regalo" },
       { modalidad: "" },
       { ejemplar: "x" },
-    ])
+      { solicitud: "x" },
+      { solicitud: A, no_encontrado: "x" },
+    ] as Record<string, string>[])
       expect(
         await acciones.entregar(
           undefined,
@@ -167,6 +207,12 @@ describe("acciones de ventanilla", () => {
       await acciones.entregarCredencial(
         undefined,
         formulario({ ...CREDENCIAL, prestamo: "x" }),
+      ),
+    ).toHaveProperty("errores.form");
+    expect(
+      await acciones.cancelarSolicitud(
+        undefined,
+        formulario({ ...CANCELACION, solicitud: "x" }),
       ),
     ).toHaveProperty("errores.form");
     for (const f of Object.values(servicio)) expect(f).not.toHaveBeenCalled();

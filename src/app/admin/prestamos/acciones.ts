@@ -20,6 +20,18 @@ const ENTREGA = z.object({
   modalidad: z.enum(Object.keys(MODALIDADES) as Modalidad[]),
   ejemplares: z.array(z.uuid()),
 });
+/** Una solicitud y qué pasó con los ejemplares apartados que no se escanearon. */
+const SOLICITUD = z.object({
+  prestamoId: z.uuid(),
+  noLleva: z.array(z.uuid()),
+  noEncontrados: z.array(z.uuid()),
+});
+const leerSolicitud = (f: FormData) =>
+  SOLICITUD.safeParse({
+    prestamoId: f.get("solicitud"),
+    noLleva: f.getAll("no_lleva"),
+    noEncontrados: f.getAll("no_encontrado"),
+  });
 const DEVOLUCION = z.object({
   prestamoId: z.uuid(),
   items: z.array(
@@ -63,15 +75,37 @@ export async function entregar(
     modalidad: f.get("modalidad"),
     ejemplares: f.getAll("ejemplar"),
   });
-  if (!datos.success) return NO_VALIDO;
+  const solicitud = f.has("solicitud") ? leerSolicitud(f) : undefined;
+  if (!datos.success || solicitud?.success === false) return NO_VALIDO;
   const r = await prestamos.entregar({
     ...datos.data,
+    ...(solicitud && { apartado: solicitud.data }),
     fechaSenalada: String(f.get("fecha") ?? "") || undefined,
     credencialRetenida: f.has("credencial"),
     usuarioId: usuario.id,
   });
   if ("errores" in r) return alDia(r);
-  listo(`/admin/prestamos/nuevo?entregado=${r.folio}`);
+  const p = new URLSearchParams({ entregado: String(r.folio) });
+  for (const id of solicitud?.data.noEncontrados ?? []) p.append("perdido", id);
+  listo(`/admin/prestamos/nuevo?${p}`);
+}
+
+/** Cuando la persona no se lleva nada de lo que apartó. */
+export async function cancelarSolicitud(
+  _estado: EstadoAccion,
+  f: FormData,
+): Promise<EstadoAccion> {
+  const usuario = await exigir("personal");
+  const datos = leerSolicitud(f);
+  if (!datos.success) return NO_VALIDO;
+  const { prestamoId, noEncontrados } = datos.data;
+  const r = await prestamos.cancelar({
+    prestamoId,
+    noEncontrados,
+    usuarioId: usuario.id,
+  });
+  if ("errores" in r) return alDia(r);
+  listo(`/admin/prestamos/nuevo?cancelada=${r.folio}`);
 }
 
 export async function devolver(
