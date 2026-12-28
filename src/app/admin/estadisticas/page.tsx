@@ -20,7 +20,7 @@ export default async function Estadisticas({
     <>
       <Encabezado
         titulo="Estadísticas"
-        descripcion="Préstamos desde 2003 y estado actual del acervo."
+        descripcion="Préstamos desde octubre de 2004 y estado actual del acervo."
       />
       <Pestanas
         parametro="seccion"

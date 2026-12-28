@@ -23,6 +23,7 @@ import {
   huecoRegistro,
   leerFiltrosPrestamos,
   TITULOS_POR_PAGINA,
+  textoUltimo,
   titulosSinPrestamos,
 } from "@/lib/circulacion";
 import { getParametro } from "@/lib/parametros";
@@ -192,7 +193,11 @@ export async function Prestamos({
           <div className="grid gap-4 lg:grid-cols-2">
             <Serie
               titulo="Préstamos"
-              nota="Libros prestados, por fecha de entrega."
+              nota={`Libros prestados, por fecha de entrega.${
+                f.agrupar === "anio" && r.serie.some((x) => x.clave === 2004)
+                  ? " 2004 solo incluye de octubre a diciembre."
+                  : ""
+              }`}
               agrupar={f.agrupar}
               filas={r.serie}
             />
@@ -325,9 +330,7 @@ export async function Prestamos({
                   <td>
                     <Mono>{t.numeroFicha}</Mono>
                   </td>
-                  <td className="whitespace-nowrap">
-                    {t.ultimo ? fecha(t.ultimo.toISOString()) : "Nunca"}
-                  </td>
+                  <td className="whitespace-nowrap">{textoUltimo(t.ultimo)}</td>
                   <td className="whitespace-nowrap">
                     {fecha(t.creadoEn.toISOString())}
                   </td>

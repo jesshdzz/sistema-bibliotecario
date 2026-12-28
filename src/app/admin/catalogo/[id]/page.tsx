@@ -22,7 +22,11 @@ import {
   obtenerTitulo,
   opcionesCatalogo,
 } from "@/lib/catalogo";
-import { huecoRegistro, prestamosDelTitulo } from "@/lib/circulacion";
+import {
+  huecoRegistro,
+  prestamosDelTitulo,
+  textoUltimo,
+} from "@/lib/circulacion";
 import { fichasDisponibles, utmsDisponibles } from "@/lib/numeracion";
 import { getParametro } from "@/lib/parametros";
 import { puede } from "@/lib/permisos";
@@ -157,11 +161,7 @@ export default async function EditarTitulo({
             <li>
               <Cifra
                 etiqueta="Último préstamo"
-                valor={
-                  prestamos.ultimo
-                    ? fecha(prestamos.ultimo.toISOString())
-                    : "Nunca"
-                }
+                valor={textoUltimo(prestamos.ultimo)}
                 nota={hueco && `Faltan préstamos ${hueco}.`}
               />
             </li>

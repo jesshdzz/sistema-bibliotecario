@@ -78,6 +78,10 @@ export function huecoRegistro(
     : `de ${anio} a hoy`;
 }
 
+/** Antes de octubre de 2004 no hay registro: «nunca» diría de más. */
+export const textoUltimo = (ultimo: Date | null) =>
+  ultimo ? fecha(ultimo.toISOString()) : "Ninguno desde 2004";
+
 // ---------- Consultas (BD) ----------
 
 const { titulo, ejemplar, prestamo, prestamoItem, prestamoHeredado } = schema;

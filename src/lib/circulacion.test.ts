@@ -5,7 +5,9 @@ vi.mock("@/db", async () => ({
   schema: await import("@/db/schema"),
 }));
 
-const { huecoRegistro, leerFiltrosPrestamos } = await import("./circulacion");
+const { huecoRegistro, leerFiltrosPrestamos, textoUltimo } = await import(
+  "./circulacion"
+);
 
 describe("leerFiltrosPrestamos", () => {
   it("sin criterios es todo el historial, por año", () => {
@@ -58,4 +60,9 @@ describe("huecoRegistro", () => {
   ])("%s", (_, periodo, completoDesde, esperado) => {
     expect(huecoRegistro(periodo, completoDesde, HOY)).toBe(esperado);
   });
+});
+
+it("sin préstamos no dice «nunca»: el registro empieza en octubre de 2004", () => {
+  expect(textoUltimo(null)).toBe("Ninguno desde 2004");
+  expect(textoUltimo(new Date("2019-01-01T05:30Z"))).toBe("31 dic 2018");
 });
