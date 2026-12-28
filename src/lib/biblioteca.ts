@@ -161,6 +161,16 @@ export const ESTADOS_VIVOS: EstadoPrestamo[] = [
 
 export const ESTADOS_CERRADOS: EstadoPrestamo[] = ["devuelto", "cancelado"];
 
+export const nombreLibro = (l: { titulo: string; volumen?: string | null }) =>
+  `${l.titulo}${l.volumen == null ? "" : `, tomo ${l.volumen}`}`;
+
+export const MOTIVOS_CANCELACION: Record<MotivoCancelacion, string> = {
+  persona: "La canceló la persona",
+  no_recogida: "No se recogió a tiempo",
+  suspension: "Se suspendieron labores",
+  no_entregada: "La biblioteca no la pudo entregar",
+};
+
 export const bloqueoBaja = (estado: EstadoEjemplar) =>
   ["apartado", "prestado", "en_sala"].includes(estado)
     ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
@@ -275,7 +285,16 @@ const formatoHora = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Mexico_City",
 });
 
-/** Cuándo vence, por partes y en una frase que completa «Vence…» o «Lo devuelve…». */
+export function laHora(iso: string) {
+  const hora = formatoHora.format(new Date(iso));
+  return `${hora.startsWith("1:") ? "la" : "las"} ${hora}`;
+}
+
+export function textoQuedan(segundos: number) {
+  const min = Math.max(1, Math.ceil(segundos / 60));
+  return min === 1 ? "queda 1 min" : `quedan ${min} min`;
+}
+
 export function cuandoVence(iso: string, ahora = new Date()) {
   const dia = (d: Date) => formatoDia.format(d).replace(",", "");
   const vence = new Date(iso);
@@ -287,7 +306,7 @@ export function cuandoVence(iso: string, ahora = new Date()) {
       : fecha === dia(new Date(ahora.getTime() + 86_400_000))
         ? "Mañana"
         : "";
-  const aLas = `${hora.startsWith("1:") ? "a la" : "a las"} ${hora}`;
+  const aLas = `a ${laHora(iso)}`;
   const frase =
     cerca === "Hoy"
       ? `hoy ${aLas}`

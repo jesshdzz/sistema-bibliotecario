@@ -22,6 +22,7 @@ import {
   MODALIDADES,
   type Modalidad,
   type MotivoCancelacion,
+  nombreLibro,
   type Prestamo,
   TIPOS_USUARIO,
 } from "./biblioteca";
@@ -153,21 +154,57 @@ export function emparejar<A extends Copia, E extends Copia>(
   }));
 }
 
+/** Lo que se dice de un libro que se acaba de escanear para entregar una solicitud. */
+export function comoEntro<
+  C extends Copia & { numeroUtm: string; titulo: string },
+>(
+  libro: C,
+  parejas: { apartado: C; entregado?: C }[],
+): { tono: "success" | "warning"; texto: string; detalle: string } {
+  const apartado = parejas.find((p) => p.entregado?.id === libro.id)?.apartado;
+  if (apartado)
+    return {
+      tono: "success",
+      texto: nombreLibro(libro),
+      detalle:
+        apartado.id === libro.id
+          ? "Es el que se apartó."
+          : `Es igual al ${apartado.numeroUtm}, que se apartó. Se lleva este.`,
+    };
+  const falta = parejas.find(
+    (p) => !p.entregado && p.apartado.tituloId === libro.tituloId,
+  )?.apartado;
+  const tomo = ({ volumen }: C) =>
+    volumen === null ? "no tiene número de tomo" : `es el tomo ${volumen}`;
+  return falta
+    ? {
+        tono: "warning",
+        texto: `El ${libro.numeroUtm} ${tomo(libro)}, y el que apartó ${tomo(falta)}`,
+        detalle: "Entró como otro libro.",
+      }
+    : {
+        tono: "success",
+        texto: nombreLibro(libro),
+        detalle: "No estaba en la solicitud: entró como libro agregado.",
+      };
+}
+
 const MAX_IGUALES = 5;
 const OPCIONES = new Intl.ListFormat("es", { type: "disjunction" });
 
 /** `iguales`: los números del mismo título y tomo que sí se pueden entregar. */
-export function apartadoParaOtra(utm: string, iguales: string[]) {
+export const apartadoParaOtra = (utm: string, iguales: string[]) =>
+  `El ${utm} está apartado para otra persona. ${cualesSi(iguales)}`;
+
+function cualesSi(iguales: string[]) {
   const mas = iguales.length - MAX_IGUALES;
   const cuales = OPCIONES.format([
     ...iguales.slice(0, MAX_IGUALES).map((u) => `el ${u}`),
     ...(mas > 0 ? [`${mas} más`] : []),
   ]);
-  return `El ${utm} está apartado para otra persona. ${
-    cuales
-      ? `De este título y tomo puedes entregar ${cuales}.`
-      : "No hay otro igual disponible."
-  }`;
+  return cuales
+    ? `De este título y tomo puedes entregar ${cuales}.`
+    : "No hay otro igual disponible.";
 }
 
 const deMas = (maximo: number, puede = "Puede") =>
@@ -187,7 +224,14 @@ export type AvisoEscaneo = {
 
 const mayuscula = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}`;
 
-export function revisarEscaneo<E extends Ejemplar & { titulo: string }>(
+/** `iguales` solo hace falta si está apartado para otra persona: `numerosIguales`. */
+export function revisarEscaneo<
+  E extends Ejemplar & {
+    titulo: string;
+    volumen?: string | null;
+    iguales?: string[];
+  },
+>(
   utms: string[],
   encontrados: E[],
   maximo: number,
@@ -209,21 +253,28 @@ export function revisarEscaneo<E extends Ejemplar & { titulo: string }>(
         utm,
         tono: "warning",
         texto: "Ya está en la papeleta",
-        detalle: libro.titulo,
+        detalle: nombreLibro(libro),
+      });
+    else if (libro.estado === "apartado")
+      avisos.push({
+        utm,
+        tono: "error",
+        texto: "Está apartado para otra persona",
+        detalle: `${nombreLibro(libro)}, ${utm}. ${cualesSi(libro.iguales ?? [])}`,
       });
     else if (libro.estado !== "disponible")
       avisos.push({
         utm,
         tono: "error",
         texto: mayuscula(EN_USO[libro.estado]),
-        detalle: `${libro.titulo}, ${utm}. No entró a la papeleta.`,
+        detalle: `${nombreLibro(libro)}, ${utm}. No entró a la papeleta.`,
       });
     else if (libros.length >= maximo)
       avisos.push({
         utm,
         tono: "error",
         texto: `Ya lleva ${maximo} ${maximo === 1 ? "libro" : "libros"}`,
-        detalle: `${libro.titulo} no entró. Quita uno si prefiere este.`,
+        detalle: `${nombreLibro(libro)} no entró. Quita uno si prefiere este.`,
       });
     else libros.push(libro);
   }
@@ -750,7 +801,7 @@ function revisarPedido(
 }
 
 const conTomo = (l: { titulo: string; volumen: string | null }) =>
-  `«${l.titulo}»${l.volumen === null ? "" : `, tomo ${l.volumen}`}`;
+  nombreLibro({ ...l, titulo: `«${l.titulo}»` });
 
 /** Un libro de una solicitud: se pide título y tomo, y el sistema elige el ejemplar. */
 export type LibroPedido = { tituloId: string; volumen: string | null };
@@ -913,25 +964,33 @@ export async function cancelar({
 
 /** Los números iguales a ese que sí se pueden entregar: los disponibles y los apartados de esta solicitud. */
 const utmsIguales = async (
-  tx: Tx,
+  con: Con,
   libro: LibroPedido,
   propios: string[],
   puestos: string[],
+  estado: SQL<EstadoEjemplar> = sql<EstadoEjemplar>`${ejemplar.estado}`,
 ) =>
   (
-    await tx
+    await con
       .select({ id: ejemplar.id, utm: ejemplar.numeroUtm })
       .from(ejemplar)
       .where(
         and(
           mismoLibro(libro),
-          or(eq(ejemplar.estado, "disponible"), inArray(ejemplar.id, propios)),
+          or(eq(estado, "disponible"), inArray(ejemplar.id, propios)),
         ),
       )
       .orderBy(sql`length(${ejemplar.numeroUtm})`, asc(ejemplar.numeroUtm))
   )
     .filter((e) => !puestos.includes(e.id))
     .map((e) => e.utm);
+
+/** Lo mismo, para la pantalla. `propios` son los de la solicitud que se entrega; `puestos`, los ya escaneados. */
+export const numerosIguales = (
+  libro: LibroPedido,
+  propios: string[],
+  puestos: string[],
+) => utmsIguales(db, libro, propios, puestos, estadoEjemplarVisible());
 
 const vencio = (folio: number, limite: Date) =>
   `La solicitud ${folio} venció a las ${horaLocal(limite)}. Puedes entregar los mismos libros como préstamo directo.`;
@@ -1119,6 +1178,40 @@ export const librosPorUtm = async (utms: string[]) =>
         estadoEjemplarVisible(),
       )
     : [];
+
+/** La solicitud por recoger de esa persona, con los ejemplares que se apartaron. */
+export async function solicitudDe(usuarioId: string) {
+  const [s] = await db
+    .select({
+      id: prestamo.id,
+      folio: prestamo.folio,
+      modalidad: prestamo.modalidad,
+      limiteRecogida: prestamo.limiteRecogida,
+    })
+    .from(prestamo)
+    .where(
+      and(
+        eq(prestamo.usuarioId, usuarioId),
+        eq(estadoVisible(), "pre_prestamo"),
+      ),
+    );
+  if (!s?.limiteRecogida) return undefined;
+  const items = await db
+    .select({ id: prestamoItem.ejemplarId })
+    .from(prestamoItem)
+    .where(eq(prestamoItem.prestamoId, s.id));
+  return {
+    ...s,
+    limiteRecogida: s.limiteRecogida,
+    libros: await leerLibros(
+      db,
+      inArray(
+        ejemplar.id,
+        items.map((i) => i.id),
+      ),
+    ).orderBy(asc(titulo.titulo), asc(ejemplar.volumen), asc(ejemplar.id)),
+  };
+}
 
 async function calendario(con: Con, parametros: Parametros) {
   const dias = await con.select({ fecha: diaNoHabil.fecha }).from(diaNoHabil);
@@ -1330,7 +1423,7 @@ export async function listarPrestamos({
   q?: string;
   usuarioId?: string;
   folio?: number;
-  orden?: "vence" | "cierre";
+  orden?: "vence" | "cierre" | "recoge";
   pagina?: number;
   porPagina?: number;
 } = {}): Promise<{ filas: Prestamo[]; total: number }> {
@@ -1366,6 +1459,7 @@ export async function listarPrestamos({
     .orderBy(
       ...(orden === "vence" ? [asc(prestamo.venceEn)] : []),
       ...(orden === "cierre" ? [desc(prestamo.cerradoEn)] : []),
+      ...(orden === "recoge" ? [asc(prestamo.limiteRecogida)] : []),
       desc(prestamo.folio),
     )
     .limit(porPagina)
