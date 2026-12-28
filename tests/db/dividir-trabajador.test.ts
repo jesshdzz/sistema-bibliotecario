@@ -1,27 +1,11 @@
-import { readdir, readFile } from "node:fs/promises";
-import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { crearBase } from "./base";
+import { baseAntesDe } from "./base";
 
 // `preparar.ts` aplica las migraciones sobre una base vacía: aquí la 0019 encuentra cuentas `trabajador`.
-const MIGRACION = "0019_dividir_trabajador.sql";
-const url = (process.env.DATABASE_URL ?? "").replace(
-  /_test$/,
-  "_migracion_test",
-);
-const cliente = new pg.Client(url);
-
-const aplicar = async (archivo: string) =>
-  cliente.query(await readFile(`drizzle/${archivo}`, "utf8"));
+let { cliente, aplicar } = {} as Awaited<ReturnType<typeof baseAntesDe>>;
 
 beforeAll(async () => {
-  await crearBase(url);
-  await cliente.connect();
-  const archivos = (await readdir("drizzle"))
-    .filter((a) => a.endsWith(".sql"))
-    .sort();
-  for (const archivo of archivos.slice(0, archivos.indexOf(MIGRACION)))
-    await aplicar(archivo);
+  ({ cliente, aplicar } = await baseAntesDe("0019_dividir_trabajador.sql"));
 });
 afterAll(() => cliente.end());
 
@@ -51,7 +35,7 @@ it("la migración pasa las cuentas trabajador a empleado y conserva las demás",
   });
   await insertar("externo");
 
-  await aplicar(MIGRACION);
+  await aplicar();
 
   await insertar("nuevo");
   const { rows } = await cliente.query({

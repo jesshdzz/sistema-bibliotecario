@@ -54,6 +54,19 @@ describe("formulario de configuración", () => {
     });
   });
 
+  it.each([
+    ["", ""],
+    ["2027-02-15", "2027-02-15"],
+    ["2020-01-01", "2020-01-01"],
+    ["2027-02-30", "✗ Escribe una fecha válida."],
+    ["ayer", "✗ Escribe una fecha válida."],
+    // Un año mal escrito apagaría el aviso de las estadísticas.
+    ["2002-02-15", "✗ Debe ser de 2020 en adelante."],
+  ])("préstamos: registro completo desde «%s»", (texto, esperado) => {
+    const clave = "prestamo.registro_completo_desde";
+    expect(resultado("prestamos", { [clave]: texto })[clave]).toBe(esperado);
+  });
+
   it("préstamos: vacío, cero, decimales y horas imposibles se rechazan", () => {
     expect(
       resultado("prestamos", {

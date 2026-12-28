@@ -86,11 +86,16 @@ async function conUtm(numeroUtm: string, baja = false) {
   });
 }
 
-/** Las fechas que exige cada estado, y ninguna otra. */
+const ENTREGADO = {
+  activadoEn: AHORA,
+  venceEn: AHORA,
+  tipoUsuario: "alumno",
+} as const;
+/** Los datos que exige cada estado, y ninguno más. */
 const FECHAS = {
   pre_prestamo: { limiteRecogida: AHORA },
-  activo: { activadoEn: AHORA, venceEn: AHORA },
-  devuelto: { activadoEn: AHORA, venceEn: AHORA, cerradoEn: AHORA },
+  activo: ENTREGADO,
+  devuelto: { ...ENTREGADO, cerradoEn: AHORA },
   cancelado: { cerradoEn: AHORA },
 } satisfies Record<Estado, Partial<Prestamo>>;
 const ESTADOS = Object.keys(FECHAS) as Estado[];
@@ -784,8 +789,8 @@ describe("préstamos: unicidad", () => {
   });
 });
 
-describe("préstamos: fechas según el estado", () => {
-  it.each(ESTADOS)("%s se acepta con las fechas que exige", async (estado) => {
+describe("préstamos: datos según el estado", () => {
+  it.each(ESTADOS)("%s se acepta con los datos que exige", async (estado) => {
     expect(await restriccion(prestar({ estado }))).toBeNull();
   });
 
@@ -796,7 +801,9 @@ describe("préstamos: fechas según el estado", () => {
   )("%s se rechaza sin %s", async (estado, falta) => {
     const fechas = { ...FECHAS[estado], [falta]: null };
     expect(await restriccion(prestar({ estado, fechas }))).toBe(
-      "prestamo_estado_coherente",
+      falta === "tipoUsuario"
+        ? "prestamo_entregado_con_tipo"
+        : "prestamo_estado_coherente",
     );
   });
 

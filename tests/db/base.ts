@@ -1,3 +1,4 @@
+import { readdir, readFile } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
@@ -33,4 +34,23 @@ export async function migrarBase(url: string) {
   } finally {
     await pruebas.end();
   }
+}
+
+/** Una base aparte con las migraciones anteriores a `migracion`, para probar esa con datos ya guardados. */
+export async function baseAntesDe(migracion: string) {
+  const url = (process.env.DATABASE_URL ?? "").replace(
+    /_test$/,
+    "_migracion_test",
+  );
+  await crearBase(url);
+  const cliente = new pg.Client(url);
+  await cliente.connect();
+  const aplicar = async (archivo: string) =>
+    cliente.query(await readFile(`drizzle/${archivo}`, "utf8"));
+  const archivos = (await readdir("drizzle"))
+    .filter((a) => a.endsWith(".sql"))
+    .sort();
+  for (const archivo of archivos.slice(0, archivos.indexOf(migracion)))
+    await aplicar(archivo);
+  return { cliente, aplicar: () => aplicar(migracion) };
 }
