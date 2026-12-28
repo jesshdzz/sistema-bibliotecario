@@ -33,9 +33,11 @@ import {
   entregar,
   librosPorUtm,
   listarPrestamos,
+  numerosIguales,
   solicitar,
+  solicitudDe,
 } from "@/lib/prestamos";
-import { sugerirLibros } from "@/lib/sugerencias";
+import { sugerirLibros, sugerirPersonas } from "@/lib/sugerencias";
 import { buscarUsuarios, type TipoUsuario } from "@/lib/usuarios";
 import { aLaVez, enEspera } from "./ayudas";
 
@@ -687,6 +689,39 @@ describe("una solicitud vencida, sin que nada la haya cerrado", () => {
     );
   });
 
+  it("quien da ese folio el mismo día sabe que ya no está por recoger", async () => {
+    vi.useRealTimers();
+    const usuarioId = await persona();
+    const { copias } = await libro();
+    const guardar = (limiteRecogida: Date) =>
+      db.transaction(async (tx) => {
+        const [p] = await tx
+          .insert(prestamo)
+          .values({
+            usuarioId,
+            modalidad: "sala",
+            limiteRecogida,
+            estado: "cancelado",
+            motivoCancelacion: "no_recogida",
+            cerradoEn: limiteRecogida,
+          })
+          .returning();
+        await tx.insert(prestamoItem).values({
+          prestamoId: p.id,
+          ejemplarId: copias[0].id,
+          vivo: false,
+        });
+        return String(p.folio);
+      });
+    expect(await sugerirPersonas(await guardar(new Date()))).toMatchObject({
+      solicitudes: [],
+      cancelada: true,
+    });
+    expect(
+      await sugerirPersonas(await guardar(mx("2020-01-01T10:00"))),
+    ).toMatchObject({ solicitudes: [], cancelada: false });
+  });
+
   it("no detiene a la persona ni a quien quiera sus libros", async () => {
     const [a, b] = [await libro(), await libro()];
     const con = (l: typeof a) => [{ tituloId: l.id, volumen: null }];
@@ -749,8 +784,8 @@ const PASADO = mx("2020-01-01T10:00");
 const FUTURO = mx("2100-01-01T10:00");
 
 describe("lo que se lee de una solicitud vencida", () => {
-  async function guardada(limiteRecogida: Date) {
-    const l = await libro([null], { nombre: "Termodinámica" });
+  async function guardada(limiteRecogida: Date, otras: null[] = []) {
+    const l = await libro([null, ...otras], { nombre: "Termodinámica" });
     const usuarioId = await persona();
     await db.transaction(async (tx) => {
       const [p] = await tx
@@ -797,6 +832,85 @@ describe("lo que se lee de una solicitud vencida", () => {
       usuarios.filas.find((u) => u.id === id)?.prestamo;
     expect(de(vencida.usuarioId)).toBeNull();
     expect(de(vigente.usuarioId)).toEqual({ folio: 2, estado: "pre_prestamo" });
+  });
+
+  it("ventanilla abre la vigente con lo que se apartó; la vencida, no", async () => {
+    const vencida = await guardada(PASADO);
+    const vigente = await guardada(FUTURO);
+    expect(await solicitudDe(vencida.usuarioId)).toBeUndefined();
+    expect(await solicitudDe(vigente.usuarioId)).toEqual({
+      id: expect.any(String),
+      folio: 2,
+      modalidad: "sala",
+      limiteRecogida: FUTURO,
+      libros: [
+        expect.objectContaining({
+          id: vigente.id,
+          numeroUtm: vigente.utm,
+          tituloId: vigente.titulo,
+          volumen: null,
+          titulo: "Termodinámica",
+        }),
+      ],
+    });
+  });
+
+  it("los iguales a uno apartado: los disponibles y los propios, sin los ya puestos", async () => {
+    const ajena = await guardada(FUTURO, [null, null]);
+    const [, b, c] = (await obtenerTitulo(ajena.titulo))?.ejemplares ?? [];
+    const suyo = { tituloId: ajena.titulo, volumen: null };
+    const iguales = (propios: string[] = [], puestos: string[] = []) =>
+      numerosIguales(suyo, propios, puestos);
+    expect(await iguales()).toEqual([b.numeroUtm, c.numeroUtm]);
+    expect(await iguales([ajena.id])).toHaveLength(3);
+    expect(await iguales([], [b.id])).toEqual([c.numeroUtm]);
+    expect(await numerosIguales({ ...suyo, volumen: "1" }, [], [])).toEqual([]);
+  });
+
+  it("al buscar a la persona, el folio completo de la vigente la encuentra", async () => {
+    const vencida = await guardada(PASADO);
+    const vigente = await guardada(FUTURO);
+    // «2» también puede estar en el correo de alguien: eso no quita que sea única.
+    expect(await sugerirPersonas("2")).toMatchObject({
+      unica: vigente.usuarioId,
+      solicitudes: [
+        {
+          folio: 2,
+          usuarioId: vigente.usuarioId,
+          nombre: vigente.usuarioId,
+          libros: 1,
+          limiteRecogida: FUTURO.toISOString(),
+        },
+      ],
+    });
+    // Si además es el número de alguien, no elige.
+    await db
+      .update(user)
+      .set({ matricula: null, numeroTrabajador: "2" })
+      .where(eq(user.id, personal));
+    const r = await sugerirPersonas("2");
+    expect(r.unica).toBeUndefined();
+    expect(r.personas[0].id).toBe(personal);
+    expect(r.solicitudes).toMatchObject([{ folio: 2 }]);
+    expect(r.total).toBeGreaterThanOrEqual(2);
+    expect(await sugerirPersonas("1")).toMatchObject({ solicitudes: [] });
+    // En la lista se ve quién tiene una por recoger.
+    expect(
+      (await sugerirPersonas(vigente.usuarioId)).personas[0].aviso,
+    ).toEqual({ tono: "info", texto: "Tiene una solicitud" });
+    expect(
+      (await sugerirPersonas(vencida.usuarioId)).personas[0].aviso,
+    ).toBeUndefined();
+  });
+
+  it("por recoger, primero la que vence antes", async () => {
+    await guardada(mx("2099-01-01T10:00"));
+    await guardada(FUTURO);
+    const { filas } = await listarPrestamos({
+      estados: ["pre_prestamo"],
+      orden: "recoge",
+    });
+    expect(filas.map((p) => p.folio)).toEqual([1, 2]);
   });
 
   it("su ejemplar está disponible en todas partes; el de la vigente, no", async () => {

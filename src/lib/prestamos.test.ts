@@ -7,6 +7,7 @@ const {
   bloqueoEjemplar,
   bloqueoModalidad,
   bloqueoSolicitud,
+  comoEntro,
   emparejar,
   revisarEscaneo,
 } = await import("./prestamos");
@@ -175,6 +176,56 @@ describe("qué se entrega por cada libro apartado", () => {
   });
 });
 
+describe("cómo entró un libro a la entrega de una solicitud", () => {
+  const copia = (numeroUtm: string, tituloId = "t", volumen?: string) => ({
+    id: numeroUtm,
+    numeroUtm,
+    tituloId,
+    volumen: volumen ?? null,
+    titulo: "Cálculo",
+  });
+  type Copia = ReturnType<typeof copia>;
+  const entro = (libro: Copia, ...apartados: Copia[]) =>
+    comoEntro(libro, emparejar(apartados, [libro]));
+
+  it("el apartado, u otro igual", () => {
+    expect(entro(copia("1"), copia("1"))).toEqual({
+      tono: "success",
+      texto: "Cálculo",
+      detalle: "Es el que se apartó.",
+    });
+    expect(entro(copia("2", "t", "3"), copia("1", "t", "3"))).toEqual({
+      tono: "success",
+      texto: "Cálculo, tomo 3",
+      detalle: "Es igual al 1, que se apartó. Se lleva este.",
+    });
+  });
+
+  it("otro tomo del mismo título se avisa", () => {
+    expect(entro(copia("2", "t", "2"), copia("1", "t", "1"))).toEqual({
+      tono: "warning",
+      texto: "El 2 es el tomo 2, y el que apartó es el tomo 1",
+      detalle: "Entró como otro libro.",
+    });
+    expect(entro(copia("2"), copia("1", "t", "1"))).toMatchObject({
+      texto: "El 2 no tiene número de tomo, y el que apartó es el tomo 1",
+    });
+  });
+
+  it("lo que no se pidió entra como agregado", () => {
+    expect(entro(copia("2", "x"), copia("1"))).toEqual({
+      tono: "success",
+      texto: "Cálculo",
+      detalle: "No estaba en la solicitud: entró como libro agregado.",
+    });
+    // Ya hay otro del mismo título en su lugar: no falta ningún tomo.
+    const [a, b] = [copia("1"), copia("2")];
+    expect(comoEntro(b, emparejar([a], [a, b]))).toMatchObject({
+      detalle: "No estaba en la solicitud: entró como libro agregado.",
+    });
+  });
+});
+
 it("un ejemplar apartado para otra persona dice cuáles sí se entregan", () => {
   const con = (...iguales: string[]) => apartadoParaOtra("8120", iguales);
   const NO = "El 8120 está apartado para otra persona.";
@@ -242,6 +293,21 @@ describe("lo escaneado para prestar", () => {
         detalle: "Libro 1, 1. No entró a la papeleta.",
       },
     ]);
+  });
+
+  it("uno apartado para otra persona dice cuáles sí", () => {
+    const apartado = { ...estante[0], estado: "apartado" as const };
+    const aviso = (iguales?: string[]) =>
+      revisarEscaneo(["1"], [{ ...apartado, iguales }], 3).avisos[0];
+    expect(aviso(["8", "9"])).toEqual({
+      utm: "1",
+      tono: "error",
+      texto: "Está apartado para otra persona",
+      detalle: "Libro 1, 1. De este título y tomo puedes entregar el 8 o el 9.",
+    });
+    expect(aviso([])).toMatchObject({
+      detalle: "Libro 1, 1. No hay otro igual disponible.",
+    });
   });
 
   it("uno de más no entra", () => {

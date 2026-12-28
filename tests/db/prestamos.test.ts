@@ -953,6 +953,8 @@ describe("sugerencias al escribir", () => {
     expect(await sugerirPersonas("perez ana")).toEqual({
       total: 2,
       unica: undefined,
+      solicitudes: [],
+      cancelada: false,
       personas: [
         {
           id: "a1",
@@ -973,6 +975,8 @@ describe("sugerencias al escribir", () => {
     expect(await sugerirPersonas("nadie")).toEqual({
       total: 0,
       unica: undefined,
+      solicitudes: [],
+      cancelada: false,
       personas: [],
     });
   });

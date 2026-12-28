@@ -9,12 +9,15 @@ import {
   fechaHora,
   fechaHoraLarga,
   filasEjemplares,
+  laHora,
   leerFolio,
   leerPagina,
   losQueSiguen,
+  nombreLibro,
   normalizar,
   pieDeImprenta,
   rutaPropia,
+  textoQuedan,
   textoRetraso,
 } from "./biblioteca";
 
@@ -72,6 +75,23 @@ test("cuándo vence, como se le dice a la persona", () => {
   expect(
     cuandoVence("2027-01-13T02:00:00Z", new Date("2027-01-13T01:00:00Z")).cerca,
   ).toBe("Hoy");
+});
+
+test("la hora límite de una solicitud y lo que falta", () => {
+  expect(laHora("2027-01-12T16:45:00Z")).toBe("las 10:45 a.m.");
+  expect(laHora("2027-01-12T19:05:00Z")).toBe("la 1:05 p.m.");
+  // En los minutos que faltan, uno empezado cuenta.
+  expect(textoQuedan(22 * 60)).toBe("quedan 22 min");
+  expect(textoQuedan(61)).toBe("quedan 2 min");
+  expect(textoQuedan(60)).toBe("queda 1 min");
+  expect(textoQuedan(1)).toBe("queda 1 min");
+});
+
+test("un libro se nombra con su tomo, si lo tiene", () => {
+  expect(nombreLibro({ titulo: "Cálculo", volumen: "2" })).toBe(
+    "Cálculo, tomo 2",
+  );
+  expect(nombreLibro({ titulo: "Cálculo", volumen: null })).toBe("Cálculo");
 });
 
 test("el folio de la URL es un entero que cabe en la base", () => {
