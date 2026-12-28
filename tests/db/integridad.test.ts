@@ -520,6 +520,30 @@ it("el lugar de publicación no lleva números, salvo el que ya los traía", asy
   expect(await guardar("224 P.")).toEqual({ id: t.id });
 });
 
+it("un ISBN mal impreso se guarda al confirmarlo, y se puede buscar", async () => {
+  const [cat] = await db.select({ id: categoria.id }).from(categoria).limit(1);
+  const usuarioId = await nuevoUsuario();
+  const alta = (isbn: string, confirmar: string[] = []) =>
+    crearTitulo({
+      ficha: { titulo: "Prueba", categoriaId: cat.id, isbns: [{ isbn }] },
+      ejemplares: [{ numeroUtm: "1" }],
+      confirmar,
+      usuarioId,
+    });
+  const texto =
+    "El ISBN 9681600070 no cumple el dígito verificador: confirma que está impreso así en el libro.";
+  expect(await alta("968-16-0007-0")).toEqual({ avisos: [{ texto }] });
+
+  const r = await alta("968-16-0007-0", [texto]);
+  expect(r).toEqual({ id: expect.any(String), ficha: 1 });
+  const { filas } = await buscarTitulos({
+    q: "968-16-0007-0",
+    interno: true,
+    pagina: 1,
+  });
+  expect(filas.map((t) => t.id)).toEqual([(r as { id: string }).id]);
+});
+
 describe("avisos de UTM", () => {
   const OK = { id: expect.any(String) };
 
