@@ -44,7 +44,7 @@ Reglas:
 - Autocompletar por ISBN con Open Library (adaptador propio, caché) solo rellena lo que encuentre; el bibliotecario revisa y completa. Nunca sobrescribas lo que ya capturó. Solo en el alta, y solo después de que el bibliotecario confirma que es el libro (2026-12-23). Se rellenan título, mención de responsabilidad, edición, editorial, lugar, año, descripción física e ISBN; el autor principal, solo si el nombre tiene dos palabras, porque con más no se sabe dónde empieza el apellido. No se rellenan temas (vienen en inglés), clasificación, serie, categoría, tipo, país ni idioma. Si después se busca otro ISBN, sus datos reemplazan los que puso la búsqueda anterior, incluido el ISBN; lo escrito o corregido a mano no se toca.
 - Cada cambio de un título o ejemplar queda en la bitácora (quién, cuándo, qué) (RF-06, RF-15).
 - Si alguien más guardó el título mientras se editaba, el sistema lo avisa y pide confirmar antes de reemplazar sus cambios (2026-12-16).
-- Eliminar un título solo corrige un alta por error y solo sin historial; retirarlo del acervo es **baja** de sus ejemplares, con motivo. Los títulos migrados del sistema heredado no se pueden eliminar hasta la fase 2 de la migración: su historial de préstamos sigue en el sistema anterior y no se puede comprobar (decisión del 2026-12-02).
+- Eliminar un título solo corrige un alta por error y solo sin historial; retirarlo del acervo es **baja** de sus ejemplares, con motivo. El historial incluye los préstamos del sistema anterior (`prestamo_heredado`). Mientras ese historial no esté cargado, ningún título migrado se puede eliminar, porque no se puede comprobar si tuvo préstamos (decisiones del 2026-12-02 y del 2026-12-23).
 
 ### Validaciones de captura y edición
 
@@ -161,7 +161,7 @@ En las pantallas del personal (listado, edición, ejemplar y confirmación de bo
 
 El formulario de captura y edición se divide en pestañas: Ficha, Publicación, ISBN y temas, Datos anexos, Notas y, en el alta, Ejemplares. Cada pestaña indica si le falta un campo obligatorio o tiene un error, y arriba se ve siempre un resumen del título con su clasificación, como saldrá en el catálogo (2026-12-22).
 
-Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15). En todos los formularios que guardan, el botón está deshabilitado mientras falte un campo obligatorio, y entonces un texto lo explica, o no haya cambios respecto a lo guardado; al pasar el cursor, enfocarlo o tocarlo, el botón dice cuál de las dos razones es (2026-12-22). Lo mismo hacen «Eliminar título» en los títulos migrados y «Dar de baja» en los ejemplares apartados, prestados o en sala (2026-12-22).
+Si se sale de la captura o edición de un título, o de la edición de un ejemplar, con cambios sin guardar, el sistema avisa que se perderán y pide confirmar en un cuadro de diálogo del sitio; al cerrar o recargar la pestaña solo es posible el aviso del navegador (2026-12-15). En todos los formularios que guardan, el botón está deshabilitado mientras falte un campo obligatorio, y entonces un texto lo explica, o no haya cambios respecto a lo guardado; al pasar el cursor, enfocarlo o tocarlo, el botón dice cuál de las dos razones es (2026-12-22). Lo mismo hacen «Eliminar título» en los títulos que no se pueden eliminar y «Dar de baja» en los ejemplares apartados, prestados o en sala (2026-12-22).
 
 ## 6. MARC 21
 

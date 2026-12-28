@@ -19,6 +19,7 @@ import {
   opcionesFiltro,
   rutaBusqueda,
 } from "@/lib/busqueda";
+import { bloqueoEliminar, historialHeredadoCargado } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
 import { exigir } from "@/lib/sesion";
 
@@ -37,10 +38,12 @@ export default async function Libros({
   const aviso = uno(sp.aviso);
   // La ficha que quedó al registrar un título: si no se eligió, es la primera vez que se ve.
   const ficha = /^ficha_(\d+)$/.exec(aviso)?.[1];
-  const [{ filas, total, aproximada, patron }, opciones] = await Promise.all([
-    buscarTitulos(b, POR_PAGINA),
-    opcionesFiltro(true),
-  ]);
+  const [{ filas, total, aproximada, patron }, opciones, heredadoCargado] =
+    await Promise.all([
+      buscarTitulos(b, POR_PAGINA),
+      opcionesFiltro(true),
+      historialHeredadoCargado(),
+    ]);
 
   const volver = new URLSearchParams({
     volver: rutaBusqueda("/admin/catalogo", b, b.pagina),
@@ -156,8 +159,8 @@ export default async function Libros({
                         >
                           {edita ? "Editar" : "Ver"}
                         </Boton>
-                        {/* Los migrados aún no se pueden eliminar; la página del título explica por qué. */}
-                        {!t.migrado && (
+                        {/* Si no se puede eliminar, la página del título explica por qué. */}
+                        {!bloqueoEliminar(t, heredadoCargado) && (
                           <Boton
                             href={`/admin/catalogo/${t.id}/eliminar`}
                             data-sentido="adelante"

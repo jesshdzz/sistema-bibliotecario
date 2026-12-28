@@ -14,7 +14,12 @@ import {
   rutaPropia,
   uno,
 } from "@/lib/biblioteca";
-import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
+import {
+  bloqueoEliminar,
+  historialHeredadoCargado,
+  obtenerTitulo,
+  opcionesCatalogo,
+} from "@/lib/catalogo";
 import { fichasDisponibles, utmsDisponibles } from "@/lib/numeracion";
 import { getParametro } from "@/lib/parametros";
 import { puede } from "@/lib/permisos";
@@ -49,13 +54,15 @@ export default async function EditarTitulo({
   const aviso = AVISOS[uno(sp.aviso)];
   const volver = rutaPropia(uno(sp.volver), "/admin/catalogo");
   const nuevo = id === "nuevo";
-  const [titulo, opciones, obligatorios, utms, fichas] = await Promise.all([
-    nuevo ? undefined : obtenerTitulo(id),
-    opcionesCatalogo(),
-    getParametro("formulario.campos_obligatorios"),
-    utmsDisponibles(),
-    nuevo ? fichasDisponibles() : undefined,
-  ]);
+  const [titulo, opciones, obligatorios, utms, fichas, heredadoCargado] =
+    await Promise.all([
+      nuevo ? undefined : obtenerTitulo(id),
+      opcionesCatalogo(),
+      getParametro("formulario.campos_obligatorios"),
+      utmsDisponibles(),
+      nuevo ? fichasDisponibles() : undefined,
+      historialHeredadoCargado(),
+    ]);
   if (!nuevo && !titulo) notFound();
   // El sistema anterior solo guardaba el día. En un alta es la hora actual; la definitiva la pone la base al registrar.
   const captura = (titulo?.creadoEn ?? new Date()).toISOString();
@@ -78,11 +85,7 @@ export default async function EditarTitulo({
               data-sentido="adelante"
               variante="contorno"
               color="error"
-              bloqueo={
-                titulo.migrado
-                  ? "Título migrado: no se puede eliminar hasta migrar su historial de préstamos."
-                  : undefined
-              }
+              bloqueo={bloqueoEliminar(titulo, heredadoCargado)}
             >
               Eliminar título
             </Boton>

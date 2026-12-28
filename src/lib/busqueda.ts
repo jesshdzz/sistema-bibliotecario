@@ -17,6 +17,7 @@ import { type AnyPgColumn, union } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { DATOS_ANEXOS, type DatoAnexo, leerPagina, uno } from "./biblioteca";
+import { conHistorial } from "./catalogo";
 import { lccParsea, ordenLcc } from "./lcc";
 import { crearPatron, otrasCoincidencias, plegar } from "./resaltado";
 
@@ -419,6 +420,7 @@ export async function buscarTitulos(b: Busqueda, porPagina = 50) {
         categoria: categoria.nombre,
         soloSala: sql<boolean>`not ${categoria.permiteDomicilio}`,
         migrado: titulo.migrado,
+        conHistorial: conHistorial(),
         disponibles: DISPONIBLES,
         ejemplares: copias(sql`${ejemplar.estado} <> 'baja'`),
         // Solo para las pantallas del personal (Q16).

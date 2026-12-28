@@ -169,6 +169,13 @@
       "when": 1798163048060,
       "tag": "0023_vencido_no_se_guarda",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798235042072,
+      "tag": "0024_prestamo_heredado",
+      "breakpoints": true
     }
   ]
 }

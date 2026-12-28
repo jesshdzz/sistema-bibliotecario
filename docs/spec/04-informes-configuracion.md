@@ -14,6 +14,11 @@ El cliente pidió: estadísticas e informes **mensuales y anuales** sobre prést
 
 Estado (2026-12-22): `/admin/estadisticas` muestra el acervo (`src/lib/estadisticas.ts`): altas por año o mes, títulos o ejemplares por categoría, clase LCC, década de publicación y tema, ejemplares por estado y motivos de baja. Filtros, guardados en la URL: qué contar, fechas de captura, categoría, prefijo LCC, estado y qué gráficas se muestran. Las fechas se comparan con la captura del título o del ejemplar, según lo que se cuente; en los motivos de baja, con la fecha de baja. Los motivos de baja son texto libre, así que el rol `consulta` no los ve (RF-40). Faltan los informes de préstamos y usuarios (dependen de circulación), la numeración UTM, la exportación y la impresión del inventario.
 
+Los informes de préstamos leerán dos tablas: `prestamo` y `prestamo_heredado`, el historial del sistema anterior (Q29, 2026-12-25). Al sumarlas:
+- Se cuenta por libro: cada fila heredada es un libro prestado y equivale a un `prestamo_item`, no a un `prestamo`, que agrupa varios.
+- Desde 2020 el registro heredado está incompleto (devoluciones cargadas, por año del préstamo: 5 986 en 2019, 1 119 en 2020, entre 112 y 299 por año de 2021 a 2024 y ninguna en 2025). Comparar años de antes y después de 2020 no mide la demanda.
+- El historial heredado no tiene carrera ni semestre: los informes por carrera o semestre solo cubren los préstamos nuevos.
+
 Impresión de inventario:
 - El bibliotecario elige filtros (categoría, rango LCC, estado, fecha de captura), **columnas** (número de ficha, UTM, título, autor, LCC, ejemplares, estado…) y **orden**; ve una vista previa.
 - Salida: página optimizada para imprimir, PDF, CSV y Excel. El encabezado (nombre de la institución, logotipo) es configurable (Q13).
