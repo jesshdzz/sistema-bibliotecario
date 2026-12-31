@@ -2,6 +2,7 @@ import type {
   estadoEjemplar,
   estadoPrestamo,
   modalidadPrestamo,
+  motivoCancelacion,
   tipoMaterial,
   tipoNoHabil,
 } from "@/db/schema";
@@ -13,6 +14,7 @@ export type TipoMaterial = (typeof tipoMaterial.enumValues)[number];
 export type EstadoEjemplar = (typeof estadoEjemplar.enumValues)[number];
 export type Modalidad = (typeof modalidadPrestamo.enumValues)[number];
 export type EstadoPrestamo = (typeof estadoPrestamo.enumValues)[number];
+export type MotivoCancelacion = (typeof motivoCancelacion.enumValues)[number];
 export type TipoNoHabil = (typeof tipoNoHabil.enumValues)[number];
 
 export const TIPOS: Record<TipoMaterial, string> = {
@@ -159,23 +161,26 @@ export const ESTADOS_VIVOS: EstadoPrestamo[] = [
 
 export const ESTADOS_CERRADOS: EstadoPrestamo[] = ["devuelto", "cancelado"];
 
+export const nombreLibro = (l: { titulo: string; volumen?: string | null }) =>
+  `${l.titulo}${l.volumen == null ? "" : `, tomo ${l.volumen}`}`;
+
+export const MOTIVOS_CANCELACION: Record<MotivoCancelacion, string> = {
+  persona: "La canceló la persona",
+  no_recogida: "No se recogió a tiempo",
+  suspension: "Se suspendieron labores",
+  no_entregada: "La biblioteca no la pudo entregar",
+};
+
+export const MOTIVOS_PROPIOS: typeof MOTIVOS_CANCELACION = {
+  ...MOTIVOS_CANCELACION,
+  persona: "La cancelaste",
+  no_entregada: "La biblioteca no encontró el libro",
+};
+
 export const bloqueoBaja = (estado: EstadoEjemplar) =>
   ["apartado", "prestado", "en_sala"].includes(estado)
     ? "El ejemplar está en uso: podrás darlo de baja cuando vuelva a estar disponible."
     : undefined;
-
-export type Titulo = {
-  id: string;
-  isbn: string;
-  titulo: string;
-  autores: string;
-  editorial: string;
-  anio: string;
-  tipo: TipoMaterial;
-  clasificacion: string;
-  resumen: string;
-  ejemplares: { codigoBarras: string; estado: EstadoEjemplar }[];
-};
 
 export type Usuario = {
   id: string;
@@ -198,8 +203,12 @@ export type Prestamo = {
   usuario: Pick<Usuario, "id" | "nombre" | "matricula">;
   modalidad: Modalidad;
   estado: EstadoPrestamo;
+  /** Hasta cuándo se puede recoger lo que se solicitó en línea. */
+  limiteRecogida?: string;
+  /** Por qué se canceló. */
+  motivo?: MotivoCancelacion;
   venceEn?: string;
-  /** Cuando se devolvió el último libro. */
+  /** Cuando se devolvió el último libro o se canceló la solicitud. */
   devueltoEn?: string;
   credencialRetenida: boolean;
   /** `id` es el de `prestamo_item`; `devueltoEn`, si ese libro ya se devolvió. */
@@ -224,9 +233,6 @@ export const MOTIVOS: Record<Multa["motivo"], string> = {
   extravio: "Extravío",
   maltrato: "Maltrato",
 };
-
-export const disponibles = (t: Titulo) =>
-  t.ejemplares.filter((e) => e.estado === "disponible").length;
 
 export const normalizar = (s: string) =>
   s.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -269,7 +275,16 @@ const formatoHora = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Mexico_City",
 });
 
-/** Cuándo vence, por partes y en una frase que completa «Vence…» o «Lo devuelve…». */
+export function laHora(iso: string) {
+  const hora = formatoHora.format(new Date(iso));
+  return `${hora.startsWith("1:") ? "la" : "las"} ${hora}`;
+}
+
+export function textoQuedan(segundos: number) {
+  const min = Math.max(1, Math.ceil(segundos / 60));
+  return min === 1 ? "queda 1 min" : `quedan ${min} min`;
+}
+
 export function cuandoVence(iso: string, ahora = new Date()) {
   const dia = (d: Date) => formatoDia.format(d).replace(",", "");
   const vence = new Date(iso);
@@ -281,7 +296,7 @@ export function cuandoVence(iso: string, ahora = new Date()) {
       : fecha === dia(new Date(ahora.getTime() + 86_400_000))
         ? "Mañana"
         : "";
-  const aLas = `${hora.startsWith("1:") ? "a la" : "a las"} ${hora}`;
+  const aLas = `a ${laHora(iso)}`;
   const frase =
     cerca === "Hoy"
       ? `hoy ${aLas}`

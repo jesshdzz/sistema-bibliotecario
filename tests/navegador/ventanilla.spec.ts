@@ -1,71 +1,32 @@
 import { expect, type Page, test } from "@playwright/test";
-import { eq, isNotNull, ne, sql } from "drizzle-orm";
+import { eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { TipoUsuario } from "@/lib/usuarios";
+import {
+  abrir,
+  asentar,
+  cabe,
+  campoLibro,
+  campoPersona,
+  escanear,
+  MATRICULA,
+  persona,
+  prepararPersonal,
+  tabHasta,
+  vaciar,
+} from "./ayudas";
 
-const { categoria, ejemplar, parametro, prestamo, prestamoItem, titulo, user } =
-  schema;
-type Cookies = Parameters<ReturnType<Page["context"]>["addCookies"]>[0];
+const { categoria, ejemplar, prestamo, prestamoItem, titulo, user } = schema;
 
-const CORREO = "personal@example.com";
-const MATRICULA = "2022020011";
-let cookies: Cookies;
-
+let cookies: Awaited<ReturnType<typeof prepararPersonal>>;
 test.beforeAll(async ({ playwright, baseURL }) => {
-  await db.execute(sql`truncate parametro, "user" cascade`);
-  await db.insert(parametro).values({
-    clave: "biblioteca.horario",
-    valor: [
-      {
-        dias: [1, 2, 3, 4, 5, 6, 7],
-        desde: "00:00",
-        fin: "23:59",
-        modalidades: ["domicilio", "sala", "fotocopia"],
-      },
-    ],
-  });
-  const api = await playwright.request.newContext({ baseURL });
-  const alta = await api.post("/api/auth/sign-up/email", {
-    headers: { origin: baseURL ?? "" },
-    data: {
-      name: "Hilda Vargas",
-      email: CORREO,
-      password: "Prueba-Larga-2026!",
-      tipoSolicitado: "publico",
-    },
-  });
-  expect(alta.ok(), await alta.text()).toBe(true);
-  await db
-    .update(user)
-    .set({ rol: "administrador" })
-    .where(eq(user.email, CORREO));
-  cookies = (await api.storageState()).cookies;
-  await api.dispose();
+  cookies = await prepararPersonal(playwright, baseURL);
 });
-
 test.beforeEach(async ({ context }) => {
-  await db.execute(
-    sql`truncate prestamo_item, prestamo, ejemplar, titulo, bitacora restart identity cascade`,
-  );
-  await db.delete(user).where(ne(user.email, CORREO));
+  await vaciar();
   await context.addCookies(cookies);
 });
-test.afterAll(() => db.$client.end());
 
 // ---------- Ayudas ----------
-
-async function persona(tipoUsuario: TipoUsuario = "alumno") {
-  await db.insert(user).values({
-    id: "ana",
-    name: "Ana Ruiz",
-    email: "ana@example.com",
-    tipoUsuario,
-    tipoSolicitado: tipoUsuario,
-    ...(tipoUsuario === "alumno"
-      ? { matricula: MATRICULA, carrera: "ICO", semestre: 7 }
-      : { numeroTrabajador: "3141" }),
-  });
-}
 
 const LIBROS = { "12931": "Cálculo de una variable", "8455": "Álgebra lineal" };
 async function libros(estado: "disponible" | "prestado" = "disponible") {
@@ -110,47 +71,23 @@ async function prestados() {
   });
 }
 
-async function escanear(page: Page, codigo: string) {
-  await page.keyboard.type(codigo, { delay: 2 });
-  await page.keyboard.press("Enter");
-}
-
-async function tabHasta(page: Page, control: ReturnType<Page["getByRole"]>) {
-  for (let i = 0; i < 40; i++) {
-    if (await control.evaluate((e) => e === document.activeElement)) return;
-    await page.keyboard.press("Tab");
-  }
-  throw new Error("No se llega con el tabulador.");
-}
-
 const campoEscaneo = (page: Page) =>
   page.getByLabel("Código de barras del libro (UTM)");
-const campoPersona = (page: Page) => page.getByLabel(/^Escanea el QR/);
-const campoLibro = (page: Page) =>
-  page.getByLabel(/^Escanea (el código de barras|otro libro)/);
 const papeleta = (page: Page) =>
   page.locator("section").filter({ hasText: "El folio sale al entregar" });
 /** Lo que dice sobre «Entregar»; el botón lo repite en su pista. */
 const porque = (page: Page, texto: string) =>
   papeleta(page).getByRole("paragraph").filter({ hasText: texto });
+/** Con todo listo, junto a «Entregar» se dice cómo se lo lleva y cuándo vence. */
+const listo = (page: Page) =>
+  papeleta(page).getByText(
+    /^(A domicilio|En sala), vence .+( [ap]\.m\.|, al cierre)$/,
+  );
 const botonEntregar = (page: Page) =>
   page.getByRole("button", { name: /^Entregar/ });
 const entregados = () => db.$count(prestamo);
 const devueltos = () =>
   db.$count(prestamoItem, isNotNull(prestamoItem.devueltoEn));
-const asentar = (page: Page) => page.waitForTimeout(700);
-
-async function abrir(page: Page, ruta: string) {
-  await page.goto(ruta);
-  await page.waitForFunction(() => {
-    const campo = document.activeElement;
-    return (
-      campo?.matches("[data-escaneo]") &&
-      Object.keys(campo).some((k) => k.startsWith("__reactProps$"))
-    );
-  });
-}
-
 async function listaParaEntregar(page: Page) {
   await libros();
   await abrir(page, "/admin/prestamos/nuevo?usuario=ana&utm=12931");
@@ -192,7 +129,7 @@ test("un préstamo completo solo con teclado, como lo hace un lector", async ({
     page.getByRole("button", { name: "Cambiar modalidad" }),
   ).toBeVisible();
   await expect(campoLibro(page)).toBeFocused();
-  await expect(papeleta(page).getByText("Todo listo.")).toBeVisible();
+  await expect(listo(page)).toBeVisible();
 
   const credencial = page.getByRole("checkbox", { name: /se queda con su/ });
   await tabHasta(page, credencial);
@@ -284,7 +221,7 @@ test.describe("escanear fuera del campo no entrega", () => {
     await fecha.fill(
       new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
     );
-    await expect(papeleta(page).getByText("Todo listo.")).toBeVisible();
+    await expect(listo(page)).toBeVisible();
     await expect(
       papeleta(page).getByText("Al cierre de ese día. A domicilio"),
     ).toBeVisible();
@@ -426,7 +363,7 @@ test("en el campo de la persona, un libro o alguien sin cuenta se dicen", async 
   ).toBeVisible();
   await escanear(page, "2020010101");
   await expect(
-    page.getByText("No hay ninguna cuenta con «2020010101»"),
+    page.getByText("No hay ninguna cuenta ni solicitud con «2020010101»"),
   ).toBeVisible();
   await expect(page.getByText("Primero la persona")).toBeHidden();
   await expect(campoPersona(page)).toBeFocused();
@@ -513,7 +450,7 @@ test("un libro de Consulta no sale a domicilio, y el aviso deja resolverlo", asy
     page.getByRole("radio", { name: /^A domicilio/ }),
   ).toBeDisabled();
   await cambiar.click();
-  await expect(papeleta(page).getByText("Todo listo.")).toBeVisible();
+  await expect(listo(page)).toBeVisible();
   await expect(page).toHaveURL(/modalidad=sala/);
   await expect(campoLibro(page)).toBeFocused();
   await botonEntregar(page).click();
@@ -530,7 +467,7 @@ test.describe("en una pantalla baja", () => {
 
   test("con tres libros, «Entregar» y la fecha quedan a la vista", async ({
     page,
-  }) => {
+  }, info) => {
     await persona();
     await listaParaEntregar(page);
     const [{ tituloId }] = await db.select().from(ejemplar).limit(1);
@@ -539,9 +476,8 @@ test.describe("en una pantalla baja", () => {
     await escanear(page, "9001");
     await expect(page.getByText(/Lleva 3 de 3\.$/)).toBeVisible();
     await expect(botonEntregar(page)).toBeInViewport({ ratio: 1 });
-    await expect(
-      page.getByRole("heading", { name: /^A domicilio, vence .+ [ap]\.m\.$/ }),
-    ).toBeInViewport({ ratio: 1 });
+    await expect(listo(page)).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("tres.png") });
   });
 });
 
@@ -711,19 +647,6 @@ test("devolución parcial con daño: la nota llega a quien revisa y la credencia
 });
 
 // ---------- Celular ----------
-
-async function cabe(page: Page, botones: RegExp[]) {
-  const ancho = page.viewportSize()?.width ?? 0;
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(ancho);
-  for (const name of botones) {
-    const caja = await page.getByRole("button", { name }).boundingBox();
-    expect(caja, String(name)).not.toBeNull();
-    expect(caja?.x).toBeGreaterThanOrEqual(0);
-    expect((caja?.x ?? 0) + (caja?.width ?? 0)).toBeLessThanOrEqual(ancho);
-  }
-}
 
 test.describe("a 375 px", () => {
   test.use({ viewport: { width: 375, height: 740 } });

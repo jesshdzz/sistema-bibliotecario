@@ -96,7 +96,7 @@ const FECHAS = {
   pre_prestamo: { limiteRecogida: AHORA },
   activo: ENTREGADO,
   devuelto: { ...ENTREGADO, cerradoEn: AHORA },
-  cancelado: { cerradoEn: AHORA },
+  cancelado: { cerradoEn: AHORA, motivoCancelacion: "persona" },
 } satisfies Record<Estado, Partial<Prestamo>>;
 const ESTADOS = Object.keys(FECHAS) as Estado[];
 const VIVOS: Estado[] = ["pre_prestamo", "activo"];
@@ -147,7 +147,11 @@ const cerrarPrestamo = (
 ) =>
   tx
     .update(prestamo)
-    .set({ estado, cerradoEn: AHORA })
+    .set({
+      estado,
+      cerradoEn: AHORA,
+      motivoCancelacion: estado === "cancelado" ? "persona" : null,
+    })
     .where(eq(prestamo.id, id));
 
 /** Error de PostgreSQL, que Drizzle envuelve en `cause`. */
@@ -813,6 +817,24 @@ describe("préstamos: unicidad", () => {
   });
 });
 
+it("solo un ejemplar no disponible puede estar marcado como no encontrado", async () => {
+  const id = await nuevoEjemplar();
+  const poner = (datos: Partial<typeof ejemplar.$inferInsert>) =>
+    restriccion(db.update(ejemplar).set(datos).where(eq(ejemplar.id, id)));
+  expect(await poner({ noEncontradoEn: AHORA })).toBe(
+    "ejemplar_no_encontrado_no_disponible",
+  );
+  expect(
+    await poner({ estado: "no_disponible", noEncontradoEn: AHORA }),
+  ).toBeNull();
+  expect(await poner({ estado: "disponible" })).toBe(
+    "ejemplar_no_encontrado_no_disponible",
+  );
+  expect(
+    await poner({ estado: "disponible", noEncontradoEn: null }),
+  ).toBeNull();
+});
+
 describe("préstamos: datos según el estado", () => {
   it.each(ESTADOS)("%s se acepta con los datos que exige", async (estado) => {
     expect(await restriccion(prestar({ estado }))).toBeNull();
@@ -824,10 +846,25 @@ describe("préstamos: datos según el estado", () => {
     ),
   )("%s se rechaza sin %s", async (estado, falta) => {
     const fechas = { ...FECHAS[estado], [falta]: null };
+    const propias: Record<string, string> = {
+      tipoUsuario: "prestamo_entregado_con_tipo",
+      motivoCancelacion: "prestamo_cancelado_con_motivo",
+    };
     expect(await restriccion(prestar({ estado, fechas }))).toBe(
-      falta === "tipoUsuario"
-        ? "prestamo_entregado_con_tipo"
-        : "prestamo_estado_coherente",
+      propias[falta] ?? "prestamo_estado_coherente",
+    );
+  });
+
+  it.each([
+    ...VIVOS,
+    "devuelto",
+  ] as const)("%s se rechaza con motivo de cancelación", async (estado) => {
+    const fechas = {
+      ...FECHAS[estado],
+      motivoCancelacion: "persona" as const,
+    };
+    expect(await restriccion(prestar({ estado, fechas }))).toBe(
+      "prestamo_cancelado_con_motivo",
     );
   });
 

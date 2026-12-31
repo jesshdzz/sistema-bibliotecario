@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { atencion } from "./atencion";
+import { atencion, fueraDeHora } from "./atencion";
 import type { Bloque } from "./horario";
 
 const b = (
@@ -147,4 +147,56 @@ it("sin un día abierto en el próximo año no promete fecha", () => {
   const a = ver("2026-12-23T10:00", NORMAL, todos);
   expect(a).toMatchObject({ titulo: "Obras", detalle: "" });
   expect(a.regreso).toBeUndefined();
+});
+
+it.each([
+  ["2026-12-23T19:29", undefined, NORMAL],
+  [
+    "2026-12-23T19:30",
+    "La biblioteca cierra a las 20:00 y ya no da tiempo de recoger. Podrás solicitar mañana a las 07:00.",
+    NORMAL,
+  ],
+  [
+    "2026-12-23T20:00",
+    "La biblioteca está cerrada. Podrás solicitar mañana a las 07:00.",
+    NORMAL,
+  ],
+  [
+    "2026-12-23T06:00",
+    "La biblioteca está cerrada. Podrás solicitar hoy a las 07:00.",
+    NORMAL,
+  ],
+  // El sábado abre, pero solo para usarlos en sala.
+  [
+    "2026-12-26T10:00",
+    "Hoy no se puede pedir a domicilio. Podrás solicitar el lunes a las 07:00.",
+    DISTINTO,
+  ],
+])("%s: por qué no se puede solicitar a domicilio", (cuando, texto, horario) => {
+  expect(
+    fueraDeHora(
+      new Date(`${cuando}:00-06:00`),
+      ["domicilio"],
+      { horario, noHabiles: new Set() },
+      30,
+    )?.texto,
+  ).toBe(texto);
+});
+
+it("basta con que una modalidad se pueda pedir; si ninguna, cuenta la primera que abra", () => {
+  const ver = (cuando: string, noHabiles: string[] = []) =>
+    fueraDeHora(
+      new Date(`${cuando}:00-06:00`),
+      ["domicilio", "sala"],
+      { horario: DISTINTO, noHabiles: new Set(noHabiles) },
+      30,
+    );
+  expect(ver("2026-12-26T10:00")).toBeUndefined();
+  expect(ver("2026-12-25T18:00")).toEqual({
+    texto: "La biblioteca está cerrada. Podrás solicitar mañana a las 09:00.",
+    abre: { fecha: "2026-12-26", desde: "09:00" },
+  });
+  expect(ver("2026-12-23T10:00", ["2026-12-23"])?.texto).toBe(
+    "La biblioteca está cerrada. Podrás solicitar mañana a las 07:00.",
+  );
 });

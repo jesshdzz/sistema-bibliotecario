@@ -15,6 +15,8 @@ const COMO: Record<Modalidad, [uno: string, varios: string]> = {
   fotocopia: ["para fotocopiarlo", "para fotocopiarlos"],
 };
 
+const LISTA = new Intl.ListFormat("es");
+
 export function ResumenEntrega({
   folio,
   nombre,
@@ -23,6 +25,7 @@ export function ResumenEntrega({
   libros,
   vence,
   credencial,
+  perdidos,
 }: {
   folio: number;
   nombre: string;
@@ -31,6 +34,8 @@ export function ResumenEntrega({
   libros: LibroPapeleta[];
   vence: string;
   credencial: boolean;
+  /** Números de los apartados que no se encontraron. */
+  perdidos: string[];
 }) {
   const router = useRouter();
   const modal = useRef<HTMLDialogElement>(null);
@@ -104,6 +109,13 @@ export function ResumenEntrega({
             </li>
           ))}
         </ul>
+        {perdidos.length > 0 && (
+          <p className="mt-4">
+            Por revisar, porque no se{" "}
+            {perdidos.length === 1 ? "encontró" : "encontraron"}:{" "}
+            {LISTA.format(perdidos.map((utm) => `el ${utm}`))}.
+          </p>
+        )}
         <p className="mt-4 font-semibold">
           {credencial
             ? "Guarda su credencial: se queda en la biblioteca."

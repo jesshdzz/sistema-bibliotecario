@@ -169,6 +169,7 @@ describe("préstamos nuevos y heredados", () => {
     await prestar(b.ejemplares, {
       ...sinEntregar,
       estado: "cancelado",
+      motivoCancelacion: "no_recogida",
       cerradoEn: mx("2026-12-01T10:30"),
     });
     expect((await ver()).total).toBe(0);

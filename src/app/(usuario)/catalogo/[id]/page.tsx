@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ActualizarSolo } from "@/components/actualizar-solo";
 import { EtiquetaLomo } from "@/components/etiqueta-lomo";
 import { Disponibilidad } from "@/components/tarjeta-titulo";
 import { Alerta } from "@/components/ui/alerta";
+import { Boton } from "@/components/ui/boton";
 import { InsigniaEstado } from "@/components/ui/insignia-estado";
 import { Dato, Encabezado, Seccion, Volver } from "@/components/ui/pagina";
 import { ConPista } from "@/components/ui/pista";
@@ -15,11 +17,16 @@ import {
   NO_ENCONTRADA,
   pieDeImprenta,
   rutaPropia,
+  type Usuario,
   uno,
 } from "@/lib/biblioteca";
 import { obtenerTitulo, opcionesCatalogo } from "@/lib/catalogo";
 import { puede } from "@/lib/permisos";
+import { claveLibro } from "@/lib/prestamos";
 import { usuarioSesion } from "@/lib/sesion";
+import { listaSolicitud, situacion, tomosDe } from "@/lib/solicitudes";
+import { NoPuede } from "../../solicitud/no-puede";
+import { Agregar } from "./agregar";
 
 export async function generateMetadata({
   params,
@@ -118,7 +125,30 @@ export default async function DetalleTitulo({
               Solo uso en la biblioteca: este material no se presta a domicilio.
             </Alerta>
           )}
-          {/* shortcut: sin botón «Solicitar préstamo»; agregarlo cuando la solicitud se guarde (RF-18). */}
+          {vigentes.length > 0 && (
+            <div className="space-y-4 border-t border-base-300 pt-4">
+              {usuario ? (
+                <Solicitar
+                  usuario={usuario}
+                  titulo={t.titulo}
+                  tomos={tomosDe(t.ejemplares).map((tomo) => ({
+                    ...tomo,
+                    clave: claveLibro({
+                      tituloId: t.id,
+                      volumen: tomo.volumen,
+                    }),
+                  }))}
+                />
+              ) : (
+                <Boton
+                  href={`/iniciar-sesion?${new URLSearchParams({ volver: `/catalogo/${t.id}?${new URLSearchParams({ volver })}` })}`}
+                  anchoCompleto
+                >
+                  Iniciar sesión para solicitar
+                </Boton>
+              )}
+            </div>
+          )}
         </Tarjeta>
 
         <div className="min-w-0 space-y-8">
@@ -164,5 +194,61 @@ export default async function DetalleTitulo({
         </div>
       </div>
     </main>
+  );
+}
+
+/** Lo que impide solicitar se dice aquí, antes de que elija libros (RF-18). */
+async function Solicitar({
+  usuario,
+  titulo,
+  tomos,
+}: {
+  usuario: Usuario;
+  titulo: string;
+  tomos: { clave: string; volumen: string | null; libre: boolean }[];
+}) {
+  const [s, lista] = await Promise.all([
+    situacion(usuario),
+    listaSolicitud(usuario.id),
+  ]);
+  if (s.bloqueo) return <NoPuede {...s} />;
+  const maximo = s.parametros["prestamo.max_libros"];
+  const claves = lista.map(claveLibro);
+  return (
+    <>
+      <ActualizarSolo />
+      {s.fuera && (
+        <Alerta tono="warning">
+          {s.fuera.texto} Mientras, puedes ir juntando tus libros.
+        </Alerta>
+      )}
+      <Agregar
+        titulo={titulo}
+        tomos={tomos.map((t) => ({ ...t, enLista: claves.includes(t.clave) }))}
+        lleva={lista.length}
+        maximo={maximo}
+      />
+      {lista.length > 0 && (
+        <div className="rounded-field bg-base-200 p-3">
+          <p className="mb-2" aria-live="polite">
+            Llevas{" "}
+            <strong className="font-semibold">
+              {lista.length} de {maximo}
+            </strong>{" "}
+            libros. Aún no están apartados.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Boton href="/solicitud" variante="contorno" tamano="sm">
+              Ver mi solicitud
+            </Boton>
+            {lista.length < maximo && (
+              <Boton href="/catalogo" variante="texto" tamano="sm">
+                Seguir buscando
+              </Boton>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

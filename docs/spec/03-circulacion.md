@@ -10,9 +10,9 @@ Reglas confirmadas y parámetros en `01-dominio.md`; las de `fuentes/horarios.cs
 
 ## Flujo
 
-1. **Solicitud (alumno).** Busca, abre la ficha y elige modalidad (casa o sala). Se crea un `pre_prestamo` con hasta 3 ejemplares y una ventana de recogida de 30 minutos, con cuenta regresiva. Fuera de un bloque del horario no se puede solicitar (sección Plazos). Los ejemplares pasan a `apartado`. Si un ejemplar es de una categoría que no permite domicilio (Consulta), solo se ofrece sala. Si el usuario ya tiene un préstamo vivo o una sanción vigente, no puede solicitar.
-2. **Vencimiento de la ventana.** Si no recoge a tiempo, el préstamo se cancela, los ejemplares se liberan y se registra un llamado de atención (tres llamados = una sanción; el CSV lo sanciona desde la primera vez, Q59). Esto lo ejecuta una tarea programada del servidor (cron o systemd llamando a una ruta protegida), sin librería de colas.
-3. **Ventanilla (bibliotecario).** Busca por matrícula o folio, valida la credencial (QR con matrícula, carrera, semestre, estado y vigencia; P18), escanea el ejemplar físico, que debe coincidir con el apartado, y activa el préstamo. La biblioteca retiene la credencial durante el préstamo. Se imprime el ticket.
+1. **Solicitud (alumno).** Busca, abre la ficha y elige modalidad (casa o sala). Se crea un `pre_prestamo` con hasta 3 ejemplares y una ventana de recogida de 30 minutos, con cuenta regresiva. Fuera de un bloque del horario no se puede solicitar (sección Plazos). Los ejemplares pasan a `apartado`. Si un ejemplar es de una categoría que no permite domicilio (Consulta), no se ofrece domicilio. Si el usuario ya tiene un préstamo vivo o una sanción vigente, no puede solicitar. Se pide título y tomo, y el sistema elige el ejemplar; la solicitud lleva una sola modalidad, de las que su tipo de usuario tiene permitidas (2026-12-27). Solicitan en línea los tipos de `usuarios.solicitan_en_linea`, y nadie que hoy haya cancelado o dejado sin recoger `prestamo.max_sin_recoger_dia` solicitudes (2026-12-27).
+2. **Vencimiento de la ventana.** Si no recoge a tiempo, el préstamo se cancela, los ejemplares se liberan y se registra un llamado de atención (tres llamados = una sanción; el CSV lo sanciona desde la primera vez, Q59). No hay tarea programada (2026-12-27): las lecturas ya muestran cancelado lo vencido, y `cerrarVencidas` (`src/lib/prestamos.ts`) lo guarda al empezar cada operación, con la hora en que venció. La tarea (cron o systemd llamando a una ruta protegida, sin librería de colas) se agregará cuando los avisos o los llamados la necesiten.
+3. **Ventanilla (bibliotecario).** Busca por matrícula o folio, valida la credencial (QR con matrícula, carrera, semestre, estado y vigencia; P18), escanea el ejemplar físico, que puede ser el apartado o cualquier otro disponible del mismo título y tomo (2026-12-27), y activa el préstamo. La biblioteca retiene la credencial durante el préstamo. Se imprime el ticket.
 4. **Préstamo directo.** Sin solicitud previa, en mostrador (RF-23).
 5. **Devolución.** Por escaneo del ejemplar, con revisión de estado: bueno, o dañado con nota obligatoria. Lo dañado queda `no_disponible`; el administrador ve la lista de ejemplares por revisar y lee la nota en la página del ejemplar (2026-12-24). Otra persona puede devolver, pero no recibe la credencial; el prestatario debe ir por ella (P15). Si la credencial quedó retenida se anota al entregar, y si se devolvió, al cerrar; es opcional y no bloquea la entrega. La que queda pendiente se marca como entregada después, en la ficha de la persona (2026-12-24). El vencimiento depende de la modalidad y del tipo de usuario (sección Plazos).
 6. **Sala.** 2 horas, ampliables si nadie espera, o hasta el fin del bloque si llega antes (sección Plazos); la devolución se registra en ventanilla (P14).
@@ -54,7 +54,10 @@ Qué les pasa:
 - Si algún préstamo se queda sin día para devolverse en los 366 días siguientes, el cambio no se guarda (propuesta, 2026-12-24).
 - Todo pasa por la función de la sección Cambios de estado y queda en `bitacora`.
 
-Si el rango incluye el día en curso, los `pre_prestamo` vivos pasan a `cancelado` sin llamado ni sanción y sus ejemplares se liberan (propuesta, Q66). **Esta cancelación se construye con la solicitud en línea (RF-18)**, porque antes no puede haber apartados (2026-12-24).
+**Apartados al suspender labores** (Q66; 2026-12-27), en esa misma transacción:
+
+- Al agregar un día no hábil o guardar el horario, los `pre_prestamo` cuya hora límite ya no cae dentro de un horario abierto pasan a `cancelado` con motivo `suspension`, sin llamado ni sanción, y sus ejemplares se liberan.
+- Al agregar un día no hábil, los que ya se habían cancelado como `no_recogida` con la hora límite en esas fechas cambian su motivo a `suspension`: la ventana es de 30 minutos, y casi todos habrán vencido antes de que alguien capture la suspensión. Guardar el horario no lo hace, porque no dice desde cuándo rige.
 
 Limitación conocida: con `prestamo.dias_domicilio` mayor que 1, un día cerrado intermedio no recorre los préstamos ya entregados, porque solo se revisa el día en que vencen. Con el valor actual (1) no ocurre.
 
@@ -82,9 +85,20 @@ En `horarios.csv`, la columna `horario` es el periodo para reservar y la entrega
 
 ## Cambios de estado
 
-Todo cambio de estado de un préstamo pasa por **una sola función transaccional** de la capa de servicio, que actualiza juntas las tres tablas: `prestamo` (estado y fechas), `prestamo_item` (`vivo` y datos de devolución) y `ejemplar` (`estado`). Ninguna pantalla, acción ni tarea programada escribe esos campos por su cuenta. Es `cambiarEstado`, en `src/lib/prestamos.ts` (2026-12-24): cubre la entrega directa, la devolución y el recálculo; las transiciones de `pre_prestamo` se agregan ahí con la solicitud en línea (RF-18).
+Todo cambio de estado de un préstamo pasa por **una sola función transaccional** de la capa de servicio, que actualiza juntas las tres tablas: `prestamo` (estado y fechas), `prestamo_item` (`vivo` y datos de devolución) y `ejemplar` (`estado`). Ninguna pantalla, acción ni tarea programada escribe esos campos por su cuenta. Es `cambiarEstado`, en `src/lib/prestamos.ts` (2026-12-24): cubre la solicitud, la entrega (directa o de lo apartado), la cancelación, la devolución y el recálculo (2026-12-27).
 
 La base rechaza lo que quede a medias (`01-dominio.md`, Invariantes). La regla entre préstamo e ítems se revisa al hacer commit, así que el orden de las escrituras no importa, pero el error llega en el commit: el servicio debe atraparlo ahí. La base **no** revisa que `ejemplar.estado` coincida con el préstamo; eso depende de esta función.
+
+**Toda cancelación guarda su motivo** en `prestamo.motivo_cancelacion` (2026-12-27); las sanciones lo van a necesitar:
+
+| Motivo | Cuándo |
+|---|---|
+| `persona` | La canceló la persona, o ventanilla porque ya no la quiere |
+| `no_recogida` | Pasó `limite_recogida`. En el minuto exacto todavía se puede recoger |
+| `suspension` | Se suspendieron labores (Plazos) |
+| `no_entregada` | No se entregó nada y algún libro no se encontró: no cuenta contra la persona |
+
+**Entregar lo apartado** (2026-12-27): en ventanilla se pueden quitar o agregar libros y cambiar la modalidad. El préstamo se queda solo con los libros entregados. El que no se encontró queda `no_disponible`, con la fecha en `ejemplar.no_encontrado_en`, y pasa a la lista de ejemplares por revisar.
 
 En una devolución parcial, el ítem devuelto deja de estar vivo y su ejemplar se libera; el préstamo sigue vivo hasta que se devuelve el último, y en esa misma transacción pasa a `devuelto`.
 

@@ -51,11 +51,13 @@ export const EtiquetaTipo = ({ tipo }: { tipo: TipoNoHabil }) => (
 /** Tipo, fechas y motivo, para agregar y para editar. */
 export function CamposNoHabil({
   inicial,
+  hoy,
   alCambiar,
   accion,
   children,
 }: {
   inicial?: GrupoNoHabil;
+  hoy: string;
   alCambiar?: (campo: HTMLInputElement) => void;
   /** Botón al final del renglón de los campos. */
   accion?: React.ReactNode;
@@ -66,6 +68,12 @@ export function CamposNoHabil({
   const tipoInicial = inicial?.tipo ?? "otro";
   const [tipo, setTipo] = useState(tipoInicial);
   const esOtro = tipo === "otro";
+  const [rango, setRango] = useState({
+    del: inicial?.del ?? "",
+    al: inicial?.al ?? "",
+  });
+  const cierraHoy = ({ del, al }: { del: string; al: string }) =>
+    del !== "" && del <= hoy && hoy <= (al || del);
   // El motivo pasa a ser obligatorio, o deja de serlo, sin que se renderice el formulario.
   useEffect(revisar);
   return (
@@ -73,6 +81,8 @@ export function CamposNoHabil({
       onInput={(e) => {
         const campo = e.target as HTMLInputElement;
         if (campo.name === "tipo") setTipo(campo.value as TipoNoHabil);
+        if (campo.name === "del" || campo.name === "al")
+          setRango((r) => ({ ...r, [campo.name]: campo.value }));
         alCambiar?.(campo);
       }}
     >
@@ -121,6 +131,13 @@ export function CamposNoHabil({
           </CampoAccion>
         </div>
         {accion && <div className="mt-2 sm:mt-10">{accion}</div>}
+      </div>
+      <div aria-live="polite">
+        {cierraHoy(rango) && !(inicial && cierraHoy(inicial)) && (
+          <p className="aparece mt-2 font-semibold text-warning">
+            Incluye hoy. Se cancelarán las solicitudes por recoger.
+          </p>
+        )}
       </div>
     </div>
   );

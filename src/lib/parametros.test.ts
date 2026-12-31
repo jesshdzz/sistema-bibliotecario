@@ -117,6 +117,28 @@ describe("formulario de configuración", () => {
     expect(esquema.safeParse(sinPublico).success).toBe(false);
   });
 
+  it("solicitud en línea: tipos por casillas y tope diario", () => {
+    const TIPOS = "usuarios.solicitan_en_linea";
+    const TOPE = "prestamo.max_sin_recoger_dia";
+    expect(PARAMETROS[TIPOS].defecto).toEqual([
+      "alumno",
+      "empleado",
+      "profesor",
+    ]);
+    expect(PARAMETROS[TOPE].defecto).toBe(3);
+    expect(
+      resultado("prestamos", { [TIPOS]: ["alumno", "publico"], [TOPE]: "5" }),
+    ).toMatchObject({ [TIPOS]: ["alumno", "publico"], [TOPE]: 5 });
+    // Sin ninguno, nadie solicita en línea.
+    expect(resultado("prestamos", { [TOPE]: "0" })).toMatchObject({
+      [TIPOS]: [],
+      [TOPE]: "✗ Debe ser al menos 1.",
+    });
+    expect(resultado("prestamos", { [TIPOS]: "rector" })[TIPOS]).toBe(
+      "✗ Tipo de usuario no válido.",
+    );
+  });
+
   it("sanciones: la casilla sin marcar es falso", () => {
     expect(
       resultado("sanciones", { "sancion.llamados_para_sancion": "3" }),

@@ -19,6 +19,7 @@ import { db, schema } from "@/db";
 import { DATOS_ANEXOS, type DatoAnexo, leerPagina, uno } from "./biblioteca";
 import { conHistorial } from "./catalogo";
 import { lccParsea, ordenLcc } from "./lcc";
+import { estadoEjemplarVisible } from "./prestamos";
 import { crearPatron, otrasCoincidencias, plegar } from "./resaltado";
 
 // ---------- Criterios en la URL (sin BD) ----------
@@ -273,7 +274,7 @@ function general(q: string, b: Busqueda, aproximada: boolean) {
 
 const copias = (donde: SQL) =>
   sql<number>`(select count(*)::int from ${ejemplar} where ${ejemplar.tituloId} = ${titulo.id} and ${donde})`;
-const DISPONIBLES = copias(sql`${ejemplar.estado} = 'disponible'`);
+const DISPONIBLES = copias(sql`${estadoEjemplarVisible()} = 'disponible'`);
 
 function condiciones(b: Busqueda, aproximada: boolean) {
   const campo = (texto: string | undefined, expresion: SQL) =>
@@ -308,7 +309,7 @@ function condiciones(b: Busqueda, aproximada: boolean) {
             .where(
               and(
                 eq(ejemplar.tituloId, titulo.id),
-                eq(ejemplar.estado, "disponible"),
+                eq(estadoEjemplarVisible(), "disponible"),
               ),
             ),
         ),

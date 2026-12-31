@@ -9,5 +9,5 @@ export function proxy(request: NextRequest) {
 
 // Páginas que piden sesión; si falta una, al iniciar sesión solo se va al inicio.
 export const config = {
-  matcher: ["/admin/:path*", "/perfil", "/catalogo/:id/solicitar"],
+  matcher: ["/admin/:path*", "/perfil", "/solicitud"],
 };

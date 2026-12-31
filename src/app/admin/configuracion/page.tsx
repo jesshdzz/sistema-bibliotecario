@@ -121,10 +121,35 @@ function ModalidadesPorTipo({ valor }: { valor: Parametros[typeof POR_TIPO] }) {
   );
 }
 
+const EN_LINEA = "usuarios.solicitan_en_linea";
+
+function TiposEnLinea({ valor }: { valor: Parametros[typeof EN_LINEA] }) {
+  return (
+    <Grupo etiqueta={PARAMETROS[EN_LINEA].etiqueta}>
+      <div className="flex flex-wrap gap-x-6">
+        {(Object.entries(TIPOS_USUARIO) as [TipoUsuario, string][]).map(
+          ([tipo, etiqueta]) => (
+            <Opcion
+              key={tipo}
+              tipo="checkbox"
+              name={EN_LINEA}
+              value={tipo}
+              etiqueta={etiqueta}
+              defaultChecked={valor.includes(tipo)}
+            />
+          ),
+        )}
+      </div>
+      <ErrorCampo nombre={EN_LINEA} />
+    </Grupo>
+  );
+}
+
 function Parametro({ clave, valores }: { clave: Clave; valores: Parametros }) {
   if (clave === "formulario.campos_obligatorios")
     return <CamposObligatorios valor={valores[clave]} />;
   if (clave === POR_TIPO) return <ModalidadesPorTipo valor={valores[clave]} />;
+  if (clave === EN_LINEA) return <TiposEnLinea valor={valores[clave]} />;
   const { etiqueta } = PARAMETROS[clave];
   if (clave === "prestamo.registro_completo_desde")
     return (

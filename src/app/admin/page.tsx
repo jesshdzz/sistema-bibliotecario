@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ActualizarSolo } from "@/components/actualizar-solo";
 import { TablaPrestamos } from "@/components/tabla-prestamos";
 import { Boton } from "@/components/ui/boton";
 import { Encabezado, Seccion } from "@/components/ui/pagina";
@@ -19,9 +20,13 @@ const POR_LISTA = 20;
 
 export default async function Resumen() {
   const usuario = await exigir("personal");
-  const [totales, porEntregar, vencidos, porRevisar] = await Promise.all([
+  const [totales, porRecoger, vencidos, porRevisar] = await Promise.all([
     contarPorEstado(),
-    listarPrestamos({ estados: ["pre_prestamo"], porPagina: POR_LISTA }),
+    listarPrestamos({
+      estados: ["pre_prestamo"],
+      orden: "recoge",
+      porPagina: POR_LISTA,
+    }),
     listarPrestamos({
       estados: ["vencido"],
       orden: "vence",
@@ -37,7 +42,7 @@ export default async function Resumen() {
 
   const cifras = [
     [
-      "Solicitudes por entregar",
+      "Solicitudes por recoger",
       totales.pre_prestamo,
       "/admin/prestamos?estado=pre_prestamo",
       "Entregar solicitudes",
@@ -70,8 +75,22 @@ export default async function Resumen() {
           </li>
         ))}
       </ul>
-      <Seccion titulo="Solicitudes por entregar">
-        <TablaPrestamos admin prestamos={porEntregar.filas} />
+      <ActualizarSolo />
+      <Seccion titulo="Por recoger">
+        {porRecoger.total === 0 ? (
+          <Vacio>No hay solicitudes por recoger.</Vacio>
+        ) : (
+          <TablaPrestamos admin prestamos={porRecoger.filas} />
+        )}
+        {porRecoger.total > POR_LISTA && (
+          <Boton
+            href="/admin/prestamos?estado=pre_prestamo"
+            variante="contorno"
+            className="mt-4"
+          >
+            {`Ver las ${porRecoger.total}`}
+          </Boton>
+        )}
       </Seccion>
       <Seccion titulo="Préstamos vencidos">
         <TablaPrestamos admin prestamos={vencidos.filas} />
@@ -88,18 +107,20 @@ export default async function Resumen() {
       {porRevisar && (
         <Seccion titulo="Ejemplares por revisar">
           {porRevisar.length === 0 ? (
-            <Vacio>Ningún ejemplar devuelto con daño espera revisión.</Vacio>
+            <Vacio>Ningún ejemplar espera revisión.</Vacio>
           ) : (
-            <Tabla columnas={["UTM", "Título", "Daño", "Devuelto", "Acciones"]}>
+            <Tabla columnas={["UTM", "Título", "Motivo", "Fecha", "Acciones"]}>
               {porRevisar.map((e) => (
                 <tr key={e.id}>
                   <td>
                     <Mono>{e.numeroUtm}</Mono>
                   </td>
                   <td className="min-w-40 font-medium">{e.titulo}</td>
-                  <td className="min-w-48 wrap-anywhere">{e.nota}</td>
+                  <td className="min-w-48 wrap-anywhere">
+                    {e.noEncontradoEn ? "No se encontró" : e.nota}
+                  </td>
                   <td className="whitespace-nowrap text-base-content/70">
-                    {fecha(e.devueltoEn?.toISOString())}
+                    {fecha((e.noEncontradoEn ?? e.devueltoEn)?.toISOString())}
                   </td>
                   <td>
                     <Boton

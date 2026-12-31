@@ -3,6 +3,7 @@ import {
   ajustarVencimiento,
   type Calendario,
   limiteRecogida,
+  proximaApertura,
   vencimiento,
 } from "./plazos";
 
@@ -241,6 +242,40 @@ it.each([
   expect(limiteRecogida(mx(solicitud), "sala", cal(), ventana)).toEqual(
     esperado,
   );
+});
+
+describe("próxima apertura", () => {
+  // Jueves 17 y viernes 18 de diciembre de 2026.
+  it.each([
+    ["antes de abrir es hoy", "2026-12-17T06:00", cal(), "2026-12-17"],
+    ["ya abierto es otro día", "2026-12-17T07:00", cal(), "2026-12-18"],
+    ["el viernes, el lunes", "2026-12-18T19:45", cal(), "2026-12-21"],
+    [
+      "se salta los días no hábiles",
+      "2026-12-18T19:45",
+      cal(DEFECTO, "2026-12-21"),
+      "2026-12-22",
+    ],
+  ])("%s", (_, ahora, calendario, fecha) => {
+    expect(proximaApertura(mx(ahora), calendario)).toEqual({
+      fecha,
+      desde: "07:00",
+    });
+  });
+
+  it("puede saltarse hoy o pedir una modalidad", () => {
+    const temprano = mx("2026-12-17T06:00");
+    expect(proximaApertura(temprano, cal(), { saltaHoy: true })?.fecha).toBe(
+      "2026-12-18",
+    );
+    expect(
+      proximaApertura(mx("2026-12-17T12:00"), cal(CSV), { modalidad: "sala" }),
+    ).toEqual({ fecha: "2026-12-17", desde: "18:30" });
+  });
+
+  it("si nunca abre, no hay", () => {
+    expect(proximaApertura(mx("2026-12-17T12:00"), cal([]))).toBeUndefined();
+  });
 });
 
 describe("ajustar el vencimiento de un préstamo ya entregado", () => {

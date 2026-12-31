@@ -53,6 +53,7 @@ export default async function Inicio() {
     usuario &&
     (await listarPrestamos({ usuarioId: usuario.id, estados: ESTADOS_VIVOS }))
       .filas[0];
+  const porRecoger = vivo?.estado === "pre_prestamo";
 
   return (
     <>
@@ -104,11 +105,13 @@ export default async function Inicio() {
             {vivo ? (
               <>
                 <p className="mb-3 text-lg font-semibold">
-                  Tu préstamo vigente
+                  {porRecoger ? "Tu solicitud" : "Tu préstamo vigente"}
                 </p>
-                <Papeleta prestamo={vivo} />
+                <Papeleta prestamo={vivo} ventana={ventana} />
                 <Boton href="/perfil" anchoCompleto className="mt-5">
-                  Ver mis préstamos
+                  {porRecoger
+                    ? "Ver o cancelar mi solicitud"
+                    : "Ver mis préstamos"}
                 </Boton>
               </>
             ) : (
